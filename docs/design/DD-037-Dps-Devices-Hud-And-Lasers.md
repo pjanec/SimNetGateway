@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | draft — P-1 … P-9 await the user's approval (§8) |
+| **Status** | approved (R-159, 2026-11-30) — an independent review before building; the thermal view is DD-038 |
 | **Tasks** | T-088 |
 | **Rulings honoured** | R-133 (append-only), R-128 (BCL-only `Hrot*` messages), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact) |
 | **Related** | HROT `docs/designs/devices/DESIGN_Simulated_Devices.md` — §2a (the gateway as a per-client station and HUD forwarder), §3.4 (input), §3.6 (views and the HUD, S1d-1 … S1d-3 as built), §3.8 / §3.8a (the laser, SD-S6a, D-36: "the gateway forwards the two components"), §3.13e (the virtual panel, `PanelButton`, the encoder), §5 SD-C (D-5: the gateway's wire carries the canvas space and the meta) · HROT `designs/devices/DESIGN_Device_Clock_And_Pause.md` (a device answers in pause) · DD-017 / DD-023 (seats, partitions) · DD-024 (gizmo cards) · DD-029 (the control frame) |
