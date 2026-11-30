@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | draft rev 2 (2026-11-30: the client runs HROT's model from data — no temperature stream; the sun and moon on `Weather`) — P-1 … P-7 await the user's approval (§8) |
+| **Status** | approved rev 2 (R-162, 2026-11-30) — the independent review with DD-037 before building |
 | **Tasks** | T-089 |
 | **Rulings honoured** | R-133 (append-only), R-128 (BCL-only `Hrot*` messages), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact) |
 | **Related** | HROT `docs/designs/sensor-view/DESIGN_Sensor_View.md` §5 (thermal: the surface model §5a, per pixel / per unit §5b, the heat image §5c, as built §5d / §5e) and §4a (the moon) · HROT `docs/designs/thermal/DESIGN_Thermal_Drivers.md` (the heat drivers, `ThermalDriversOps`) · DD-037 (a device's view carries its sensor mode; the laser's thermal intensity) · DD-028 (weather) · DD-030 (ground heat marks) · DD-036 (scenario terrain parts and their materials) |
