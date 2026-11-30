@@ -33,6 +33,8 @@ temperatures; the client renders them with its own sensor look (palette, noise, 
 ```mermaid
 flowchart LR
     WS[HROT WeatherSample + DayForcing] --> TS[ThermalScene.ClassTemperatures, SkyC]
+    WS -->|sun, moon - appended to Weather| WG[the existing weather gather]
+    WG -->|Weather| C
     TD[UnitThermalDrivers.Of] --> TU[ThermalScene.Unit]
     MW[ThermalDriversOps.MarkWarmth] --> GM[mark rise]
     MAT[TerrainMaterialLibrary, TerrainThermalClass] --> TC[the class table]
@@ -50,9 +52,11 @@ flowchart LR
 ## 3. Key concepts and decisions
 
 **3.1 The surface temperatures** (P-1). `ThermalScene` (world, state, keyed like `Weather.Id`: the global weather and each region): the air °C, the sky
-°C, the sun's direction (azimuth, elevation) and the moon's (for night vision, HROT §4a), and per class `FlatC`, `SunGainC`, `Emissivity` (14 × 3 floats).
+°C, and per class `FlatC`, `SunGainC`, `Emissivity` (14 × 3 floats).
 Sent when a value moves by more than 0.1 K (it changes over minutes) and on a new epoch. The client lights a surface as HROT does:
-`T = FlatC + SunGainC × (N·sun − flat)`, seen as `ε·T + (1−ε)·SkyC`.
+`T = FlatC + SunGainC × (N·sun − flat)`, seen as `ε·T + (1−ε)·SkyC`, with the sun's direction from `Weather` (§3.0).
+
+**3.0 The sun and the moon are WEATHER, not thermal** (P-8; 🔒 user: *"we do not put sun into thermal topic. Of course we need the sun and moon in the weather topics, separately from the thermal view or night view"*). `Weather` gains (appended, DD-028's topic): `SunElevationDeg`, `SunAzimuthDeg`, `IrradianceWm2`, `MoonElevationDeg`, `MoonAzimuthDeg`, `MoonIllumination` — HROT's `WeatherSample` fields (`Fdp.Toolkits/Weather/WeatherField.cs:75-89`), the one source every view uses: the client's daylight, its night-vision light (HROT §4a) and the thermal sun-facing term. Sent with the weather (on change; the sun moves ~0.25° a minute ⇒ a threshold of 0.1°).
 
 **3.2 Which class a surface is** (P-2). `ThermalClasses` (world, state, once per session): the class names in id order, and two maps — material name →
 class (every material of the session's material library) and surface type → class (open, forest, scrub, water, road, verge). The client's terrain export
@@ -85,7 +89,7 @@ classDiagram
     class ThermalDriversOps { <<HROT, existing>> MarkWarmth SourceHeat }
     class TerrainMaterialLibrary { <<HROT, existing>> thermalClass per material, SurfaceThermalClass }
     class ThermalGather { <<HrotHost, new>> scene per region · classes once · units on change · 0 B steady }
-    class HrotThermalScene { <<Protocol.Hrot>> AirC SkyC Sun Moon Flat SunGain Emissivity constants }
+    class HrotThermalScene { <<Protocol.Hrot>> AirC SkyC Flat SunGain Emissivity constants }
     class HrotUnitThermal { <<Protocol.Hrot>> EntityId BodyC HotEndC HotEnd BarrelC }
     class ThermalSceneTopic { <<DPS, appended>> ThermalScene }
     class ThermalClassesTopic { <<DPS, appended>> ThermalClasses }
@@ -127,7 +131,7 @@ sequenceDiagram
 
 ## 7. Test plan
 
-- **Contract:** `ThermalScene`, `ThermalClasses`, `Thermal` added; `GroundMark.RiseK` appended; the IDL refresh only gains lines.
+- **Contract:** `ThermalScene`, `ThermalClasses`, `Thermal` added; `GroundMark.RiseK` and `Weather`'s sun / moon fields appended; the IDL refresh only gains lines.
 - **Host (HROT's world in code):** the class temperatures equal `ThermalScene.ClassTemperatures` for the same sample and forcing; a running engine's
   `HotEndC` equals `ThermalScene.Unit`'s; a mark's `RiseK` equals `MarkWarmth × K`; the class table equals the library's; changes below the thresholds send
   nothing; steady 0 B.
@@ -138,13 +142,14 @@ sequenceDiagram
 
 | | proposal | lean |
 |---|---|---|
-| P-1 | `ThermalScene` per weather region: air, sky, sun, moon, 14 × (flat, sun gain, ε) from HROT's rules | ⭐ yes |
+| P-1 | `ThermalScene` per weather region: air, sky, 14 × (flat, sun gain, ε) from HROT's rules | ⭐ yes |
 | P-2 | `ThermalClasses` once per session: class names, material → class, surface → class | ⭐ yes — rejected: the client keeps its own table (a second copy of HROT's data) |
 | P-3 | `Thermal` per unit: body, hot end (front / rear), barrel °C from `ThermalScene.Unit` | ⭐ yes — rejected: the client computes heat from engine-running / fire state (a second copy of `ThermalScene.Unit` and the drivers) |
 | P-4 | `GroundMark.RiseK` appended, resent as it cools | ⭐ yes |
 | P-5 | effect constants (fire, soot, smoke, dust) on `ThermalScene` | ⭐ yes |
 | P-6 | gain, palette, resolution, noise and bloom are the client's look; HROT's auto gain stated as the reference | ⭐ yes |
 | P-7 | the client shows thermal when its bound device's sensor says so, or by its own map-wide setting | ⭐ yes |
+| P-8 | the sun and the moon (direction, irradiance, the moon's illumination) are appended to `Weather`, separate from any sensor view | ✅ the user's (R-160) |
 
 ## 9. As-built notes
 
