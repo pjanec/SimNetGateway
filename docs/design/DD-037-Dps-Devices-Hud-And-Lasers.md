@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved (R-159, 2026-11-30) — an independent review before building; the thermal view is DD-038 |
+| **Status** | approved (R-159); revised by its independent review (§10: V-1 … V-9) — buildable once HROT's CE-11080 lands (CE-11081 optional) |
 | **Tasks** | T-088 |
 | **Rulings honoured** | R-133 (append-only), R-128 (BCL-only `Hrot*` messages), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact) |
 | **Related** | HROT `docs/designs/devices/DESIGN_Simulated_Devices.md` — §2a (the gateway as a per-client station and HUD forwarder), §3.4 (input), §3.6 (views and the HUD, S1d-1 … S1d-3 as built), §3.8 / §3.8a (the laser, SD-S6a, D-36: "the gateway forwards the two components"), §3.13e (the virtual panel, `PanelButton`, the encoder), §5 SD-C (D-5: the gateway's wire carries the canvas space and the meta) · HROT `designs/devices/DESIGN_Device_Clock_And_Pause.md` (a device answers in pause) · DD-017 / DD-023 (seats, partitions) · DD-024 (gizmo cards) · DD-029 (the control frame) |
@@ -204,6 +204,28 @@ sequenceDiagram
 | P-7 | built for the editor configuration first; the cluster follows HROT's SD-C | ⭐ yes |
 | P-8 | the device's own 3-D model (raised binoculars, a mounted RWS) comes from the existing entity data + HROT's device look rule (SD-S5d), not this design | ⭐ yes |
 | P-9 | a remote weapon station's fire, guided rounds and the view from a round (`ViewFromRound`) ride the same `DeviceView` (its pose is the round's while it flies) | ⭐ yes — to confirm against HROT §3.13 when its device is built |
+
+## 10. Independent review (`2026-11-30`, a fresh agent against HROT `10339fdc8`) — and what changes
+
+Verdict: *"sound direction, but not buildable as written."* ✅ Verified: every HROT rule it calls (the encoder, `OperatedDevices`, `DeviceOptics`, `DevicePoses`,
+`LaserVisibility`, `PanelButtons`, `HudScopes`) is in Fdp.Toolkits / the contracts, no raylib; the seat's station id IS the one HROT's `Operated` row names
+(holding the body is enough, the seat sends nothing first); no encoder collision with the editor's own station (per station); ⭐ pause answered — the
+gateway's system is `EveryFrame` and device ingest runs every frame, so P-6 holds.
+
+| # | sev | finding (evidence) | ⭐ the change (supersedes §3 where it differs) |
+|---|---|---|---|
+| V-1 | important | the gateway's gizmo pass runs only while a client's `GizmoView` asks for layers, and its buffer refuses primitives on inactive layers — the HUD chips are on layer `DeviceHud = 253` (`HrotGizmoHost.cs:144, 172-174, 204-216`; `DebugPrimitiveBuffer.cs:78-84`) | the HUD pass runs ALWAYS while a seat binds a device (paused too), with layer 253 active, independent of `GizmoView`; the HUD gather reads the frame directly, not `Capture()` |
+| V-2 | important | ✅ re-checked: `HudScopes.Keep` returns the UNSCOPED primitives plus the bound run (`HudScopes.cs:50-72`) | the gather SLICES the bound run after its scope marker (`HudScopeCount` primitives) — the precedent `RangefinderHudGizmoTests.cs:69-72` |
+| V-3 | important | the wheel roles and the hotkeys of elements with no chip are in the device TYPE's descriptor (`DeviceDefDto` elements), not on `PanelButton` (`VirtualPanelAdapter.cs:146-176`) | `DeviceList` carries each device type's element table (name, kind, index, hotkey, wheel role) and the `EditorKey` → key-name mapping |
+| V-4 | important | HROT's station sets the device's WORLD look EVERY frame from the body's yaw / pitch (`PossessionStation.cs:2320-2333`); with no look a device points along its mount | no `DeviceLook` field: the gateway derives the world look each frame from the seat's existing `ControlFrame` look and calls `SetWorldLook`; it flushes as `OperatedDevices.StationOf(body, own)` (CE-4771) |
+| V-5 | important | the encoder has no "press by kind and index"; the one click rule is `DevicePanelClick.Press` (`DevicePanelIo.cs:141-152`: a switch steps from the merged input) | the `RemotePanelAdapter` calls `DevicePanelClick.Press`; the wire's device id (network id) is resolved to the local entity first |
+| V-6 | important | the label / icon rule is `PossessionStation.SourceLook` in raylib-linked Hrot.Presentation (`:639-650`); the per-device sensor mode (D-71) is not built | ⏳ HROT prerequisites: CE-11080 (the label rule moves to Fdp.Toolkits), CE-11081 (D-71); until then `DeviceView.Sensor` is `Day` and the list carries no label (the client names by kind) |
+| V-7 | minor | "two seats bind one device" cannot happen — a device's `Operated` row names ONE station (`DeviceOperators.cs:62-80`, `DeviceTickSystem.cs:108-113`) | §6 row: a device belongs to one seat; another seat never lists it |
+| V-8 | minor | the beam is chained legs origin → point 1 → point 2 fading along the travelled distance (`LaserLayer3D.cs:96-108`); band 1 is invisible to every sensor | stated in §3.5; band-1 emitters are not sent; the FOV is the camera's vertical zoom FOV |
+| V-9 | minor | `HudGather` already names the kills / messages gather (`HudGather.cs:16`); the host tests need Hrot.AI.Behaviors; `ControlFrame.Binoculars` already drives the body's frame (`HrotPlayerStation.cs:331`) | the new gather is `DeviceHudGather`; the test project references Hrot.AI.Behaviors; `ViewedDevice` supersedes `Binoculars` for a device (HROT D-75) |
+
+Not verified by the review: the Riding / vehicle station case for `Operated` rows; whether the DPS gizmo conversion supports every HUD shape (disc,
+filled / outlined rect) — both measured first in the build.
 
 ## 9. As-built notes
 
