@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | draft — P-1 … P-7 await the user's approval (§8) |
+| **Status** | draft rev 2 (2026-11-30: the client runs HROT's model from data — no temperature stream; the sun and moon on `Weather`) — P-1 … P-7 await the user's approval (§8) |
 | **Tasks** | T-089 |
 | **Rulings honoured** | R-133 (append-only), R-128 (BCL-only `Hrot*` messages), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact) |
 | **Related** | HROT `docs/designs/sensor-view/DESIGN_Sensor_View.md` §5 (thermal: the surface model §5a, per pixel / per unit §5b, the heat image §5c, as built §5d / §5e) and §4a (the moon) · HROT `docs/designs/thermal/DESIGN_Thermal_Drivers.md` (the heat drivers, `ThermalDriversOps`) · DD-037 (a device's view carries its sensor mode; the laser's thermal intensity) · DD-028 (weather) · DD-030 (ground heat marks) · DD-036 (scenario terrain parts and their materials) |
@@ -12,144 +12,174 @@
 
 HROT draws a THERMAL view (a thermal sight, a map-wide instructor view) from a physical model: every surface class has a temperature from the sun's daily
 path, the air, clouds, wind and rain; every unit has a body, a hot end (an engine) and a barrel temperature from its heat drivers; fires, smoke, dust and
-ground heat marks add their own. The Unreal client should draw the same picture. ⛔ It must not re-implement the model (R-157): HROT sends the
-temperatures; the client renders them with its own sensor look (palette, noise, resolution).
+ground heat marks add their own. The Unreal client should draw the same picture.
 
-**HROT's model (measured, HROT `unreal-ig` `10339fdc8`):**
+🔒 **User, `2026-11-30`:** *"we shouldn't send the temperature of every single part of HROT entity … That would create an endless stream of changing
+temperatures. I think we should somehow replicate the HROT temperature model. At least in a way it could be data driven on the wire, so it stays
+independent on what HROT is calculating. But please do not send every temperature."* ⇒ ⭐ **the client RUNS the model; the wire carries its PARAMETERS
+(once) and its DRIVERS (on events) — never a temperature stream.** This is HROT's own intent: `ThermalDriversOps` computes heat *"in CLOSED FORM from the
+replicated drivers (the decision + its times) … the external image generator solves its own physics from the same drivers"*
+(`Fdp.Toolkits/Perception/Signatures/ThermalDriversOps.Signature.cs:5-9`; HROT `DESIGN_Thermal_Drivers.md` §4).
 
-| | |
-|---|---|
-| surface classes | `ThermalClassId` (`Fdp.Toolkits/Perception/Signatures/ThermalScene.cs`): Asphalt · Concrete · Brick · Metal · Glass · Wood · SoilDry · SoilWet · Sand · Grass · DenseVegetation · Water · Snow · PaintedMetal (14) |
-| a class's temperature | `ThermalScene.ClassTemperatures(sample, forcing, flatC, sunGainC, emissivity)` — per class the FLAT °C, the gain per unit of sun facing, and ε; `DayForcing.Of` once per sim day and place; `SkyC(sample)`; what a sensor sees is `Apparent(T, ε, sky) = ε·T + (1−ε)·T_sky` |
-| a pixel | `T_flat[class] + sunGain[class] × (facing − flat)`, facing = N·sun |
-| which class a surface is | a wall / building by its MATERIAL (`materials.json` `thermalClass`, `TerrainMaterialLibrary`, `TerrainThermalClass`); the ground by its surface type (`SurfaceThermalClass`); roads asphalt, their verges grass; any unadapted draw concrete |
-| a unit | `ThermalScene.Unit(type, source, speed, now, barrel01, fire01, diedAt, surfaceC)` → `UnitHeat { BodyC, HotEndC, BarrelC }`; the drivers gathered ONCE by `UnitThermalDrivers.Of` (the AI's thermal sensor reads the same); the hot end is the hull's front or rear third (`HotEnd`) |
-| effects | fire / jets / burning men 600 °C (`FireC`), soot +80 K, smoke +5 K, dust +20 K over the air; a ground mark's rise = `ThermalDriversOps.MarkWarmth` × K (stand 15, burned area 30, body imprint 6) |
-| the picture | the client's look: HROT's auto gain spans the coldest class to max(warmest + 2, clothing + 4) °C (fixed −10 … 50 °C when off), 480 sensor lines, a palette, noise; a bloom over fires |
-| ⛔ on DPS today | `Weather` has `GroundTemperatureC` and humidity but no class temperatures, no sun; `GroundMark` has the stand times but not the warmth; no unit temperature |
+**HROT's model (measured, HROT `unreal-ig` `10339fdc8`) — every piece closed form over named constants:**
+
+| piece | HROT's rule | its inputs |
+|---|---|---|
+| a class's surface °C | `ThermalScene.ClassTemperatures` (§5a): `T = T_air + α·(Fm + F1·A(τ)·cos(ωt − φ(τ)))` − night cooling × (1 − cloud) × ε, pinned toward the air by evaporation, wind and rain; seen as `ε·T + (1−ε)·T_sky`, `T_sky = T_ground − 25·(1 − cover) − 3·cover` | per class α, τ, ε, pin (`ThermalScene.cs:35-41`); `SunGainKPerWm2 0.04`, `NightCoolK 3`, `NightPinShare 0.5`, `WindDamping 0.15`, `RainFactor 0.4` (`:44`); the day's forcing `DayForcing.Of` (mean + first harmonic, once per sim day and place); the weather now |
+| a pixel | `T_flat + sunGain × (N·sun − flat)` | the sun's direction (weather, §3.0) |
+| a unit's heat 0..1 | `ThermalDriversOps.SourceHeat` (`ThermalDriversOps.Signature.cs:44-80`): by the source STATE (Off · Idle · Running · Dead · Standing · Moving), warm `1 − e^(−t·warm)` / cool `e^(−t·cool)` since the state's times, the load by speed ÷ reference speed; a dead body × `e^(−t/1800 s)` | the type's `IdleHeat`, `RunningHeat`, `RunningHeatPerSecond`, `CooldownPerSecond`, `ReferenceSpeed`, `HasPowerPlant`; the entity's `HeatSource { State, Since, MotionSince }`, its speed, its death time |
+| a unit's °C | `ThermalScene.Unit`: an engine — hull at the surface °C, hot end + heat × 60 K; a body — 28 °C + heat × 6 K, a dead one 34 °C → air; barrel = body + barrel × 120 K; fire ⇒ ≥ 600 °C × intensity | `ClothingC 28, BodyRiseK 6, EngineRiseK 60, BarrelRiseK 120, FireC 600, CoreC 34` (`ThermalScene.cs`) |
+| a barrel 0..1 | `BarrelHeat.At`: linear cooling from the last shot, `heat − cool × (now − lastShot)` | the heat at the last shot, its time, the weapon's cooling rate |
+| a ground mark 0..1 | `ThermalDriversOps.MarkWarmth`: warmed `1 − e^(−engineOn / 600 s)`, cooling `e^(−rate × since)`, `rate = 3 / ColdAfterSeconds(power class)`, × (1 + 0.1 × wind) , × 2 in rain or snow; drawn as rise K per kind (stand 15, burned 30, imprint 6) | the mark's kind, power class, engine-on seconds, left-at time; the weather |
+| effects | fire / jets / burning men 600 °C; soot +80, smoke +5, dust +20 K over the air | constants |
+
+⛔ On DPS today: `Weather` has the ground temperature and humidity but not the AIR temperature, the sun or the moon; no type's thermal parameters except
+inside the producer's `TkbType` JSON; no heat-source state, no death time, no barrel shot; `GroundMark` has the stand times but not the engine-on seconds or
+the power class.
 
 ## 2. Block diagram
 
 ```mermaid
 flowchart LR
-    WS[HROT WeatherSample + DayForcing] --> TS[ThermalScene.ClassTemperatures, SkyC]
-    WS -->|sun, moon - appended to Weather| WG[the existing weather gather]
-    WG -->|Weather| C
-    TD[UnitThermalDrivers.Of] --> TU[ThermalScene.Unit]
-    MW[ThermalDriversOps.MarkWarmth] --> GM[mark rise]
-    MAT[TerrainMaterialLibrary, TerrainThermalClass] --> TC[the class table]
-    TS --> G[ThermalGather - new, HrotHost]
-    TU --> G
-    GM --> G
-    TC --> G
-    G -->|ThermalScene per weather region| C[client]
-    G -->|ThermalClasses once per session| C
-    G -->|Thermal per entity| C
-    G -->|GroundMark.RiseK appended| C
-    C --> P[the client's sensor picture: gain, palette, noise]
+    subgraph ONCE["once per session"]
+        TM[ThermalModel: model version, every constant, the class table, material and surface to class]
+        TT[ThermalType per entity type: idle, running, warm and cool rates, reference speed, power plant, barrel cooling]
+    end
+    subgraph SLOW["once per sim day, per weather region"]
+        TF[ThermalForcing: the day's mean and first harmonic]
+    end
+    subgraph EVENTS["on an event only, per entity"]
+        HD[HeatDrivers: source state and its two times, death time, the last shot's heat and time]
+    end
+    W[Weather, appended: air temperature, sun, moon] --> C[client: runs the model each frame]
+    TM --> C
+    TT --> C
+    TF --> C
+    HD --> C
+    GM[GroundMark, appended: engine-on seconds, power class] --> C
+    ES[EntityState: the speed - existing] --> C
+    FS[FireSpots, FlameJet, Burning - existing] --> C
 ```
+
+*What the picture shows:* nothing on the wire changes every frame. Constants come once, the day's forcing once a day, a unit's drivers only when it
+starts, stops, moves off, fires, dies or burns; the client turns them into temperatures with the model the contract names.
 
 ## 3. Key concepts and decisions
 
-**3.1 The surface temperatures** (P-1). `ThermalScene` (world, state, keyed like `Weather.Id`: the global weather and each region): the air °C, the sky
-°C, and per class `FlatC`, `SunGainC`, `Emissivity` (14 × 3 floats).
-Sent when a value moves by more than 0.1 K (it changes over minutes) and on a new epoch. The client lights a surface as HROT does:
-`T = FlatC + SunGainC × (N·sun − flat)`, seen as `ε·T + (1−ε)·SkyC`, with the sun's direction from `Weather` (§3.0).
+**3.0 The sun and the moon are WEATHER, not thermal** (P-8; 🔒 user: *"we do not put sun into thermal topic. Of course we need the sun and moon in the
+weather topics, separately from the thermal view or night view"*, R-160). `Weather` gains (appended, DD-028's topic): `AirTemperatureC`,
+`SunElevationDeg`, `SunAzimuthDeg`, `IrradianceWm2`, `MoonElevationDeg`, `MoonAzimuthDeg`, `MoonIllumination` — HROT's `WeatherSample` fields
+(`Fdp.Toolkits/Weather/WeatherField.cs:49, 75-89`), used by every view. Sent with the weather on change (the sun's threshold 0.1°).
 
-**3.0 The sun and the moon are WEATHER, not thermal** (P-8; 🔒 user: *"we do not put sun into thermal topic. Of course we need the sun and moon in the weather topics, separately from the thermal view or night view"*). `Weather` gains (appended, DD-028's topic): `SunElevationDeg`, `SunAzimuthDeg`, `IrradianceWm2`, `MoonElevationDeg`, `MoonAzimuthDeg`, `MoonIllumination` — HROT's `WeatherSample` fields (`Fdp.Toolkits/Weather/WeatherField.cs:75-89`), the one source every view uses: the client's daylight, its night-vision light (HROT §4a) and the thermal sun-facing term. Sent with the weather (on change; the sun moves ~0.25° a minute ⇒ a threshold of 0.1°).
+**3.1 The model is a VERSIONED CONTRACT, its numbers are DATA** (P-1). `ThermalModel` (world, state, once per session): `ModelVersion` (`hrot-thermal/1` —
+the formulas of §1 as this design states them; a client that does not know the version shows no thermal), every constant of §1 (the class model's five,
+the unit model's six, the corpse rate, the mark model's warm-up, per-kind rise and per-power-class cold-after, the effects' four, the sky's two), and the
+CLASS TABLE: per class α, τ, ε, pin, and the maps material → class and surface type → class (HROT's material library and `SurfaceThermalClass`). ⭐ When
+HROT retunes a number, the wire carries the new number and the client follows — nothing is hard-coded on the client; a new FORMULA is a new version.
 
-**3.2 Which class a surface is** (P-2). `ThermalClasses` (world, state, once per session): the class names in id order, and two maps — material name →
-class (every material of the session's material library) and surface type → class (open, forest, scrub, water, road, verge). The client's terrain export
-already knows each wall's and building's material name (the world file) and each ground surface type; DD-036's scenario parts carry their material.
-⛔ The client holds no table of its own.
+**3.2 The day's forcing** (P-2). `ThermalForcing` (world, state, keyed like `Weather.Id`): HROT's `DayForcing` (the mean and the first harmonic of the
+day's sun, sampled 24× — `ThermalScene.cs:104`), sent once per sim day and place (and on a new epoch). The client never samples the sun's daily path.
 
-**3.3 The units** (P-3). `Thermal` (world, keyed by the entity, for entities HROT gives a `ThermalState`): `BodyC`, `HotEndC`, `HotEnd` (None · Front ·
-Rear), `BarrelC` — `ThermalScene.Unit` on `UnitThermalDrivers.Of`'s gathering. Sent when a value moves by more than 0.5 K (an engine warms over
-minutes, a barrel cools over tens of seconds), disposed with the entity. The client paints the hull at `BodyC`, the front or rear third at `HotEndC`, the
-barrel at `BarrelC`; a person's body at `BodyC`.
+**3.3 The types** (P-3). `ThermalType` (world, state, keyed by the TKB type, once per session for every type with a thermal state): `HasPowerPlant`,
+`IdleHeat`, `RunningHeat`, `WarmRatePerSecond`, `CoolRatePerSecond`, `ReferenceSpeed`, `BarrelCoolPerSecond`, `HotEnd` (front / rear). Typed, so the client
+needs no producer JSON.
 
-**3.4 Ground marks** (P-4). `GroundMark` gains `RiseK` (appended): HROT's `MarkWarmth × K` for its kind. The client adds it to the surface under the mark
-(HROT draws it additively). The cell's sample is resent when a mark's rise moves by more than 0.2 K, so a cooling stand fades on the client.
+**3.4 The drivers — on events only** (P-4). `HeatDrivers` (world, state, keyed by the entity): `SourceState`, `Since`, `MotionSince` (HROT's `HeatSource`,
+written by HROT on a change only), `DiedAt` (NaN = alive), `BarrelHeatAtShot`, `LastShotAt`. ⭐ HROT changes these only at a decision (engine on / off,
+move / stop, death) and at a burst's end, so the sample rate is the event rate — a parked convoy sends nothing for an hour. The speed (the load) is the
+client's own (`EntityState`), fire is `FireSpots` / `FlameJet` / `PersonState.Burning` (existing).
 
-**3.5 Effects** (P-5). The constants ride `ThermalScene`: `FireC` (600), `SootRiseK` (80), `SmokeRiseK` (5), `DustRiseK` (20). Fires (`FireSpots`, `FlameJet`,
-`PersonState.Burning`) are drawn at `FireC`; smoke and dust at the air plus their rise. A laser's thermal intensity is DD-037's.
+**3.5 Ground marks** (P-5). `GroundMark` gains `EngineOnSeconds` and `PowerClass` (appended); with `LeftAt` (existing), the weather and the model's
+mark constants, the client computes the warmth as HROT does.
 
-**3.6 The picture is the client's look** (P-6). Gain, palette (white-hot, black-hot), sensor resolution, noise and bloom are the client's — R-146. HROT's
-auto-gain rule is stated in the topic's comment as the reference, so the two pictures can match when compared.
+**3.6 Conformance — the client is checked against HROT** (P-6). The gateway's tests write a vector file from HROT's OWN functions (`ThermalScene`,
+`ThermalDriversOps`, `BarrelHeat`, `MarkWarmth`) for a grid of inputs (classes over a day, each source state over time, a death, a shot, a mark in calm,
+wind and rain) — `docs/clients/thermal-vectors-v1.json`, regenerated with the model version. The client's port must reproduce them within 0.1 K. ⭐ That
+is how "independent of what HROT computes" stays the SAME answer: the formulas live on both sides, the numbers on the wire, the vectors prove the match.
 
-**3.7 When the client shows thermal** (P-7). The client's view sensor: the bound device's `DeviceView.Sensor` (DD-037, a thermal sight), or the client's
-own map-wide setting for the naked eye (an instructor's view, as HROT's F4 cycle).
+**3.7 The picture is the client's look** (P-7). Gain, palette, sensor resolution, noise and bloom (R-146); HROT's auto gain (the coldest class to max(warmest
++ 2, clothing + 4) °C, fixed −10 … 50 °C when off) is stated as the reference. The client shows thermal when its bound device's sensor says so
+(DD-037 `DeviceView.Sensor`) or by its own map-wide setting.
 
 ## 4. Class diagram
 
 ```mermaid
 classDiagram
-    class ThermalScene_HROT { <<HROT, existing>> ClassTemperatures SkyC Apparent Unit FireC }
-    class UnitThermalDrivers { <<HROT, existing>> Of }
-    class ThermalDriversOps { <<HROT, existing>> MarkWarmth SourceHeat }
-    class TerrainMaterialLibrary { <<HROT, existing>> thermalClass per material, SurfaceThermalClass }
-    class ThermalGather { <<HrotHost, new>> scene per region · classes once · units on change · 0 B steady }
-    class HrotThermalScene { <<Protocol.Hrot>> AirC SkyC Flat SunGain Emissivity constants }
-    class HrotUnitThermal { <<Protocol.Hrot>> EntityId BodyC HotEndC HotEnd BarrelC }
-    class ThermalSceneTopic { <<DPS, appended>> ThermalScene }
-    class ThermalClassesTopic { <<DPS, appended>> ThermalClasses }
-    class ThermalTopic { <<DPS, appended>> Thermal }
-    ThermalGather ..> ThermalScene_HROT
-    ThermalGather ..> UnitThermalDrivers
-    ThermalGather ..> ThermalDriversOps
-    ThermalGather ..> TerrainMaterialLibrary
-    ThermalGather ..> HrotThermalScene
-    ThermalGather ..> HrotUnitThermal
-    HrotThermalScene ..> ThermalSceneTopic
-    HrotUnitThermal ..> ThermalTopic
+    class ThermalScene { <<HROT, existing>> ClassTemperatures SkyC Apparent Unit constants }
+    class ThermalDriversOps { <<HROT, existing>> SourceHeat MarkWarmth CorpseCoolPerSecond }
+    class BarrelHeat { <<HROT, existing>> At }
+    class DayForcing { <<HROT, existing>> Of - once per day and place }
+    class HeatSource { <<HROT, existing, replicated>> State Since MotionSince }
+    class ThermalGather { <<HrotHost, new>> model once · types once · forcing daily · drivers on change · 0 B steady }
+    class ThermalModelTopic { <<DPS>> ModelVersion constants class table }
+    class ThermalTypeTopic { <<DPS>> per type parameters }
+    class ThermalForcingTopic { <<DPS>> per region, daily }
+    class HeatDriversTopic { <<DPS>> per entity, on events }
+    class ThermalVectors { <<gateway tests, new>> vectors from HROT's functions }
+    ThermalGather ..> ThermalScene : the constants and class table
+    ThermalGather ..> DayForcing
+    ThermalGather ..> HeatSource
+    ThermalGather ..> ThermalModelTopic
+    ThermalGather ..> ThermalTypeTopic
+    ThermalGather ..> ThermalForcingTopic
+    ThermalGather ..> HeatDriversTopic
+    ThermalVectors ..> ThermalScene
+    ThermalVectors ..> ThermalDriversOps
+    ThermalVectors ..> BarrelHeat
 ```
 
-## 5. Sequence diagram — a tank runs its engine at night, seen through a thermal sight
+## 5. Sequence diagram — a tank at night, seen through a thermal sight
 
 ```mermaid
 sequenceDiagram
     participant H as HROT
     participant G as ThermalGather
     participant C as client
-    G->>C: ThermalClasses (once), ThermalScene (night - grass 4 C, asphalt 9 C, sky -17 C)
-    H->>H: the tank's engine runs - SourceHeat rises over minutes
-    G->>C: Thermal (tank: body 6 C, hot end rear 58 C, barrel 6 C) - each 0.5 K step
-    H->>H: it fires - BarrelHeat 1.0
-    G->>C: Thermal (barrel 126 C), cooling samples after
-    C->>C: the sight bound - DeviceView.Sensor Thermal - draws classes, the hull, the hot rear, the hot barrel, gain and palette its own
+    G->>C: ThermalModel (hrot-thermal/1, constants, class table), ThermalType (tank: idle 0.3, running 1.0, rates)
+    G->>C: ThermalForcing (today), Weather (air 6 C, moon up, no sun)
+    H->>H: the crew starts the engine - HeatSource Idle since 120 s
+    G->>C: HeatDrivers (Idle, Since 120) - one sample
+    C->>C: every frame - SourceHeat warms - hot end rises toward the model's value
+    H->>H: it fires - a burst ends
+    G->>C: HeatDrivers (BarrelHeatAtShot 1.0, LastShotAt 412 s) - one sample
+    C->>C: the barrel cools linearly by the type's rate - no further samples
 ```
 
 ## 6. Edge cases and error handling
 
 | case | behaviour |
 |---|---|
-| a material the client's terrain names but the session's library lacks | the client uses Concrete (HROT's default for an unknown, §5c) |
-| a weather region | the client takes the region its camera is in (DD-028's rule), else the global scene |
-| a unit with no `ThermalState` | no `Thermal`; the client draws it at the air temperature |
-| replay | the same gathers run on the replayed world (the drivers are recorded components) |
-| pause | values hold (sim time stops); nothing is sent |
+| a client that does not know `ModelVersion` | shows no thermal (never a wrong one); logs the version |
+| a material the session's table lacks | Concrete (HROT's default for an unknown, Sensor View §5c) |
+| a weather region | the client takes the region its camera is in (DD-028's rule), else the global one |
+| a unit with no `ThermalType` | drawn at the air temperature |
+| a late joiner | every state topic is transient-local: it gets the model, the types, the forcing and every entity's drivers at once — the closed form needs no history |
+| replay / a seek | the drivers are HROT's recorded components; the gather re-sends at the replay's epoch; the closed form is right at any time |
+| pause | sim time stops; the client's model, driven by `SimClock`, holds |
 
 ## 7. Test plan
 
-- **Contract:** `ThermalScene`, `ThermalClasses`, `Thermal` added; `GroundMark.RiseK` and `Weather`'s sun / moon fields appended; the IDL refresh only gains lines.
-- **Host (HROT's world in code):** the class temperatures equal `ThermalScene.ClassTemperatures` for the same sample and forcing; a running engine's
-  `HotEndC` equals `ThermalScene.Unit`'s; a mark's `RiseK` equals `MarkWarmth × K`; the class table equals the library's; changes below the thresholds send
-  nothing; steady 0 B.
-- **Acceptance with Unreal:** HROT's thermal frame rails' scenes (`SensorViewFrameRail` TH-4 / TH-5: a running engine's hot end vs a parked hull, a clear
-  night's cold sky, a stand's warm mark) drawn by the client with the same ordering of temperatures.
+- **Contract:** `ThermalModel`, `ThermalType`, `ThermalForcing`, `HeatDrivers` added; `Weather` (air, sun, moon) and `GroundMark` (engine-on, power
+  class) appended; the IDL refresh only gains lines.
+- **Host:** the constants and the class table equal HROT's; a `HeatDrivers` sample is sent exactly when HROT's `HeatSource`, death time or last shot changes,
+  and never in a steady run (a parked unit for 10 min: 0 samples); 0 B steady.
+- **Conformance:** `thermal-vectors-v1.json` generated from HROT's functions, and a REFERENCE port in the gateway's tests (the formulas of §1 over the wire
+  data alone) reproducing every vector within 0.1 K — the proof that the wire carries enough; the client runs the same vectors.
+- **Acceptance with Unreal:** HROT's thermal frame rails' scenes (`SensorViewFrameRail` TH-4 / TH-5) drawn by the client with the same ordering of
+  temperatures.
 
 ## 8. Proposals awaiting approval
 
 | | proposal | lean |
 |---|---|---|
-| P-1 | `ThermalScene` per weather region: air, sky, 14 × (flat, sun gain, ε) from HROT's rules | ⭐ yes |
-| P-2 | `ThermalClasses` once per session: class names, material → class, surface → class | ⭐ yes — rejected: the client keeps its own table (a second copy of HROT's data) |
-| P-3 | `Thermal` per unit: body, hot end (front / rear), barrel °C from `ThermalScene.Unit` | ⭐ yes — rejected: the client computes heat from engine-running / fire state (a second copy of `ThermalScene.Unit` and the drivers) |
-| P-4 | `GroundMark.RiseK` appended, resent as it cools | ⭐ yes |
-| P-5 | effect constants (fire, soot, smoke, dust) on `ThermalScene` | ⭐ yes |
-| P-6 | gain, palette, resolution, noise and bloom are the client's look; HROT's auto gain stated as the reference | ⭐ yes |
-| P-7 | the client shows thermal when its bound device's sensor says so, or by its own map-wide setting | ⭐ yes |
-| P-8 | the sun and the moon (direction, irradiance, the moon's illumination) are appended to `Weather`, separate from any sensor view | ✅ the user's (R-160) |
+| P-1 | the model is a versioned contract (`hrot-thermal/1`, the formulas stated here); every number of it is DATA in `ThermalModel` (constants + class table) | ⭐ yes (the user's direction) |
+| P-2 | `ThermalForcing` per weather region, once per sim day | ⭐ yes |
+| P-3 | `ThermalType` per entity type, typed, once per session | ⭐ yes |
+| P-4 | `HeatDrivers` per entity, sent only when HROT's drivers change (a decision, a death, a burst's end) | ⭐ yes — rejected: per-unit temperatures (the user: an endless stream) |
+| P-5 | `GroundMark` gains engine-on seconds and power class | ⭐ yes |
+| P-6 | conformance vectors from HROT's functions + a reference port in the gateway's tests; the client proves its port on them | ⭐ yes |
+| P-7 | the picture is the client's look; thermal shows by the bound device's sensor or the client's own setting | ⭐ yes |
+| P-8 | the sun and the moon, and the air temperature, are appended to `Weather` | ✅ the user's (R-160) |
 
 ## 9. As-built notes
 
