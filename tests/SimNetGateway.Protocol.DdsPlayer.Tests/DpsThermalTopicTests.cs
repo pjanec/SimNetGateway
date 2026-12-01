@@ -89,12 +89,13 @@ public class DpsThermalTopicTests
 
         var m = RoundTrip(new ThermalModel
         {
-            ModelVersion = "hrot-thermal/1", SunGainKPerWm2 = 0.04f, CorpseCoolPerSecond = 1.0 / 1800.0, ColdAfterTruckSeconds = 5400.0, UnownedBodyRiseK = 6f,
+            ModelVersion = "hrot-thermal/1", SunGainKPerWm2 = 0.04f, CorpseCoolPerSecond = 1.0 / 1800.0, ColdAfterTruckSeconds = 5400.0, UnownedBodyRiseK = 6f, GearRiseK = 20f, ExposedSkinC = 33f, Extensions = 3u,
             Classes = [.. Enumerable.Range(0, 16).Select(i => new ThermalClass { Id = (byte)i, Name = new string('n', 24), Absorption = i, InertiaHours = 2 * i, Emissivity = 0.9f, Pin = 0.1f })],
             Materials = [.. Enumerable.Range(0, 64).Select(i => new ThermalNameClass { Name = new string('m', 32), ClassId = (byte)(i % 14) })],
             Surfaces = [new ThermalNameClass { Name = "road", ClassId = 0 }],
         }, "t89-model");
         Assert.Equal(("hrot-thermal/1", 0.04f, 1.0 / 1800.0, 5400.0, 6f), (m.ModelVersion, m.SunGainKPerWm2, m.CorpseCoolPerSecond, m.ColdAfterTruckSeconds, m.UnownedBodyRiseK));
+        Assert.Equal((20f, 33f, 3u), (m.GearRiseK, m.ExposedSkinC, m.Extensions));
         Assert.Equal((16, 64, 1), (m.Classes.Count, m.Materials.Count, m.Surfaces.Count));
         Assert.Equal((15, 30f, new string('n', 24)), (m.Classes[15].Id, m.Classes[15].InertiaHours, m.Classes[15].Name));
     }

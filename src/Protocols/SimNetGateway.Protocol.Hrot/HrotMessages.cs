@@ -850,6 +850,11 @@ public readonly record struct HrotThermalConstants
     public float FlareTrailRiseK { get; init; }
     public float SootRiseK { get; init; }
     public float UnownedBodyRiseK { get; init; }
+    /// <summary>T-090: the running gear's rise over the hull at full gear heat (K) and a living body's exposed skin at rest (degrees Celsius); appended.</summary>
+    public float GearRiseK { get; init; }
+    public float ExposedSkinC { get; init; }
+    /// <summary>T-090: the model extensions this gateway sends the drivers for (bit 1 = running gear, bit 2 = exposed skin); appended.</summary>
+    public uint Extensions { get; init; }
 }
 
 /// <summary>The thermal model once per session (DD-038): the version, every constant, the class table and the maps from the session's materials and ground surfaces to classes. Sent at the start and at a world boundary.</summary>

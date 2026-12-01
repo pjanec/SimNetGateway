@@ -89,6 +89,9 @@ public class ThermalGatherTests
             [nameof(HrotThermalConstants.FlareTrailRiseK)] = ThermalScene.FlareTrailRiseK,
             [nameof(HrotThermalConstants.SootRiseK)] = ThermalScene.SootRiseK,
             [nameof(HrotThermalConstants.UnownedBodyRiseK)] = ThermalScene.UnownedBodyRiseK,
+            [nameof(HrotThermalConstants.GearRiseK)] = ThermalScene.GearRiseK,
+            [nameof(HrotThermalConstants.ExposedSkinC)] = ThermalScene.ExposedSkinC,
+            [nameof(HrotThermalConstants.Extensions)] = 3u,   // running gear + exposed skin
         };
         var props = typeof(HrotThermalConstants).GetProperties();
         Assert.Equal(props.Length, expected.Count);   // no constant unasserted, none asserted twice

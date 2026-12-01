@@ -74,6 +74,10 @@ public class ThermalConformanceTests
         // and the values are not all the same number (a vacuous grid would pass any port)
         Assert.True(f.ClassCases.SelectMany(c => c.Expect.ApparentC).Distinct().Count() > 300);
         Assert.True(f.UnitCases.Select(u => u.Expect.BodyC).Distinct().Count() > 20);
+        Assert.True(f.UnitCases.Select(u => u.Expect.GearC).Distinct().Count() > 10);   // T-090: the running gear moves with drive and stop
+        Assert.Contains(f.UnitCases, u => u.Expect.SkinC > u.Expect.BodyC + 1f);       // a living man's exposed skin is warmer than his clothing
+        Assert.Contains(f.UnitCases, u => u.Name.StartsWith("tank that never moved") && u.Expect.GearC == u.Expect.BodyC);
+        Assert.Equal(3u, f.ThermalModel.Extensions);
     }
 
     [Fact]
@@ -117,10 +121,12 @@ public class ThermalConformanceTests
 
         foreach (var u in f.UnitCases)
         {
-            var (body, hot, barrel) = ThermalReferencePort.Unit(f.ThermalModel, u.Type, u.Drivers, u.Speed, u.Now, u.Fire, scenes[u.ClassCase]);
+            var (body, hot, barrel, gear, skin) = ThermalReferencePort.Unit(f.ThermalModel, u.Type, u.Drivers, u.Speed, u.Now, u.Fire, scenes[u.ClassCase]);
             Check($"{u.Name} body", body, u.Expect.BodyC);
             Check($"{u.Name} hot end", hot, u.Expect.HotEndC);
             Check($"{u.Name} barrel", barrel, u.Expect.BarrelC);
+            Check($"{u.Name} gear", gear, u.Expect.GearC);
+            Check($"{u.Name} skin", skin, u.Expect.SkinC);
         }
 
         foreach (var m in f.MarkCases)

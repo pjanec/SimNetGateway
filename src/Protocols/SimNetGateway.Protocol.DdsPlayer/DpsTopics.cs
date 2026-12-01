@@ -2031,6 +2031,12 @@ public partial struct ThermalModel
     [DdsBound(64)] public List<ThermalNameClass> Materials;
     /// <summary>The ground surfaces ("ground", "open", "scrub", "forest", "water", "road") and the class each is.</summary>
     [DdsBound(16)] public List<ThermalNameClass> Surfaces;
+
+    // ---- extensions of model v1 (T-090, appended: a client that does not know a bit ignores that part and keeps drawing the base model)
+    /// <summary>The running gear's rise over the hull at full gear heat (K), and a living body's exposed skin at rest (degrees Celsius).</summary>
+    public float GearRiseK, ExposedSkinC;
+    /// <summary>Which extensions this producer sends the drivers for: bit 1 = running gear (<c>GearC</c>), bit 2 = exposed skin (<c>SkinC</c>); see the client guide's Thermal section.</summary>
+    public uint Extensions;
 }
 
 /// <summary>

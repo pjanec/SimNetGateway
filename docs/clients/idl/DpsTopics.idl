@@ -1272,6 +1272,9 @@ module SimNetGateway {
                 sequence<SimNetGateway::Protocol::DdsPlayer::ThermalClass, 16> Classes;
                 sequence<SimNetGateway::Protocol::DdsPlayer::ThermalNameClass, 64> Materials;
                 sequence<SimNetGateway::Protocol::DdsPlayer::ThermalNameClass, 16> Surfaces;
+                float GearRiseK;
+                float ExposedSkinC;
+                uint32 Extensions;
             };
 
             @topic

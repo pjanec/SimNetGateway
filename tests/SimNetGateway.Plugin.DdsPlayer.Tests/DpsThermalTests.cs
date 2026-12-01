@@ -21,7 +21,7 @@ public class DpsThermalTests
             BodyRiseK = 6f, EngineRiseK = 60f, BarrelRiseK = 120f, FireC = 600f, CoreC = 34f, CorpseCoolPerSecond = 1.0 / 1800.0, FallbackReferenceSpeed = 5f, FallbackWarmRate = 0.05, FallbackCoolRate = 0.02,
             MoveOffSpeed = 0.2f, GroundWarmUpSeconds = 600.0, MarkRateNumerator = 3.0, MarkWindRateShare = 0.1, MarkPrecipRateFactor = 2.0, ColdAfterCarSeconds = 3600.0, ColdAfterTruckSeconds = 5400.0,
             ColdAfterDefaultSeconds = 7200.0, StandMarkK = 15f, BurnedMarkK = 30f, ImprintMarkK = 6f, StandCoolShare = 0.6f, CloudRiseK = 1f, DecalRiseK = 3f, SmokeRiseK = 5f, DustRiseK = 20f, FlareTrailRiseK = 40f,
-            SootRiseK = 80f, UnownedBodyRiseK = 6f,
+            SootRiseK = 80f, UnownedBodyRiseK = 6f, GearRiseK = 20f, ExposedSkinC = 33f, Extensions = 3u,
         };
         return new HrotThermalModel("hrot-thermal/1", k,
             [.. Enumerable.Range(0, classes).Select(i => new HrotThermalClass((byte)i, "class-" + i, 0.1f * i, 0.5f + i, 0.9f, 0.05f * i))],
@@ -48,6 +48,7 @@ public class DpsThermalTests
         Assert.Equal((5f, 0.05, 0.02, 0.2f), (m.FallbackReferenceSpeed, m.FallbackWarmRate, m.FallbackCoolRate, m.MoveOffSpeed));
         Assert.Equal((600.0, 3.0, 0.1, 2.0, 3600.0, 5400.0, 7200.0), (m.GroundWarmUpSeconds, m.MarkRateNumerator, m.MarkWindRateShare, m.MarkPrecipRateFactor, m.ColdAfterCarSeconds, m.ColdAfterTruckSeconds, m.ColdAfterDefaultSeconds));
         Assert.Equal((15f, 30f, 6f, 0.6f, 1f, 3f, 5f, 20f, 40f, 80f, 6f), (m.StandMarkK, m.BurnedMarkK, m.ImprintMarkK, m.StandCoolShare, m.CloudRiseK, m.DecalRiseK, m.SmokeRiseK, m.DustRiseK, m.FlareTrailRiseK, m.SootRiseK, m.UnownedBodyRiseK));
+        Assert.Equal((20f, 33f, 3u), (m.GearRiseK, m.ExposedSkinC, m.Extensions));
         Assert.Equal(14, m.Classes.Count);
         Assert.Equal((byte.Parse("5"), "class-5", 0.5f, 5.5f, 0.9f, 0.25f), (m.Classes[5].Id, m.Classes[5].Name, m.Classes[5].Absorption, m.Classes[5].InertiaHours, m.Classes[5].Emissivity, m.Classes[5].Pin));
         Assert.Equal([("material-0", (byte)0), ("material-1", (byte)1), ("material-2", (byte)2)], m.Materials.Select(x => (x.Name, x.ClassId)).ToArray());

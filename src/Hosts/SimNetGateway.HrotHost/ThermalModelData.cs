@@ -19,6 +19,9 @@ internal sealed class ThermalModelData
     /// <summary>The model's version: the formulas of the client guide's Thermal section.</summary>
     public const string Version = "hrot-thermal/1";
 
+    /// <summary>T-090 (DD-038 section 9): the extension bits of <c>ThermalModel.Extensions</c>, appended to model v1 so a v1 client that knows neither keeps drawing: running gear (<c>ThermalScene.Unit.GearC</c>), exposed skin (<c>SkinC</c>).</summary>
+    public const uint ExtensionRunningGear = 1u, ExtensionExposedSkin = 2u;
+
     /// <summary>The ground surfaces the map names, in the order sent; <c>road</c> is asphalt (HROT's <c>ThermalBackground</c> maps its road class so, with no library entry).</summary>
     private static readonly string[] SurfaceNames = ["ground", "open", "scrub", "forest", "water"];
 
@@ -117,6 +120,9 @@ internal sealed class ThermalModelData
         FlareTrailRiseK = ThermalScene.FlareTrailRiseK,
         SootRiseK = ThermalScene.SootRiseK,
         UnownedBodyRiseK = ThermalScene.UnownedBodyRiseK,
+        GearRiseK = ThermalScene.GearRiseK,
+        ExposedSkinC = ThermalScene.ExposedSkinC,
+        Extensions = ExtensionRunningGear | ExtensionExposedSkin,
     };
 
     /// <summary>The class table: HROT's per-class arrays, named by <c>TerrainThermalClass.All</c> and the painted-metal hull.</summary>

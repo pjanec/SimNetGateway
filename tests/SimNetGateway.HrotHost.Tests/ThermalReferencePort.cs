@@ -142,6 +142,26 @@ internal static class ThermalReferencePort
         return Math.Clamp(heat, 0f, 1f);
     }
 
+    /// <summary>Model extension bits (<c>ThermalModel.Extensions</c>, T-090): 1 = running gear, 2 = exposed skin.</summary>
+    public const uint ExtensionRunningGear = 1u, ExtensionExposedSkin = 2u;
+
+    /// <summary>An engine's running gear, 0..1 (extension bit 1): driving warms it by the load since it started moving, stopped it cools from a full drive since it stopped; never moved = cold; a body = 0. The same load, rates and fallbacks as the source heat.</summary>
+    public static float GearHeat(D.ThermalModel m, D.ThermalType t, D.HeatDrivers d, float speed, double now)
+    {
+        if (!IsEngine(d.SourceState))
+        {
+            return 0f;
+        }
+
+        float reference = t.ReferenceSpeed > 0f ? t.ReferenceSpeed : m.FallbackReferenceSpeed;
+        float load = Math.Clamp(speed / reference, 0f, 1f);
+        double warmRate = t.WarmRatePerSecond > 0f ? t.WarmRatePerSecond : m.FallbackWarmRate;
+        double coolRate = t.CoolRatePerSecond > 0f ? t.CoolRatePerSecond : m.FallbackCoolRate;
+        double motion = now - d.MotionSince;
+        float gear = d.SourceState == D.HeatSourceKind.HeatSourceKindRunning ? load * Warm(motion, warmRate) : Cool(motion, coolRate);
+        return Math.Clamp(gear, 0f, 1f);
+    }
+
     /// <summary>One barrel's heat 0..1: linear cooling from the heat after the last shot.</summary>
     public static float BarrelAt(D.HeatMount b, double now)
     {
@@ -172,27 +192,30 @@ internal static class ThermalReferencePort
         return best;
     }
 
-    /// <summary>The temperatures of a unit's body, hot end and barrel (degrees Celsius).</summary>
-    public static (float Body, float HotEnd, float Barrel) Unit(D.ThermalModel m, D.ThermalType t, D.HeatDrivers d, float speed, double now, D.FireSpots? fire, Scene scene)
+    /// <summary>The temperatures of a unit's body, hot end, barrel, running gear and exposed skin (degrees Celsius).</summary>
+    public static (float Body, float HotEnd, float Barrel, float Gear, float Skin) Unit(D.ThermalModel m, D.ThermalType t, D.HeatDrivers d, float speed, double now, D.FireSpots? fire, Scene scene)
     {
         float surfaceC = t.HasPowerPlant ? scene.HullC : scene.AirC;
         float heat = SourceHeat(m, t, d, LoadSpeed(m, t, d, speed), now);
-        float body, hot;
+        float body, hot, gear, skin;
         if (t.HasPowerPlant)
         {
             body = surfaceC;
             hot = surfaceC + heat * m.EngineRiseK;
+            gear = surfaceC + GearHeat(m, t, d, LoadSpeed(m, t, d, speed), now) * m.GearRiseK;
+            skin = body;
         }
         else if (!double.IsNaN(d.DiedAt))
         {
             float k = (float)Math.Exp(-(now - d.DiedAt) * m.CorpseCoolPerSecond);
             body = surfaceC + (m.CoreC - surfaceC) * k;
-            hot = body;
+            hot = gear = skin = body;
         }
         else
         {
             body = m.ClothingC + heat * m.BodyRiseK;
-            hot = body;
+            hot = gear = body;
+            skin = m.ExposedSkinC + heat * m.BodyRiseK;
         }
 
         float barrel = body + Math.Clamp(Barrel(d, now), 0f, 1f) * m.BarrelRiseK;
@@ -203,9 +226,11 @@ internal static class ThermalReferencePort
             body = MathF.Max(body, f);
             hot = MathF.Max(hot, f);
             barrel = MathF.Max(barrel, f);
+            gear = MathF.Max(gear, f);
+            skin = MathF.Max(skin, f);
         }
 
-        return (body, hot, barrel);
+        return (body, hot, barrel, gear, skin);
     }
 
     // ---- ground marks ---------------------------------------------------------------------------------------------------------
