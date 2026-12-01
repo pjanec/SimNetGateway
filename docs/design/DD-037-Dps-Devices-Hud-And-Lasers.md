@@ -232,9 +232,9 @@ filled / outlined rect) — both measured first in the build.
 | | as built in HROT | this design uses |
 |---|---|---|
 | CE-11080 | `Hrot.Look.Devices.DeviceSources.Of` → `SourceLook` (label · short · glyph · colour); the station calls it | `DeviceList`'s label, short name, icon glyph and colour come from it |
-| CE-11081 | ⚠ a component of its own, **`DeviceSensor { ViewSensor Mode; SensorSet Set }`** (not `DevicePose.Sensor`: ~40 goldens hash `DevicePose`), written by ONE rule `DeviceSensors.Follow` from the type's `DeviceDefDto.Sensors`; `ViewSensor` = `Eye · NightVision · Thermal` (the laser's sensor enum, renamed); a new device, the **thermal binoculars (651)**, with a SENSOR button Day ⇄ Thermal | `DeviceView.Sensor` = the bound device's `DeviceSensor.Mode` (Eye when it has none); `DeviceList` carries each device's `Set` (the modes it can show) |
+| CE-11081 | ⚠ a component of its own, **`DeviceSensor { ViewSensor Mode; SensorSet Set }`** (not `DevicePose.Sensor`: ~40 goldens hash `DevicePose`), written by ONE rule `DeviceSensors.Follow` from the type's `DeviceDefDto.Sensors`; `ViewSensor` = `Eye · NightVision · Thermal` (the laser's sensor enum, renamed). ⭐ No separate thermal device (🔒 user: *"There is no new device for thermal binocular. There is just one binocular with thermal and infra switching"*; ui `b72644718`, `82f168af9`): the ONE binoculars (641) name their modes in their params (Day · NightVision · Thermal) and switch with a SENSOR button; the designator (Day · NightVision), the ATGM sight and the RWS console (Day · NightVision · Thermal) have the same switch | `DeviceView.Sensor` = the bound device's `DeviceSensor.Mode` (Eye when it has none); `DeviceList` carries each device's `Set` (the modes it can show) |
 
-The VIEW half of D-71 (HROT's own map following the device) stays the ui lane's; the gateway needs only the data.
+The VIEW half of D-71 (HROT's own map following the device) is built too (`b72644718`); the gateway needs only the data.
 
 ## 9. As-built notes
 
