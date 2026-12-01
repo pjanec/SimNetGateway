@@ -47,6 +47,7 @@ public sealed class DpsOutbound : IGatewayModule
     private HrotOrigin? _origin;
     private HrotSession? _session;
     private HrotTerrain _terrain;
+    private HrotScenarioClock _clock;
     private double _simTime;
 
     internal DpsOutbound(DpsSettings settings, DpsPorts ports)
@@ -62,6 +63,7 @@ public sealed class DpsOutbound : IGatewayModule
         setup.OnMessage<HrotOrigin>(OnOrigin);
         setup.OnMessage<HrotSession>(OnSession);
         setup.OnMessage<HrotTerrain>(OnTerrain);
+        setup.OnMessage<HrotScenarioClock>(OnScenarioClock);
         setup.OnMessage<HrotEntityState>(OnState);
         setup.OnMessage<HrotEntityRemoved>(OnRemoved);
         setup.OnMessage<HrotTurretPose>(OnTurret);
@@ -103,6 +105,17 @@ public sealed class DpsOutbound : IGatewayModule
         PublishSession();   // a changed terrain is a changed Session
     }
 
+    private void OnScenarioClock(in HrotScenarioClock c, IngressContext ctx)
+    {
+        if (c == _clock)
+        {
+            return;
+        }
+
+        _clock = c;
+        PublishSession();   // a changed scenario start is a changed Session (DD-038)
+    }
+
     private void PublishSession()
     {
         if (_session is not { } s)
@@ -124,6 +137,7 @@ public sealed class DpsOutbound : IGatewayModule
             StationName = string.Empty,
             Vocabulary = Vocabulary,
             TerrainFormat = TerrainFormat,
+            ScenarioStartUtcTicks = _clock.StartUtcTicks,
         };
         if (_origin is { Frame: HrotOrigin.FrameUtm } o)
         {

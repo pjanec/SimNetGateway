@@ -21,6 +21,8 @@ public class PivotEnumTests
         (typeof(Fdp.Toolkit.Tkb.Domain.MunitionShape), typeof(HrotMunitionShape)),
         (typeof(Fdp.Toolkit.Terrain.HeatMarkKind), typeof(HrotHeatMarkKind)),
         (typeof(Fdp.Toolkit.Terrain.HeatMarkEnd), typeof(HrotHeatMarkEnd)),
+        (typeof(Fdp.Toolkit.Perception.Signatures.HeatSourceState), typeof(HrotHeatSource)),
+        (typeof(Fdp.Toolkit.Terrain.ThermalPowerClass), typeof(HrotHeatPowerClass)),
         (typeof(Fdp.Toolkit.Combat.InjuryState), typeof(HrotInjury)),
         (typeof(Fdp.Toolkit.Animals.AnimalMode), typeof(HrotAnimalMode)),
         (typeof(Fdp.Toolkit.Animals.FlockMode), typeof(HrotFlockMode)),

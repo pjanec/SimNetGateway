@@ -141,6 +141,18 @@ public enum HrotHeatMarkEnd : byte
     Unknown = 0, Front, Rear,
 }
 
+/// <summary>Mirrors the DPS <c>HeatSourceKind</c> (DD-038): HROT's <c>HeatSourceState</c> (None = never decided).</summary>
+public enum HrotHeatSource : byte
+{
+    None = 0, Off, Idle, Running, Dead, Standing, Moving,
+}
+
+/// <summary>Mirrors the DPS <c>HeatPowerClass</c> (DD-038): HROT's <c>ThermalPowerClass</c> (its NoPowerClass is Unknown).</summary>
+public enum HrotHeatPowerClass : byte
+{
+    Unknown = 0, Car, Truck, Tank, Aircraft,
+}
+
 /// <summary>Mirrors the DPS <c>EffectSize</c> (T-080).</summary>
 public enum HrotEffectSize : byte
 {

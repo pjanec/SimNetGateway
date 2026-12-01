@@ -65,6 +65,7 @@ module SimNetGateway {
                 string<32> TerrainFormat;
                 string<64> TerrainBaseHash;
                 string<64> TerrainOverlayHash;
+                int64 ScenarioStartUtcTicks;
             };
 
             @topic
@@ -307,6 +308,8 @@ module SimNetGateway {
                 SimNetGateway::Protocol::DdsPlayer::HeatMarkEnd HotEnd;
                 double StandSince;
                 double LeftAt;
+                float EngineOnSeconds;
+                SimNetGateway::Protocol::DdsPlayer::HeatPowerClass PowerClass;
             };
 
             @topic
@@ -1092,6 +1095,17 @@ module SimNetGateway {
                 float CloudBaseM;
                 float GroundTemperatureC;
                 float RelativeHumidity;
+                float AirTemperatureC;
+                float SunElevationDeg;
+                float SunAzimuthDeg;
+                float IrradianceWm2;
+                float MoonElevationDeg;
+                float MoonAzimuthDeg;
+                float MoonIllumination;
+                float CloudOctasTotal;
+                float CloudOctasAbove;
+                float DiurnalPhase;
+                float ThermalWindSpeedMps;
             };
 
             @appendable
@@ -1186,6 +1200,127 @@ module SimNetGateway {
                 float FadeLengthM;
                 float MaxRangeM;
                 sequence<SimNetGateway::Protocol::DdsPlayer::LaserPoint, 4> Points;
+            };
+
+            @appendable
+            struct ThermalClass {
+                octet Id;
+                string<24> Name;
+                float Absorption;
+                float InertiaHours;
+                float Emissivity;
+                float Pin;
+            };
+
+            @appendable
+            struct ThermalNameClass {
+                string<32> Name;
+                octet ClassId;
+            };
+
+            @topic
+            @appendable
+            struct ThermalModel {
+                string<32> ModelVersion;
+                float SunGainKPerWm2;
+                float NightCoolK;
+                float NightPinShare;
+                float WindDamping;
+                float RainFactor;
+                float AirAmplitudeMinK;
+                float AirAmplitudeClearExtraK;
+                float AirPeakHour;
+                float NightBase;
+                float NightPerSinElevation;
+                float CoolBase;
+                float CoolLagShare;
+                float SnowMaxC;
+                float MaxOctas;
+                float CloudCutDepth;
+                float CloudCutExponent;
+                float SkyClearDropK;
+                float SkyOvercastDropK;
+                float ClothingC;
+                float BodyRiseK;
+                float EngineRiseK;
+                float BarrelRiseK;
+                float FireC;
+                float CoreC;
+                double CorpseCoolPerSecond;
+                float FallbackReferenceSpeed;
+                double FallbackWarmRate;
+                double FallbackCoolRate;
+                float MoveOffSpeed;
+                double GroundWarmUpSeconds;
+                double MarkRateNumerator;
+                double MarkWindRateShare;
+                double MarkPrecipRateFactor;
+                double ColdAfterCarSeconds;
+                double ColdAfterTruckSeconds;
+                double ColdAfterDefaultSeconds;
+                float StandMarkK;
+                float BurnedMarkK;
+                float ImprintMarkK;
+                float StandCoolShare;
+                float CloudRiseK;
+                float DecalRiseK;
+                float SmokeRiseK;
+                float DustRiseK;
+                float FlareTrailRiseK;
+                float SootRiseK;
+                float UnownedBodyRiseK;
+                sequence<SimNetGateway::Protocol::DdsPlayer::ThermalClass, 16> Classes;
+                sequence<SimNetGateway::Protocol::DdsPlayer::ThermalNameClass, 64> Materials;
+                sequence<SimNetGateway::Protocol::DdsPlayer::ThermalNameClass, 16> Surfaces;
+            };
+
+            @topic
+            @appendable
+            struct ThermalForcing {
+                @key int32 Id;
+                int32 DayNumber;
+                double LatitudeDeg;
+                double LongitudeDeg;
+                float MeanWm2;
+                float AmpWm2;
+                float PeakSolarHour;
+                float SolarOffsetHours;
+                float DniWm2;
+            };
+
+            @topic
+            @appendable
+            struct ThermalType {
+                @key int64 _TypeId;
+                boolean HasPowerPlant;
+                float IdleHeat;
+                float RunningHeat;
+                float WarmRatePerSecond;
+                float CoolRatePerSecond;
+                float ReferenceSpeed;
+                SimNetGateway::Protocol::DdsPlayer::HeatMarkEnd HotEnd;
+                SimNetGateway::Protocol::DdsPlayer::HeatPowerClass PowerClass;
+            };
+
+            @appendable
+            struct HeatMount {
+                float HeatAtLastShot;
+                double LastShotAt;
+                float CoolPerSecond;
+            };
+
+            @topic
+            @appendable
+            struct HeatDrivers {
+                @key int32 EntityId;
+                SimNetGateway::Protocol::DdsPlayer::HeatSourceKind SourceState;
+                double Since;
+                double MotionSince;
+                double DiedAt;
+                SimNetGateway::Protocol::DdsPlayer::HeatMount Mount0;
+                SimNetGateway::Protocol::DdsPlayer::HeatMount Mount1;
+                SimNetGateway::Protocol::DdsPlayer::HeatMount Mount2;
+                SimNetGateway::Protocol::DdsPlayer::HeatMount Mount3;
             };
 
         };

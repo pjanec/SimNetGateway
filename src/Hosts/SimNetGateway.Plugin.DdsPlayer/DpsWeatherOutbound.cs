@@ -28,6 +28,13 @@ public sealed class DpsWeatherOutbound : IGatewayModule
 
     private void OnWeather(in HrotWeather m, IngressContext ctx)
     {
+        _written.Add(m.Id);
+        _ports.Weather.Send(new DpsItem<D.Weather>(Map(in m)));
+    }
+
+    /// <summary>The topic sample of a weather message (every field mapped; the outline bounded; a precipitation the contract does not name is none).</summary>
+    internal static D.Weather Map(in HrotWeather m)
+    {
         var outline = new List<D.Vec3d>();
         if (m.Outline is not null)
         {
@@ -37,8 +44,7 @@ public sealed class DpsWeatherOutbound : IGatewayModule
             }
         }
 
-        _written.Add(m.Id);
-        _ports.Weather.Send(new DpsItem<D.Weather>(new D.Weather
+        return new D.Weather
         {
             Id = m.Id,
             Outline = outline,
@@ -55,7 +61,18 @@ public sealed class DpsWeatherOutbound : IGatewayModule
             CloudBaseM = m.CloudBaseM,
             GroundTemperatureC = m.GroundTemperatureC,
             RelativeHumidity = m.RelativeHumidity,
-        }));
+            AirTemperatureC = m.AirTemperatureC,
+            SunElevationDeg = m.SunElevationDeg,
+            SunAzimuthDeg = m.SunAzimuthDeg,
+            IrradianceWm2 = m.IrradianceWm2,
+            MoonElevationDeg = m.MoonElevationDeg,
+            MoonAzimuthDeg = m.MoonAzimuthDeg,
+            MoonIllumination = m.MoonIllumination,
+            CloudOctasTotal = m.CloudOctasTotal,
+            CloudOctasAbove = m.CloudOctasAbove,
+            DiurnalPhase = m.DiurnalPhase,
+            ThermalWindSpeedMps = m.ThermalWindSpeedMps,
+        };
     }
 
     private void OnRemoved(in HrotWeatherRemoved m, IngressContext ctx)

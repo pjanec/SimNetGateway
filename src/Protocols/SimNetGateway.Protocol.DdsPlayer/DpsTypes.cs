@@ -133,6 +133,12 @@ public enum HeatMarkKind : byte { HeatMarkKindUnknown = 0, HeatMarkKindVehicleSt
 /// <summary>The hottest end of a heat mark; Unknown = none or not named.</summary>
 public enum HeatMarkEnd : byte { HeatMarkEndUnknown = 0, HeatMarkEndFront, HeatMarkEndRear }
 
+/// <summary>What an entity's heat source is doing (DD-038; the producer's <c>HeatSourceState</c>): an engine is Off, Idle, Running or Dead, a body Standing or Moving; None = never decided (the entity is cold).</summary>
+public enum HeatSourceKind : byte { HeatSourceKindNone = 0, HeatSourceKindOff, HeatSourceKindIdle, HeatSourceKindRunning, HeatSourceKindDead, HeatSourceKindStanding, HeatSourceKindMoving }
+
+/// <summary>The size of a heat source (DD-038; the producer's <c>ThermalPowerClass</c>): how long a ground mark it leaves stays warm; Unknown = none stated.</summary>
+public enum HeatPowerClass : byte { HeatPowerClassUnknown = 0, HeatPowerClassCar, HeatPowerClassTruck, HeatPowerClassTank, HeatPowerClassAircraft }
+
 /// <summary>How the selected weapon's trigger works: Sight = each round goes where the crosshair points, Lock = a press holds the point.</summary>
 public enum FireMode : byte { FireModeSight = 0, FireModeLock }
 

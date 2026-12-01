@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved rev 2 (R-162); revised by its review (§10); HROT's prerequisites built (§10a) — ready to build |
+| **Status** | approved rev 2 (R-162); revised by its review (§10); HROT's prerequisites built (§10a); BUILT as T-089 (§9 is the as-built: where it differs from §3 / §10, §9 wins) |
 | **Tasks** | T-089 |
 | **Rulings honoured** | R-133 (append-only), R-128 (BCL-only `Hrot*` messages), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact) |
 | **Related** | HROT `docs/designs/sensor-view/DESIGN_Sensor_View.md` §5 (thermal: the surface model §5a, per pixel / per unit §5b, the heat image §5c, as built §5d / §5e) and §4a (the moon) · HROT `docs/designs/thermal/DESIGN_Thermal_Drivers.md` (the heat drivers, `ThermalDriversOps`) · DD-037 (a device's view carries its sensor mode; the laser's thermal intensity) · DD-028 (weather) · DD-030 (ground heat marks) · DD-036 (scenario terrain parts and their materials) |
@@ -86,7 +86,7 @@ needs no producer JSON.
 
 **3.4 The drivers — on events only** (P-4). `HeatDrivers` (world, state, keyed by the entity): `SourceState`, `Since`, `MotionSince` (HROT's `HeatSource`,
 written by HROT on a change only), `DiedAt` (NaN = alive), `BarrelHeatAtShot`, `LastShotAt`. ⭐ HROT changes these only at a decision (engine on / off,
-move / stop, death) and at a burst's end, so the sample rate is the event rate — a parked convoy sends nothing for an hour. The speed (the load) is the
+move / stop, death) and at a shot (R-163: a sample per shot, no burst timer), so the sample rate is the event rate — a parked convoy sends nothing for an hour. The speed (the load) is the
 client's own (`EntityState`), fire is `FireSpots` / `FlameJet` / `PersonState.Burning` (existing).
 
 **3.5 Ground marks** (P-5). `GroundMark` gains `EngineOnSeconds` and `PowerClass` (appended); with `LeftAt` (existing), the weather and the model's
@@ -102,6 +102,8 @@ is how "independent of what HROT computes" stays the SAME answer: the formulas l
 (DD-037 `DeviceView.Sensor`) or by its own map-wide setting.
 
 ## 4. Class diagram
+
+> **As built (§9):** the single `ThermalGather` below is five classes - `ThermalModelData` (model, once), `ThermalForcingGather` (forcing, daily), `ThermalEntityGather` (types once, heat drivers on change), `WeatherDerived` + `WeatherGather` (the sun, moon, cover and swung air) and `GroundMarkGather` (extended) - the topics and HROT classes are as drawn; §9's flowchart is the as-built picture.
 
 ```mermaid
 classDiagram
@@ -192,7 +194,7 @@ reachable from the gateway's tests (the vectors can be generated).
 | V-1 | ⛔ blocker | the model reads the DERIVED `WeatherSample` (`Utc`, the swung `GroundTemperatureC`, `DiurnalPhase`, total `CloudOctas` over all layers, `CloudOctasAbove`, `SunElevationDeg`, the wind vector, precipitation — `ThermalScene.cs:143-188`), while DPS `Weather` carries the AUTHORED conditions (the lowest layer's octas, the un-swung ground °C — `WeatherGather.cs:227-236`); ✅ re-checked: DPS carries no scenario UTC | `Weather` gains the derived slow fields per region (total octas, octas above, the swung ground °C, the diurnal phase) beside R-160's sun / moon, and `Session` gains the scenario's UTC anchor — the model then reads exactly what HROT's does |
 | V-2 | important | constants missing from "every constant is data" (the air's 2 / 4 K amplitude and 14.5 h peak, the twilight clamp, the cooling `(0.5 + 0.5A)`, the sun floor, the snow cap, the `SourceHeat` fallbacks 5 m/s / 0.05 / 0.02); the pixel rule is `flat + sunGain·(max(0, N·sun) − sinEl)`; an engine hull uses the APPARENT painted-metal °C | the §1 table is rewritten from the code line by line; every literal becomes a named `ThermalModel` field; the conformance vectors catch any one missed |
 | V-3 | important | the forcing depends on the cloud cut; HROT recomputes it when `CloudOctasAbove` changes (`SensorView.cs:221-226`, `ThermalBackground.cs:85-88`) | `ThermalForcing` is sent at cut 1 with the peak hour, solar offset and direct-normal share; the client scales it by the cut (linear) |
-| V-4 | important | barrels: four MOUNTS per unit, each `HeatAtLastShot` / `LastShotAt` / `CoolPerSecond` (per mount, not per type), written on EVERY shot (`WeaponAmmo.cs:54-87`, `WeaponAmmoMirrorSystem.cs:99-104`); a station weapon's `BarrelHeat` is INTEGRATED every frame (`ThermalHeatSystem.cs:30-44`) — a stream | `HeatDrivers` carries four mount slots; the gather coalesces a burst (sends at the burst's gap, ~0.5 s); ⏳ HROT prerequisite CE-11083: a station weapon's barrel in closed form too (else it is not sent) |
+| V-4 | important | barrels: four MOUNTS per unit, each `HeatAtLastShot` / `LastShotAt` / `CoolPerSecond` (per mount, not per type), written on EVERY shot (`WeaponAmmo.cs:54-87`, `WeaponAmmoMirrorSystem.cs:99-104`); a station weapon's `BarrelHeat` is INTEGRATED every frame (`ThermalHeatSystem.cs:30-44`) — a stream | `HeatDrivers` carries four mount slots; ~~the gather coalesces a burst~~ SUPERSEDED by R-163: a sample per shot (plain change detection; §9); ⏳ HROT prerequisite CE-11083: a station weapon's barrel in closed form too (else it is not sent) |
 | V-5 | important | the unit rules omitted: the reference speed substituted below `MoveOffSpeed` 0.2 when Running / Moving; `DiedAt` only for non-engines at `Health ≤ 0`; fire is `FireState.Intensity01(now)`; the speed is `Locomotions.SpeedOf` | the formulas follow `UnitThermalDrivers.Of` / `ThermalPerception.UnitC`, and the vectors are generated from THOSE; `HeatDrivers` gains the fire's start, duration and intensity where `FireSpots` lacks them (a burning man) |
 | V-6 | important | ✅ re-checked: HROT has TWO rules for the air °C (`SensorView.cs:228` `GroundTemperatureC`, `ThermalBackground.cs:92` `TemperatureC`) and two class maps (`TerrainLayer3D.cs:298-316` hard-coded vs `materials.json` `surfaceThermalClasses`); the mark K and effect rises live in raylib-linked `EffectLayer.cs:785, 818-832` | ⏳ HROT, ui lane (CE-11082 — the thermal view's owner): one air rule, one class map, the mark and effect constants into Fdp.Toolkits — the gateway sends them as data once there is ONE rule (R-157). ⭐ Unreal builds its thermal rendering meanwhile; the parameters fill in when they land |
 | V-7 | minor | marks read the GLOBAL weather (`EffectLayer.cs:806`): the lowest wind level and rain only when `PrecipitationMmPerHour > 0` | stated in the model; the client uses the global `Weather` for marks |
@@ -212,4 +214,76 @@ Not verified: `Locomotions.SpeedOf` against the speed DPS carries (measured firs
 
 ## 9. As-built notes
 
-*(none yet)*
+Built as T-089 against HROT `unreal-ig` `87fbe1c6f` (the HROT of §10a). §10 / §10a still supersede §3 where they differ; this section says what the build did on top of them and where it deviates.
+
+```mermaid
+flowchart LR
+    subgraph HROT["HROT (editor process)"]
+        TS["ThermalScene, ThermalDriversOps, BarrelHeat, GroundHeatMarkRules"]
+        UTD["UnitThermalDrivers.Of, WeaponAmmo, PassengerBuffer, HeatSource, ThermalState"]
+        WF["WeatherField, SolarPosition, LunarPosition, ScenarioTime"]
+        TM["TerrainMaterialLibrary"]
+    end
+    subgraph GW["HrotHost gathers"]
+        MD["ThermalModelData"]
+        EG["ThermalEntityGather"]
+        WG["WeatherGather + WeatherDerived"]
+        FG["ThermalForcingGather"]
+        GM["GroundMarkGather (extended)"]
+        SC["DisGatewaySystem.GatherScenarioClock"]
+    end
+    subgraph PL["Plugin.DdsPlayer"]
+        TO["DpsThermalOutbound"]
+        WO["DpsWeatherOutbound, DpsRoundFlameOutbound, DpsOutbound"]
+    end
+    TS --> MD
+    TM --> MD
+    UTD --> EG
+    WF --> WG
+    WG --> FG
+    TS --> FG
+    MD -->|HrotThermalModel| TO
+    EG -->|HrotThermalType, HrotHeatDrivers| TO
+    FG -->|HrotThermalForcing| TO
+    WG -->|HrotWeather| WO
+    GM -->|HrotGroundMarks| WO
+    SC -->|HrotScenarioClock| WO
+    TO -->|ThermalModel, ThermalType, ThermalForcing, HeatDrivers| C[client runs hrot-thermal/1]
+    WO -->|Weather, GroundMarks, Session| C
+```
+
+*What the picture shows:* every thermal number the client needs is a HROT value read by one HROT function; the gateway holds no formula of the model (two inline lines of `WeatherField.At`, see deviation 4, are pinned by a test); the client computes the temperatures.
+
+**What was built (names as the design gives them unless noted).**
+
+| design | built |
+|---|---|
+| `Weather` appended (R-160, V-1) | `AirTemperatureC` (= `ThermalScene.AirC`: the swung ground temperature), `SunElevationDeg`, `SunAzimuthDeg`, `IrradianceWm2`, `MoonElevationDeg`, `MoonAzimuthDeg`, `MoonIllumination`, `CloudOctasTotal`, `CloudOctasAbove`, `DiurnalPhase`, `ThermalWindSpeedMps`; `WeatherDerived` computes them per area from its own `WeatherConditions`; sent again when the sun / moon move 0.1 degree, the air 0.05 K, the phase 0.005, the moon's lit share 0.005, the irradiance 2 W/m2 |
+| `Session` gains the UTC anchor | `Session.ScenarioStartUtcTicks`, from the new pivot message `HrotScenarioClock` (`ScenarioTime.TryClock`), sent when it changes and for a new runtime, as the terrain is |
+| `ThermalModel` | `ThermalModelData` (once per world, again when the terrain's material library instance changes): version `hrot-thermal/1`, 47 named constants, the 14-row class table, 18 materials (the library's), 6 surfaces (`ground open scrub forest water` by `ThermalScene.SurfaceClass`, `road` = asphalt as HROT's `ThermalBackground`) |
+| `ThermalForcing` | `ThermalForcingGather`: `DayForcing.Of(utc, lat, lon, 1)` per weather area, key (UTC day, lat, lon) |
+| `ThermalType` | `ThermalEntityGather`, once per TKB type (again only if its values change) |
+| `HeatDrivers` | `ThermalEntityGather`: HROT's `UnitThermalDrivers.Of` for the source and the time of death, `WeaponAmmo` records for the four slots |
+| `GroundMark` appended | `EngineOnSeconds`, `PowerClass` (enum `HeatPowerClass`) |
+| conformance (P-6) | `ThermalVectors` (generator), `ThermalReferencePort` (the port), `ThermalConformanceTests`; the file is [thermal-vectors-v1.json](../clients/thermal-vectors-v1.json) |
+| contract | `AllTopics` 65; enums `HeatSourceKind`, `HeatPowerClass`; the IDL gained lines only |
+
+**Deviations and decisions (each argued).**
+
+1. **Fire is not in `HeatDrivers`** (V-5 asked for the fire's start, length and intensity "where `FireSpots` lacks them"). Measured: HROT's thermal rule reads fire only from `FireState` (`UnitThermalDrivers.Of`), and `FireSpots` already carries exactly that component's spots with `Since`, `Seconds` and `Intensity`, for EVERY holder with a `NetworkIdentity` (a man included). `fire01` is the strongest burning spot; the vectors prove it from `FireSpots`. A man who burns through `EffectState` (`PersonState.Burning`) with no `FireState` is not hot in HROT's own rule; the client draws him at `FireC` by `PersonState.Burning` as the design's effects row says.
+2. **No separate swung `GroundTemperatureC`.** `ThermalScene.AirC(sample)` IS the sample's swung ground temperature (§10a), so `AirTemperatureC` is it; `Weather.GroundTemperatureC` stays the authored daily mean and nothing moved.
+3. **`ThermalWindSpeedMps` is a gap V-1 did not list.** HROT's thermal sample is taken 1.7 m above the ground (`ThermalBackground.Prepare`), where the surface-wind profile has reduced the authored level's speed; `Weather.WindSpeedMps` is the authored level, so a client using it would be several kelvin off in wind. The new field is `|WeatherField.WindOf(conditions, 1.7, 0)|`. HROT's own 3-D view reads its CAMERA's sample (the wind at the camera's height); the AI's background reads 1.7 m. The wire carries the ground-level one (the AI's, CE-1987): an airborne camera sees the same ground temperatures as a ground one.
+4. **Per-area derived values, with two inline lines copied (R-157 named).** HROT computes the derived weather inline in `WeatherField.At`, which blends every contributing area; an area's own values are the same formulas over its own `WeatherConditions`. The cover, the cover above (at 1.7 m), the wind, the sun and moon call HROT's functions (`TotalOctas`, `OctasAbove`, `WindOf`, `SolarPosition`, `LunarPosition`, `ThermalScene.CloudCut`); the irradiance (1361 x sin(elevation) x 0.75 x cut) and the swing (`mean + amplitude x phase`) are two inline lines of `At` the gateway restates in `WeatherDerived`, held equal to `WeatherField.At` by `The_global_weather_message_equals_the_sample_WeatherField_gives_at_the_thermal_height` and `A_region_reads_its_own_conditions_equal_to_the_sample_at_its_centre` over 18 weather / time combinations. **Proposal to the ui lane:** hoist them into `Fdp.Toolkits` beside `AirC` (one rule, then the copy goes).
+5. **The literals of HROT's formulas are the gateway's copy, in ONE place.** The air's 2 / 4 K amplitude and 14.5 h peak, the twilight clamp, the cooling's 0.5 + 0.5a, the snow cap, the cloud cut's 0.75 and 3.4, the sky's 25 / 3 K, `SourceHeat`'s 5 m/s / 0.05 / 0.02 and the mark's 3 / 0.1 / 2 are not constants in HROT, so `ThermalModelData.Literals` states each with the HROT line it comes from; the conformance vectors fail when one is wrong (mutation M1). `CloudCutDepth`, `CloudCutExponent` and `MaxOctas` were not in §3.1's list: the client needs them to scale the forcing (V-3).
+6. **`ThermalType` has no `BarrelCoolPerSecond`** (V-4: cooling is per mount, it rides each barrel record) and gains `PowerClass`; `ThermalForcing` gains `DayNumber`, `LatitudeDeg`, `LongitudeDeg` (the day it is for and the point).
+7. **A sample per shot (R-163, supersedes V-4's burst coalescing).** HROT writes a mount's record on every shot (`WeaponAmmoMirrorSystem`); `ThermalEntityGather` sends a `HeatDrivers` sample whenever the source, the time of death or any of the four barrel records changes, like every other driver. User: the ruling was against streaming temperatures that change on their own while cooling, not against an update per shot. Cooling alone (no shot, no state change) sends nothing; the test `Every_shot_sends_a_sample_...` pins N shots = N samples and ten minutes of cooling = 0.
+8. **Four slots, own mounts first, then the carried station weapons** (each passenger's `WeaponAmmo` that `StationBarrelHeat` walks). Only mounts that fired with heat above 0 take a slot (HROT's rule reads 0 for the rest). More than four fired barrels on one carrier: the four with the highest heat after their last shot, a fixed choice between shots (a limit, not exercised by HROT's types today, stated in the topic).
+9. **`ThermalModel` is keyless** (one per session, as `Session`); **`ThermalType` is keyed by the TKB type (`long`)**; `ThermalForcing` by `Weather.Id` and withdrawn with the area. A world with no weather entity sends no weather row and so no forcing: a client keeps its own default there, as for the weather (DD-028 §9).
+10. **The speed is the length of `EntityState.LinearVelocity`** (§10's "not verified"). Measured for entities whose speed HROT reads from `SimVelocity` (`Locomotions.SpeedOf` falls through to it): the vectors use `HrotEntityState.Velocity`. **Not measured:** a vehicle that carries `VehicleState` (car kinematics), where `SpeedOf` reads `VehicleState.Speed`; the two are expected to agree.
+11. **The truth of the vectors is HROT's consumer.** The generator asserts, for every class case, that `ThermalBackground.Prepare` (the thermal AI's own background) reads the same apparent temperatures as the direct `ClassTemperatures` call it records, and takes the unit numbers from `ThermalPerception.UnitC` on a staged entity, not from a formula. The wire inputs of every vector are the output of the gateway's own gathers and mappers (`DpsWeatherOutbound.Map`, `DpsThermalOutbound.Map`, `DpsRoundFlameOutbound.MapSpots` / `MapMarks`), so a field the gateway forgets to send makes a vector unreproducible.
+12. **Marks read the global weather** (V-7): the vectors' mark cases use the empty-outline `Weather`. The effect rises of §10a are sent as data; the effects themselves are drawn by the client.
+13. **Single node and cluster alike**: nothing here needs replicated device components (SD-C); the gathers read the world every node has (`HeatSource`, `WeaponAmmo`, `Health`, `FireState` are replicated).
+
+**Test results of the build:** see the task row of T-089 in `docs/TASKS.md`.
+
+**Not done / open.** (a) The client's acceptance against HROT's frame rails (`SensorViewFrameRail` TH-4 / TH-5) is the Unreal side's. (b) The ui lane's hoist of the two inline `At` lines (deviation 4) and of the literals (deviation 5). (c) `VehicleState` speed (deviation 10).

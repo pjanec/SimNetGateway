@@ -23,7 +23,8 @@ internal sealed class WeatherGather
     /// <summary>The fields a row carries, apart from its outline.</summary>
     private readonly record struct Row(
         float FeatherM, float WindFromDeg, float WindSpeedMps, float WindGustMps, byte Precipitation, float PrecipitationMmPerHour, float VisibilityM,
-        float FogTopM, float FogVisibilityM, byte CloudOctas, float CloudBaseM, float GroundTemperatureC, float RelativeHumidity);
+        float FogTopM, float FogVisibilityM, byte CloudOctas, float CloudBaseM, float GroundTemperatureC, float RelativeHumidity,
+        float CloudOctasTotal, float CloudOctasAbove, float ThermalWindSpeedMps, int QAir, int QSunEl, int QSunAz, int QIrradiance, int QMoonEl, int QMoonAz, int QMoonLit, int QPhase);
 
     private sealed class Sent
     {
@@ -33,7 +34,11 @@ internal sealed class WeatherGather
         public int Stamp;
     }
 
+    /// <summary>What a derived value must move by to be sent again (DD-038): the sun and the moon 0.1 degree (R-160), the air 0.05 K, the phase 0.005, the moon's lit share 0.005, the irradiance 2 W/m2 (about one sun step).</summary>
+    public const double SunMoonStepDeg = 0.1, AirStepK = 0.05, PhaseStep = 0.005, LitStep = 0.005, IrradianceStepWm2 = 2.0;
+
     private readonly Dictionary<int, Sent> _sent = new();
+    private readonly ThermalForcingGather _forcing = new();
     private readonly List<int> _gone = new();
     private EntityRepository? _world;
     private EntityQuery? _query;
@@ -46,9 +51,13 @@ internal sealed class WeatherGather
     public int Withdrawn { get; private set; }
 
     /// <summary>A world boundary: forget everything, so the next gather states every weather of the new world.</summary>
+    /// <summary>How many thermal forcings were sent (DD-038).</summary>
+    public int ForcingSent => _forcing.SentCount;
+
     public void Clear()
     {
         _sent.Clear();
+        _forcing.Clear();
         _world = null;
         _query = null;
     }
@@ -68,6 +77,7 @@ internal sealed class WeatherGather
         }
 
         _stamp++;
+        _forcing.Begin();
         WeatherField.GlobalOf(world, out var environment);
         if (!environment.IsNull && world.IsAlive(environment) && world.GetLifecycleState(environment) != EntityLifecycle.TearDown)
         {
@@ -84,6 +94,7 @@ internal sealed class WeatherGather
             Consider(world, inbound, e, global: false);
         }
 
+        _forcing.End(inbound);
         _gone.Clear();
         foreach (var (id, s) in _sent)
         {
@@ -117,7 +128,10 @@ internal sealed class WeatherGather
         }
 
         int id = world.HasComponent<NetworkIdentity>(e) ? world.GetComponentRO<NetworkIdentity>(e).Value : e.Index;
-        var row = RowOf(in world.GetComponentRO<WeatherConditions>(e), global);
+        var (utc, lat, lon) = WeatherDerived.Where(world, origin);
+        var derived = WeatherDerived.Of(in world.GetComponentRO<WeatherConditions>(e), utc, lat, lon);
+        var row = RowOf(in world.GetComponentRO<WeatherConditions>(e), global, in derived);
+        _forcing.Consider(inbound, id, utc, lat, lon);
         bool isNew = !_sent.TryGetValue(id, out var s);
         if (!isNew && s!.Row.Equals(row) && SameArea(s, outline, origin))
         {
@@ -162,7 +176,9 @@ internal sealed class WeatherGather
         }
 
         inbound.Enqueue(new HrotWeather(id, points, row.FeatherM, row.WindFromDeg, row.WindSpeedMps, row.WindGustMps, row.Precipitation, row.PrecipitationMmPerHour, row.VisibilityM,
-            row.FogTopM, row.FogVisibilityM, row.CloudOctas, row.CloudBaseM, row.GroundTemperatureC, row.RelativeHumidity));
+            row.FogTopM, row.FogVisibilityM, row.CloudOctas, row.CloudBaseM, row.GroundTemperatureC, row.RelativeHumidity,
+            derived.AirTemperatureC, derived.SunElevationDeg, derived.SunAzimuthDeg, derived.IrradianceWm2, derived.MoonElevationDeg, derived.MoonAzimuthDeg, derived.MoonIllumination,
+            derived.CloudOctasTotal, derived.CloudOctasAbove, derived.DiurnalPhase, derived.ThermalWindSpeedMps));
         SentCount++;
     }
 
@@ -190,7 +206,7 @@ internal sealed class WeatherGather
     }
 
     /// <summary>HROT's value as the topic carries it (DD-028 D-2 and section 9).</summary>
-    private static unsafe Row RowOf(in WeatherConditions w, bool global)
+    private static unsafe Row RowOf(in WeatherConditions w, bool global, in WeatherDerived d)
     {
         // the surface wind: the used level with the LOWEST altitude (HROT keeps them ascending; not trusted)
         float from = 0f, speed = 0f, gust = 0f;
@@ -233,8 +249,13 @@ internal sealed class WeatherGather
             global ? 0f : Finite(w.FeatherM), from, speed, gust,
             w.Precipitation <= (byte)PrecipitationKind.Hail ? w.Precipitation : (byte)0, Finite(w.PrecipitationMmPerHour), Finite(w.VisibilityM),
             fogTop, fogTop > 0f ? Finite(w.FogVisibilityM) : 0f,   // inside-fog visibility means something only when there is a fog layer
-            octas, baseM, Finite(w.GroundTemperatureC), Math.Clamp(Finite(w.RelativeHumidity), 0f, 1f));
+            octas, baseM, Finite(w.GroundTemperatureC), Math.Clamp(Finite(w.RelativeHumidity), 0f, 1f),
+            d.CloudOctasTotal, d.CloudOctasAbove, d.ThermalWindSpeedMps, Q(d.AirTemperatureC, AirStepK), Q(d.SunElevationDeg, SunMoonStepDeg), Q(d.SunAzimuthDeg, SunMoonStepDeg), Q(d.IrradianceWm2, IrradianceStepWm2), Q(d.MoonElevationDeg, SunMoonStepDeg),
+            Q(d.MoonAzimuthDeg, SunMoonStepDeg), Q(d.MoonIllumination, LitStep), Q(d.DiurnalPhase, PhaseStep));
     }
+
+    /// <summary>The step bucket of a derived value: it is sent again when it enters another one.</summary>
+    private static int Q(float value, double step) => (int)Math.Floor(value / step);
 
     private static float Finite(float value) => float.IsFinite(value) ? value : 0f;
 

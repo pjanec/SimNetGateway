@@ -707,7 +707,7 @@ public class DpsTopicTests
             var type = topic["DPS_".Length..];
             Assert.Contains($"struct {type} ", idl);
         }
-        Assert.Equal(61, DpsProtocol.AllTopics.Count);   // + Utterance, Report, Order, Ambience, Weather (DD-026, DD-028), GroundDamage (DD-030), Carried (DD-032), Cloud (DD-033), Deck, Obstacle (DD-035), DeviceList, DeviceView, DeviceHud, Laser (DD-037)
+        Assert.Equal(65, DpsProtocol.AllTopics.Count);   // + Utterance, Report, Order, Ambience, Weather (DD-026, DD-028), GroundDamage (DD-030), Carried (DD-032), Cloud (DD-033), Deck, Obstacle (DD-035), DeviceList, DeviceView, DeviceHud, Laser (DD-037), ThermalModel, ThermalType, ThermalForcing, HeatDrivers (DD-038)
         Assert.Contains("DPS_Deck", DpsProtocol.AllTopics);
         Assert.Contains("DPS_Cloud", DpsProtocol.AllTopics);
         Assert.Contains("DPS_Carried", DpsProtocol.AllTopics);
@@ -986,9 +986,9 @@ public class DpsTopicTests
     public void The_appended_fields_are_declared_last_so_nothing_before_them_moves()
     {
         static string Last<T>() => typeof(T).GetFields().Select(f => f.Name).Last();
-        Assert.Equal("TerrainOverlayHash", Last<Session>());
+        Assert.Equal("ScenarioStartUtcTicks", Last<Session>());   // DD-038 appended the scenario's UTC start after the terrain hashes
         Assert.Equal(["Count", "Max", "Kits", "Outline"], typeof(Offer).GetFields().Select(f => f.Name).TakeLast(4).ToArray());
-        Assert.Equal(["TerrainFormat", "TerrainBaseHash", "TerrainOverlayHash"], typeof(Session).GetFields().Select(f => f.Name).TakeLast(3).ToArray());
+        Assert.Equal(["TerrainFormat", "TerrainBaseHash", "TerrainOverlayHash"], typeof(Session).GetFields().Select(f => f.Name).SkipLast(1).TakeLast(3).ToArray());
     }
 
     // ---- T-050: FrameKindRepeat and FrameRequest.Fade (DD-022 P-7, R-142) -----------------------------------------------------------
@@ -1102,7 +1102,7 @@ public class DpsDeviceTopicTests
     [Fact]
     public void The_four_topics_are_appended_and_state_their_rate_classes()
     {
-        Assert.Equal(["DPS_DeviceList", "DPS_DeviceView", "DPS_DeviceHud", "DPS_Laser"], DpsProtocol.AllTopics.TakeLast(4).ToArray());   // appended: the old order did not move
+        Assert.Equal(["DPS_DeviceList", "DPS_DeviceView", "DPS_DeviceHud", "DPS_Laser"], DpsProtocol.AllTopics.SkipLast(4).TakeLast(4).ToArray());   // appended: the old order did not move (DD-038 appended four more after them)
         Assert.Equal(DpsRateClass.Discrete, typeof(DeviceList).GetCustomAttribute<DpsRateAttribute>()!.RateClass);
         Assert.Equal(DpsRateClass.Continuous, typeof(DeviceView).GetCustomAttribute<DpsRateAttribute>()!.RateClass);
         Assert.Equal(DpsRateClass.Discrete, typeof(DeviceHud).GetCustomAttribute<DpsRateAttribute>()!.RateClass);

@@ -200,7 +200,7 @@ public class DpsDeviceTests
         Assert.Equal(6001, inSeat2.Alive["seat"].Devices[0].DeviceId);
         Assert.Equal(5001, inSeat1.Alive["seat"].Devices[0].DeviceId);
         Assert.Equal((1, 2), (inSeat1.Alive["seat"].Seat, inSeat2.Alive["seat"].Seat));   // the key is the seat number
-        Assert.Equal(1, inSeat1.Alive.Count);   // seat 1's reader never saw seat 2's list
+        Assert.Single(inSeat1.Alive);   // seat 1's reader never saw seat 2's list
     }
 
     [Fact]

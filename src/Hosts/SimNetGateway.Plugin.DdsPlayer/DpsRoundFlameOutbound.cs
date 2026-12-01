@@ -110,22 +110,25 @@ public sealed class DpsRoundFlameOutbound : IGatewayModule
         }
 
         _spots.Add(m.Id);
-        _ports.FireSpots.Send(new DpsItem<D.FireSpots>(new D.FireSpots
-        {
-            EntityId = m.Id,
-            Spots =
-            [
-                .. m.Spots.Where(s => Finite(s.Position)).Take(MaxSpots).Select(s => new D.FireSpot
-                {
-                    Position = V3d(s.Position),
-                    Radius = s.Radius,
-                    Intensity = s.Intensity,
-                    Since = s.Since,
-                    Seconds = s.Seconds,
-                }),
-            ],
-        }));
+        _ports.FireSpots.Send(new DpsItem<D.FireSpots>(MapSpots(in m)));
     }
+
+    /// <summary>The topic sample of a holder's burning spots (the non-finite ones dropped, the rest bounded).</summary>
+    internal static D.FireSpots MapSpots(in HrotFireSpots m) => new()
+    {
+        EntityId = m.Id,
+        Spots =
+        [
+            .. m.Spots.Where(s => Finite(s.Position)).Take(MaxSpots).Select(s => new D.FireSpot
+            {
+                Position = V3d(s.Position),
+                Radius = s.Radius,
+                Intensity = s.Intensity,
+                Since = s.Since,
+                Seconds = s.Seconds,
+            }),
+        ],
+    };
 
     private void OnGroundMarks(in HrotGroundMarks m, IngressContext ctx)
     {
@@ -136,25 +139,30 @@ public sealed class DpsRoundFlameOutbound : IGatewayModule
         }
 
         _marks.Add(m.Id);
-        _ports.GroundMarks.Send(new DpsItem<D.GroundMarks>(new D.GroundMarks
-        {
-            EntityId = m.Id,
-            Marks =
-            [
-                .. m.Marks.Where(k => Finite(k.Centre)).Take(MaxMarks).Select(k => new D.GroundMark
-                {
-                    Kind = (D.HeatMarkKind)(byte)k.Kind,
-                    Centre = V3d(k.Centre),
-                    Heading = k.Heading,
-                    Length = k.Length,
-                    Width = k.Width,
-                    HotEnd = (D.HeatMarkEnd)(byte)k.HotEnd,
-                    StandSince = k.StandSince,
-                    LeftAt = k.LeftAt,
-                }),
-            ],
-        }));
+        _ports.GroundMarks.Send(new DpsItem<D.GroundMarks>(MapMarks(in m)));
     }
+
+    /// <summary>The topic sample of a cell's heat marks (the non-finite ones dropped, the rest bounded).</summary>
+    internal static D.GroundMarks MapMarks(in HrotGroundMarks m) => new()
+    {
+        EntityId = m.Id,
+        Marks =
+        [
+            .. m.Marks.Where(k => Finite(k.Centre)).Take(MaxMarks).Select(k => new D.GroundMark
+            {
+                Kind = (D.HeatMarkKind)(byte)k.Kind,
+                Centre = V3d(k.Centre),
+                Heading = k.Heading,
+                Length = k.Length,
+                Width = k.Width,
+                HotEnd = (D.HeatMarkEnd)(byte)k.HotEnd,
+                StandSince = k.StandSince,
+                LeftAt = k.LeftAt,
+                EngineOnSeconds = float.IsFinite(k.EngineOnSeconds) ? Math.Max(0f, k.EngineOnSeconds) : 0f,
+                PowerClass = (D.HeatPowerClass)(byte)k.PowerClass,
+            }),
+        ],
+    };
 
     private void OnRemoved(in HrotEntityRemoved m, IngressContext ctx)
     {

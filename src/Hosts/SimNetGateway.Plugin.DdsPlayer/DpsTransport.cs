@@ -298,6 +298,10 @@ public sealed class DpsTransport : IDisposable
             Deck = Add(new DpsChannel<Deck>(_participant, hold: Hold<Deck>(DpsCountKind.Keyed, key: d => d.EntityId)));   // DD-035
             Obstacle = Add(new DpsChannel<Obstacle>(_participant, hold: Hold<Obstacle>(DpsCountKind.Keyed, key: o => o.EntityId)));   // DD-035
             Laser = Add(new DpsChannel<Laser>(_participant, hold: Hold<Laser>(DpsCountKind.Keyed, key: l => l.EmitterId)));   // DD-037: state once on the world partition
+            ThermalModel = Add(new DpsChannel<ThermalModel>(_participant, hold: Hold<ThermalModel>(DpsCountKind.Keyless)));   // DD-038: once per world, on the world partition
+            ThermalType = Add(new DpsChannel<ThermalType>(_participant, hold: Hold<ThermalType>(DpsCountKind.Keyed, key: t => t.TypeId)));
+            ThermalForcing = Add(new DpsChannel<ThermalForcing>(_participant, hold: Hold<ThermalForcing>(DpsCountKind.Keyed, key: f => f.Id)));
+            HeatDrivers = Add(new DpsChannel<HeatDrivers>(_participant, hold: Hold<HeatDrivers>(DpsCountKind.Keyed, key: h => h.EntityId)));
             Mover = Add(new DpsChannel<Mover>(_participant, hold: Hold<Mover>(DpsCountKind.Keyed, key: m => m.MoverId)));
             MoverTracks = Add(new DpsChannel<MoverTracks>(_participant, hold: Hold<MoverTracks>(DpsCountKind.Event, 16)));
             TrafficLights = Add(new DpsChannel<TrafficLights>(_participant, hold: Hold<TrafficLights>(DpsCountKind.Keyed, key: t => t.SignalId)));
@@ -439,6 +443,10 @@ public sealed class DpsTransport : IDisposable
     internal DpsChannel<Deck> Deck { get; } = null!;
     internal DpsChannel<Obstacle> Obstacle { get; } = null!;
     internal DpsChannel<Laser> Laser { get; } = null!;
+    internal DpsChannel<ThermalModel> ThermalModel { get; } = null!;
+    internal DpsChannel<ThermalType> ThermalType { get; } = null!;
+    internal DpsChannel<ThermalForcing> ThermalForcing { get; } = null!;
+    internal DpsChannel<HeatDrivers> HeatDrivers { get; } = null!;
 
     internal DpsChannel<Mover> Mover { get; } = null!;
 

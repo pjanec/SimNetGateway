@@ -75,6 +75,8 @@ public partial struct Session
     [MaxLength(64)] public string TerrainBaseHash;
     /// <summary>The content hash of the overlay merged into the resident terrain; empty = no overlay.</summary>
     [MaxLength(64)] public string TerrainOverlayHash;
+    /// <summary>The scenario's UTC clock (DD-038): UTC <c>DateTime.Ticks</c> (100 ns since 0001-01-01) at simulation time 0; the UTC of any simulation time is this + time, which is what the sun, the moon and the thermal model run on. 0 = not stated. Changes with the scenario's start time.</summary>
+    public long ScenarioStartUtcTicks;
 }
 
 [DpsRate(DpsRateClass.Fixed)]
@@ -449,6 +451,10 @@ public partial struct GroundMark
     public HeatMarkEnd HotEnd;
     /// <summary>The simulation time the stand began and ended.</summary>
     public double StandSince, LeftAt;
+    /// <summary>How long the engine ran during the stand, seconds (DD-038): the warmth the ground took. 0 = not a warm stand.</summary>
+    public float EngineOnSeconds;
+    /// <summary>The size of the heat source: how long the mark stays warm (<c>ThermalModel.ColdAfter...</c>).</summary>
+    public HeatPowerClass PowerClass;
 }
 
 /// <summary>The heat marks of one terrain cell; a renderer draws BurnedArea as a scorch, an infrared renderer all kinds.</summary>
@@ -1743,6 +1749,18 @@ public partial struct Weather
     public float GroundTemperatureC;
     /// <summary>0..1.</summary>
     public float RelativeHumidity;
+    /// <summary>The air temperature at the ground NOW, degrees Celsius (DD-038; the producer's <c>ThermalScene.AirC</c>: the authored <see cref="GroundTemperatureC"/> swung by the day's cycle: mean + amplitude x <see cref="DiurnalPhase"/>). Sent when it moved by 0.05 K.</summary>
+    public float AirTemperatureC;
+    /// <summary>The sun (DD-038, R-160): its height above the horizon and its compass bearing in degrees (0 = north, clockwise) at this area's centre, and the irradiance on a horizontal surface in W/m2 (clear-sky x the cloud cut). Sent when the sun moved by 0.1 degree.</summary>
+    public float SunElevationDeg, SunAzimuthDeg, IrradianceWm2;
+    /// <summary>The moon: height, compass bearing (degrees) and the lit fraction 0 (new) .. 1 (full). Sent when it moved by 0.1 degree or 0.005.</summary>
+    public float MoonElevationDeg, MoonAzimuthDeg, MoonIllumination;
+    /// <summary>Total sky cover over every cloud layer in octas (0..8) and the cover of the layers above the ground in octas: what the day's cycle and the sun's cloud cut read (<see cref="CloudOctas"/> is only the lowest layer).</summary>
+    public float CloudOctasTotal, CloudOctasAbove;
+    /// <summary>Where the day is in the temperature's swing, -1..1 (+1 at the afternoon peak): the cosine of the solar hour from the peak. Sent when it moved by 0.005.</summary>
+    public float DiurnalPhase;
+    /// <summary>The wind speed the thermal model reads, m/s: the producer's wind 1.7 m above the ground (the surface-wind profile applied to the lowest level), not <see cref="WindSpeedMps"/> (the authored level).</summary>
+    public float ThermalWindSpeedMps;
 }
 
 #endregion
@@ -1910,6 +1928,185 @@ public partial struct Laser
     /// <summary>How far a beam with no point runs, metres (the producer's longest trace).</summary>
     public float MaxRangeM;
     [DdsBound(4)] public List<LaserPoint> Points;
+}
+
+#endregion
+
+#region Thermal (DD-038)
+
+/// <summary>One thermal class of the model's table (DD-038): the producer's per-class numbers. Ids follow the producer's order (asphalt 0 .. snow 12, painted metal 13 = a vehicle hull).</summary>
+[DdsStruct]
+[DdsManaged]
+public partial struct ThermalClass
+{
+    public byte Id;
+    /// <summary>"asphalt", "concrete", "brick", "metal", "glass", "wood", "soil-dry", "soil-wet", "sand", "grass", "dense-vegetation", "water", "snow", "painted-metal".</summary>
+    [MaxLength(24)] public string Name;
+    /// <summary>How much of the sun's heating the surface keeps (alpha).</summary>
+    public float Absorption;
+    /// <summary>The thermal inertia in hours: a first-order lag (tau).</summary>
+    public float InertiaHours;
+    /// <summary>Emissivity (epsilon).</summary>
+    public float Emissivity;
+    /// <summary>0..1: how hard evaporation holds the surface at the air temperature.</summary>
+    public float Pin;
+}
+
+/// <summary>A material or a ground surface and the thermal class it is (DD-038): <see cref="ClassId"/> is a <see cref="ThermalClass.Id"/>.</summary>
+[DdsStruct]
+[DdsManaged]
+public partial struct ThermalNameClass
+{
+    [MaxLength(32)] public string Name;
+    public byte ClassId;
+}
+
+/// <summary>
+/// The thermal model's parameters (DD-038, R-161), once per session: the model is a versioned CONTRACT (<see cref="ModelVersion"/>, e.g. "hrot-thermal/1": the formulas of the client guide's Thermal section) whose every number is data here, so
+/// the client runs the producer's temperature model itself and nothing about temperatures streams. A client that does not know the version shows no thermal. Every name below is used by exactly one place of the formulas.
+/// </summary>
+[DpsRate(DpsRateClass.Fixed)]
+[DdsTopic(DpsProtocol.ThermalModel)]
+[DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.TransientLocal, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1)]
+[DdsManaged]
+public partial struct ThermalModel
+{
+    [MaxLength(32)] public string ModelVersion;
+
+    // ---- the surface classes
+    /// <summary>The sun's heating per W/m2 absorbed, K.</summary>
+    public float SunGainKPerWm2;
+    /// <summary>The clear-night radiative cooling, K.</summary>
+    public float NightCoolK;
+    /// <summary>The share of the radiative cooling that evaporation does NOT hold back (cooling x (1 - this x pin)).</summary>
+    public float NightPinShare;
+    /// <summary>The wind's damping of the departure from the air, per m/s.</summary>
+    public float WindDamping;
+    /// <summary>The factor on the departure in rain or snow.</summary>
+    public float RainFactor;
+    /// <summary>The air's diurnal amplitude: <c>AirAmplitudeMinK + AirAmplitudeClearExtraK x (1 - cover)</c>, K.</summary>
+    public float AirAmplitudeMinK, AirAmplitudeClearExtraK;
+    /// <summary>The solar hour the air is warmest.</summary>
+    public float AirPeakHour;
+    /// <summary>The night factor: <c>clamp(NightBase - sinElevation x NightPerSinElevation, 0, 1)</c> (the twilight clamp).</summary>
+    public float NightBase, NightPerSinElevation;
+    /// <summary>The cooling's inertia term: <c>CoolBase + CoolLagShare x a</c> with a the class's lag gain.</summary>
+    public float CoolBase, CoolLagShare;
+    /// <summary>Snow is at most this warm, degrees Celsius.</summary>
+    public float SnowMaxC;
+    /// <summary>The octas of a fully covered sky.</summary>
+    public float MaxOctas;
+    /// <summary>The cloud cut of the cover above: <c>1 - CloudCutDepth x (octasAbove / MaxOctas) ^ CloudCutExponent</c>.</summary>
+    public float CloudCutDepth, CloudCutExponent;
+    /// <summary>The sky's apparent temperature below the air: clear / overcast, K.</summary>
+    public float SkyClearDropK, SkyOvercastDropK;
+
+    // ---- units
+    /// <summary>A person's clothing at rest, the rise at full source heat, an engine's hot-end rise, the barrel's rise at full heat (K), a fire's temperature and a body's at death (degrees Celsius).</summary>
+    public float ClothingC, BodyRiseK, EngineRiseK, BarrelRiseK, FireC, CoreC;
+    /// <summary>How fast a dead body's own heat fades, per second.</summary>
+    public double CorpseCoolPerSecond;
+    /// <summary>What a type that states none uses: the reference speed (m/s) and the warm-up and cool-down rates (per second).</summary>
+    public float FallbackReferenceSpeed;
+    public double FallbackWarmRate, FallbackCoolRate;
+    /// <summary>Below this speed (m/s) a Running or Moving source reads at the type's reference speed.</summary>
+    public float MoveOffSpeed;
+
+    // ---- ground heat marks
+    /// <summary>The engine time that warms the ground under a hull 1 - 1/e of the way, seconds.</summary>
+    public double GroundWarmUpSeconds;
+    /// <summary>A mark's cooling rate is <c>MarkRateNumerator / ColdAfter</c>, x (1 + <see cref="MarkWindRateShare"/> x wind m/s), x <see cref="MarkPrecipRateFactor"/> while it rains or snows.</summary>
+    public double MarkRateNumerator, MarkWindRateShare, MarkPrecipRateFactor;
+    /// <summary>How long after it is left a mark is cold, by power class: a car, a truck, any other (a tank, an aircraft, none).</summary>
+    public double ColdAfterCarSeconds, ColdAfterTruckSeconds, ColdAfterDefaultSeconds;
+    /// <summary>K above the ground a fully warm mark reads: a vehicle's stand, burned ground, a body's imprint; and the share of a stand's rise its cool part carries (its hot end carries all of it).</summary>
+    public float StandMarkK, BurnedMarkK, ImprintMarkK, StandCoolShare;
+
+    // ---- effects, K above the air
+    public float CloudRiseK, DecalRiseK, SmokeRiseK, DustRiseK, FlareTrailRiseK, SootRiseK, UnownedBodyRiseK;
+
+    /// <summary>The class table, in <see cref="ThermalClass.Id"/> order.</summary>
+    [DdsBound(16)] public List<ThermalClass> Classes;
+    /// <summary>The session's materials and the class each is (an unknown material is concrete).</summary>
+    [DdsBound(64)] public List<ThermalNameClass> Materials;
+    /// <summary>The ground surfaces ("ground", "open", "scrub", "forest", "water", "road") and the class each is.</summary>
+    [DdsBound(16)] public List<ThermalNameClass> Surfaces;
+}
+
+/// <summary>
+/// The sun's heating over one UTC day at one weather area (DD-038), once per simulation day and area and on a new epoch: the producer's <c>DayForcing</c> at a cloud cut of 1 (clear sky). A client scales
+/// <see cref="MeanWm2"/>, <see cref="AmpWm2"/> and <see cref="DniWm2"/> by the cloud cut of the area's <c>Weather.CloudOctasAbove</c> and never samples the sun's daily path itself. Keyed like <see cref="Weather.Id"/>; disposed with it.
+/// </summary>
+[DpsRate(DpsRateClass.Discrete)]
+[DdsTopic(DpsProtocol.ThermalForcing)]
+[DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.TransientLocal, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1)]
+public partial struct ThermalForcing
+{
+    /// <summary>The weather area's id (<see cref="Weather.Id"/>).</summary>
+    [DdsKey] public int Id;
+    /// <summary>The UTC day this is for: <c>DateTime.Ticks / TicksPerDay</c> (days since 0001-01-01) of the day's UTC midnight.</summary>
+    public int DayNumber;
+    /// <summary>The point it was made for.</summary>
+    public double LatitudeDeg, LongitudeDeg;
+    /// <summary>The day's mean horizontal irradiance and the amplitude of its first harmonic, W/m2, at cloud cut 1.</summary>
+    public float MeanWm2, AmpWm2;
+    /// <summary>The solar hour (0..24) at which the first harmonic peaks.</summary>
+    public float PeakSolarHour;
+    /// <summary>Solar hour minus UTC hour at the point on this day, hours: solar hour = (UTC time of day in hours + this) mod 24.</summary>
+    public float SolarOffsetHours;
+    /// <summary>The clear-sky direct-beam irradiance, W/m2, at cloud cut 1 (1361 x 0.75).</summary>
+    public float DniWm2;
+}
+
+/// <summary>The thermal parameters of one entity TYPE (DD-038), once per session for every type that has a thermal state; the model's own fallbacks apply where a value is 0.</summary>
+[DpsRate(DpsRateClass.Fixed)]
+[DdsTopic(DpsProtocol.ThermalType)]
+[DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.TransientLocal, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1)]
+public partial struct ThermalType
+{
+    /// <summary>The entity type's id (<see cref="Entity.TypeId"/>).</summary>
+    [DdsKey] public long TypeId;
+    /// <summary>An engine (Off, Idle, Running, Dead; its hull at the painted-metal temperature, its hot end hotter) rather than a body (Standing, Moving).</summary>
+    public bool HasPowerPlant;
+    /// <summary>The warmed-through heat 0..1 idling or standing, and running at <see cref="ReferenceSpeed"/>.</summary>
+    public float IdleHeat, RunningHeat;
+    /// <summary>The warm-up and cool-down rates per second (0 = the model's fallback).</summary>
+    public float WarmRatePerSecond, CoolRatePerSecond;
+    /// <summary>The speed (m/s) at which the load is full (0 = the model's fallback).</summary>
+    public float ReferenceSpeed;
+    /// <summary>The end of the unit that carries the engine and exhaust.</summary>
+    public HeatMarkEnd HotEnd;
+    /// <summary>The size of the heat source (what a stand mark of it carries).</summary>
+    public HeatPowerClass PowerClass;
+}
+
+/// <summary>One barrel's last burst (DD-038): the heat just after its last shot, when, and how fast it cools. The heat at any time is <c>clamp(HeatAtLastShot - CoolPerSecond x (t - LastShotAt), 0, 1)</c>; 0 before the shot or never fired (LastShotAt = -infinity).</summary>
+[DdsStruct]
+public partial struct HeatMount
+{
+    public float HeatAtLastShot;
+    public double LastShotAt;
+    public float CoolPerSecond;
+}
+
+/// <summary>
+/// What an entity's heat depends on (DD-038), sent ONLY when it changes (never a temperature): the heat source's state and its two times, a dead body's time of death and the burst records of its barrels. The client computes the
+/// heat in closed form from these, the type's <see cref="ThermalType"/>, its speed (<c>EntityState</c>) and its fire (<see cref="FireSpots"/>); a parked unit sends nothing for an hour. A burst of shots is one sample, sent when it
+/// pauses. Disposed with the entity. Times are simulation seconds; -infinity = never.
+/// </summary>
+[DpsRate(DpsRateClass.Discrete)]
+[DdsTopic(DpsProtocol.HeatDrivers)]
+[DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.TransientLocal, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1)]
+public partial struct HeatDrivers
+{
+    [DdsKey] public int EntityId;
+    public HeatSourceKind SourceState;
+    /// <summary>When <see cref="SourceState"/> last changed, and when the unit last started or stopped moving.</summary>
+    public double Since, MotionSince;
+    /// <summary>A dead BODY's time of death; NaN = alive or an engine (an engine's Dead state carries its own <see cref="Since"/>).</summary>
+    public double DiedAt;
+    /// <summary>The barrel records: the unit's own mounts and the weapons it carries on stations (up to four; an unused slot has heat 0 and LastShotAt -infinity).</summary>
+    public HeatMount Mount0, Mount1, Mount2, Mount3;
 }
 
 #endregion

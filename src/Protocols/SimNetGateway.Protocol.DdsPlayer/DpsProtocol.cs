@@ -70,6 +70,10 @@ public static class DpsProtocol
     public const string DeviceView = "DPS_DeviceView";
     public const string DeviceHud = "DPS_DeviceHud";
     public const string Laser = "DPS_Laser";
+    public const string ThermalModel = "DPS_ThermalModel";
+    public const string ThermalType = "DPS_ThermalType";
+    public const string ThermalForcing = "DPS_ThermalForcing";
+    public const string HeatDrivers = "DPS_HeatDrivers";
 
     /// <summary>Every topic name, in the order of DD-017 section 4.</summary>
     public static readonly IReadOnlyList<string> AllTopics =
@@ -82,6 +86,7 @@ public static class DpsProtocol
         SimClock, ClockProbe, ClockEcho, ClockStep, StepAck, ClientWorld, RenderClient, RenderJob, FrameRequest, FrameDone, RenderJobResult,
         Utterance, Report, Order, Ambience, Weather, GroundDamage, Carried, Cloud, Deck, Obstacle,
         DeviceList, DeviceView, DeviceHud, Laser,
+        ThermalModel, ThermalType, ThermalForcing, HeatDrivers,
     ];
 }
 

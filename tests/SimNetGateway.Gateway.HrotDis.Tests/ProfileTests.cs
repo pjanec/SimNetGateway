@@ -157,6 +157,13 @@ public class ProfileTests
             new HrotAmbienceRemoved(1),
             new HrotWeather(1, null, 0f, 0f, 0f, 0f, 0, 0f, 20000f, 0f, 0f, 0, 0f, 15f, 0.6f),
             new HrotWeatherRemoved(1),
+            new HrotScenarioClock(1),
+            new HrotThermalModel("hrot-thermal/1", default, [], [], []),
+            new HrotThermalForcing(1, 1, 50.0, 14.0, 1f, 1f, 14f, 0f, 1f),
+            new HrotThermalForcingEnded(1),
+            new HrotThermalType(1, true, 0.3f, 1f, 0.05f, 0.02f, 5f, HrotHeatMarkEnd.Rear, HrotHeatPowerClass.Tank),
+            new HrotHeatDrivers(1, HrotHeatSource.Idle, 1.0, 1.0, double.NaN, HrotHeatMount.None, HrotHeatMount.None, HrotHeatMount.None, HrotHeatMount.None),
+            new HrotHeatDriversEnded(1),
         };
         Assert.Equal(typeof(IHrotToGatewayMessage).Assembly.GetExportedTypes().Count(t => !t.IsInterface && typeof(IHrotToGatewayMessage).IsAssignableFrom(t)), messages.Length);
         foreach (var message in messages)
@@ -217,6 +224,13 @@ public class ProfileTests
                 case HrotAmbienceRemoved m: h.HrotStep(m); break;
                 case HrotWeather m: h.HrotStep(m); break;
                 case HrotWeatherRemoved m: h.HrotStep(m); break;
+                case HrotScenarioClock m: h.HrotStep(m); break;
+                case HrotThermalModel m: h.HrotStep(m); break;
+                case HrotThermalForcing m: h.HrotStep(m); break;
+                case HrotThermalForcingEnded m: h.HrotStep(m); break;
+                case HrotThermalType m: h.HrotStep(m); break;
+                case HrotHeatDrivers m: h.HrotStep(m); break;
+                case HrotHeatDriversEnded m: h.HrotStep(m); break;
                 default: throw new InvalidOperationException(message.GetType().Name);
             }
         }

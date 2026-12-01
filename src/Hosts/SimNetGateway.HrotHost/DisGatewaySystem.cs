@@ -44,6 +44,7 @@ public sealed class DisGatewaySystem : IEcsModuleSystem, Fdp.Interfaces.IReplayR
     private double _lastGather = double.NegativeInfinity;
     private readonly HrotClockGather _clockGather;
     private HrotTerrain _sentTerrain;
+    private HrotScenarioClock _sentClock;
 
     public DisGatewaySystem(HrotServices services, Gateway.HrotDis.GatewayConfiguration config, Func<GatewayRuntime> factory, Action<string>? error = null, Action? beforeFrame = null)
         : this(services, config, factory is null ? throw new ArgumentNullException(nameof(factory)) : _ => factory(), error, beforeFrame)
@@ -187,6 +188,7 @@ public sealed class DisGatewaySystem : IEcsModuleSystem, Fdp.Interfaces.IReplayR
         // the terrain goes BEFORE the session: the first Session of a runtime's world epoch must already name the resident terrain (T-050 finding A: a client that is truthful about
         // the world it holds answers Ready to a Session that names none; an empty Terrain means "no terrain", never "not sent yet")
         GatherTerrain(world, runtime.HrotIn);
+        GatherScenarioClock(world, runtime.HrotIn);
         PublishFrame(runtime, phase, clock, _services.GeoReference());
         _clockGather.Read(runtime.HrotIn);
         double now = runtime.Clock.Now;
@@ -247,6 +249,17 @@ public sealed class DisGatewaySystem : IEcsModuleSystem, Fdp.Interfaces.IReplayR
         }
     }
 
+    /// <summary>The scenario's UTC start (DD-038: what the sun, the moon and the thermal model run on) goes to the gateway when it differs from what this runtime was told; none says nothing until there was one.</summary>
+    internal void GatherScenarioClock(EntityRepository world, SimNetGateway.Engine.InMemory.InMemoryInbound hrotIn)
+    {
+        var clock = Fdp.Toolkit.Weather.ScenarioTime.TryClock(world, out var c) ? new HrotScenarioClock(c.StartUtcTicks) : default;
+        if (clock != _sentClock)
+        {
+            _sentClock = clock;
+            hrotIn.Enqueue(clock);
+        }
+    }
+
     private void PublishFrame(GatewayRuntime runtime, ClusterPhase phase, ISimClock clock, HrotGeoRef? geoRef)
     {
         // (0, 0, 0) with a frame is the pre-frame "not set" of a bare transform: not sent unless allowed
@@ -283,6 +296,7 @@ public sealed class DisGatewaySystem : IEcsModuleSystem, Fdp.Interfaces.IReplayR
             _sentPhase = null;
             _lastGather = double.NegativeInfinity;
             _clockGather.Reset();
+            _sentClock = default;
             _sentTerrain = default;   // a new runtime (a world boundary) says the terrain again, when there is one
             return true;
         }

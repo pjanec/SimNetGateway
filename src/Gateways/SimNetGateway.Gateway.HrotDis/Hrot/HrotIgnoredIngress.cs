@@ -60,6 +60,13 @@ public sealed class HrotIgnoredIngress : IGatewayModule
         Ignored<HrotAmbienceRemoved>(),
         Ignored<HrotWeather>(),
         Ignored<HrotWeatherRemoved>(),
+        Ignored<HrotScenarioClock>(),   // the thermal view is a client's (DD-038): the scenario clock, the thermal model, types, forcing and heat drivers; DIS has no place for them
+        Ignored<HrotThermalModel>(),
+        Ignored<HrotThermalForcing>(),
+        Ignored<HrotThermalForcingEnded>(),
+        Ignored<HrotThermalType>(),
+        Ignored<HrotHeatDrivers>(),
+        Ignored<HrotHeatDriversEnded>(),
     ];
 
     /// <summary>The message types this profile ignores on purpose.</summary>

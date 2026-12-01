@@ -73,6 +73,8 @@ public sealed class EcsHrotAdapter
     private readonly DeckGather _decks = new();
     private readonly ObstacleGather _obstacles = new();
     private readonly LaserGather _lasers = new();
+    private readonly ThermalEntityGather _thermal = new();
+    private readonly ThermalModelData _thermalModel = new();
     private readonly TrafficGather _traffic = new();
     private readonly TkbGather _types = new();
     private readonly AnimalGather _animals = new();
@@ -179,6 +181,7 @@ public sealed class EcsHrotAdapter
         _decks.Begin();
         _obstacles.Begin();
         _lasers.Begin();
+        _thermal.Begin();
         foreach (var e in _hrotQuery!)
         {
             int id = world.GetComponentRO<NetworkIdentity>(e).Value;
@@ -229,6 +232,7 @@ public sealed class EcsHrotAdapter
             }
 
             _types.Reference(state.TkbType);
+            _thermal.Gather(world, e, id, state.TkbType, simTime, inbound);   // DD-038: the type's thermal parameters once, the heat drivers on a change
             if (DeckGather.IsDeck(world, e))
             {
                 _decks.Gather(world, e, id, inbound);   // DD-035: a laid bridge also has its deck (the obstacle stays an entity: its type, its damage)
@@ -290,6 +294,7 @@ public sealed class EcsHrotAdapter
         _clouds.End(inbound);
         _decks.End(inbound);
         _obstacles.End(inbound);
+        _thermal.End(inbound);
 
         _scratch.Clear();
         foreach (var (id, s) in _sent)
@@ -329,6 +334,7 @@ public sealed class EcsHrotAdapter
         _voice.Gather(world, inbound, simTime, _services.Behaviors(), _isReplica);   // what the men shout, report and order (DD-026)
         _ambience.Gather(world, inbound);   // the ambience layers (DD-028)
         _weather.Gather(world, inbound);   // the global weather and the weather regions (DD-028)
+        _thermalModel.Gather(world, inbound);   // DD-038: the thermal model, once
         _types.Flush(tkb, inbound);
     }
 
@@ -967,6 +973,8 @@ public sealed class EcsHrotAdapter
         _decks.Clear();
         _obstacles.Clear();
         _lasers.Clear();
+        _thermal.Clear();
+        _thermalModel.Clear();
         _traffic.Clear();
         _types.Clear();
         _animals.Clear();

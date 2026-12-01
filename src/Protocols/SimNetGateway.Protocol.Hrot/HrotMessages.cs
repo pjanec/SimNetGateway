@@ -525,7 +525,8 @@ public readonly record struct HrotFireSpots(int Id, IReadOnlyList<HrotFireSpot> 
 /// One ground heat mark. <see cref="Kind"/> and <see cref="HotEnd"/> are the NAMES of HROT's enumerations. <see cref="Centre"/>.Z is the ground height when the host
 /// has it, else 0.
 /// </summary>
-public readonly record struct HrotGroundMark(HrotHeatMarkKind Kind, HrotVec3 Centre, float Heading, float Length, float Width, HrotHeatMarkEnd HotEnd, double StandSince, double LeftAt);
+public readonly record struct HrotGroundMark(HrotHeatMarkKind Kind, HrotVec3 Centre, float Heading, float Length, float Width, HrotHeatMarkEnd HotEnd, double StandSince, double LeftAt,
+    float EngineOnSeconds = 0f, HrotHeatPowerClass PowerClass = HrotHeatPowerClass.Unknown);
 
 /// <summary>The heat marks of terrain cell record <see cref="Id"/>; sent when the set changes, an empty set = the cell holds none any more.</summary>
 public readonly record struct HrotGroundMarks(int Id, IReadOnlyList<HrotGroundMark> Marks) : IHrotToGatewayMessage;
@@ -776,11 +777,106 @@ public readonly record struct HrotAmbienceRemoved(int Id) : IHrotToGatewayMessag
 /// <summary>
 /// The weather of one area exists or changed (DD-028; HROT's <c>WeatherConditions</c>), sent on change. <paramref name="Id"/> the weather entity's network id (slot index when none);
 /// <paramref name="Outline"/> the region's outline in the simulation frame (ENU; null or empty = the global weather); the rest is HROT's values as they are (surface wind = HROT's lowest wind level,
-/// cloud = its lowest layer, <paramref name="Precipitation"/> the number of HROT's <c>PrecipitationKind</c>, 0 none .. 5 hail).
+/// cloud = its lowest layer, <paramref name="Precipitation"/> the number of HROT's <c>PrecipitationKind</c>, 0 none .. 5 hail). DD-038 appends what the thermal model and every view read of the derived weather: the swung air temperature
+/// (<c>ThermalScene.AirC</c>), the sun, the moon, the total and above cloud cover, the diurnal phase and the wind 1.7 m above the ground.
 /// </summary>
 public readonly record struct HrotWeather(
     int Id, HrotVec3[]? Outline, float FeatherM, float WindFromDeg, float WindSpeedMps, float WindGustMps, byte Precipitation, float PrecipitationMmPerHour, float VisibilityM,
-    float FogTopM, float FogVisibilityM, byte CloudOctas, float CloudBaseM, float GroundTemperatureC, float RelativeHumidity) : IHrotToGatewayMessage;
+    float FogTopM, float FogVisibilityM, byte CloudOctas, float CloudBaseM, float GroundTemperatureC, float RelativeHumidity,
+    float AirTemperatureC = 0f, float SunElevationDeg = 0f, float SunAzimuthDeg = 0f, float IrradianceWm2 = 0f, float MoonElevationDeg = 0f, float MoonAzimuthDeg = 0f, float MoonIllumination = 0f,
+    float CloudOctasTotal = 0f, float CloudOctasAbove = 0f, float DiurnalPhase = 0f, float ThermalWindSpeedMps = 0f) : IHrotToGatewayMessage;
 
 /// <summary>The weather <paramref name="Id"/> is gone (its entity is gone or being torn down).</summary>
 public readonly record struct HrotWeatherRemoved(int Id) : IHrotToGatewayMessage;
+
+// ---- the thermal view (DD-038, T-089) ---------------------------------------------------------------------------------------------
+
+/// <summary>The scenario's UTC clock (DD-038): UTC ticks at simulation time 0 (HROT's <c>ScenarioClock.StartUtcTicks</c>); 0 = none (no World Environment yet). Sent when it changes and at a world boundary; it becomes <c>Session.ScenarioStartUtcTicks</c>.</summary>
+public readonly record struct HrotScenarioClock(long StartUtcTicks) : IHrotToGatewayMessage;
+
+/// <summary>One thermal class of the model's table (HROT's <c>ThermalScene</c> arrays by <c>ThermalClassId</c>).</summary>
+public readonly record struct HrotThermalClass(byte Id, string Name, float Absorption, float InertiaHours, float Emissivity, float Pin);
+
+/// <summary>A material or ground surface and the thermal class it is.</summary>
+public readonly record struct HrotThermalNameClass(string Name, byte ClassId);
+
+/// <summary>Every constant of the thermal model, named as the DPS <c>ThermalModel</c> names them (the values are HROT's own constants; the few that are literals in HROT's formulas are the gateway's copy, pinned by the conformance vectors).</summary>
+public readonly record struct HrotThermalConstants
+{
+    public float SunGainKPerWm2 { get; init; }
+    public float NightCoolK { get; init; }
+    public float NightPinShare { get; init; }
+    public float WindDamping { get; init; }
+    public float RainFactor { get; init; }
+    public float AirAmplitudeMinK { get; init; }
+    public float AirAmplitudeClearExtraK { get; init; }
+    public float AirPeakHour { get; init; }
+    public float NightBase { get; init; }
+    public float NightPerSinElevation { get; init; }
+    public float CoolBase { get; init; }
+    public float CoolLagShare { get; init; }
+    public float SnowMaxC { get; init; }
+    public float MaxOctas { get; init; }
+    public float CloudCutDepth { get; init; }
+    public float CloudCutExponent { get; init; }
+    public float SkyClearDropK { get; init; }
+    public float SkyOvercastDropK { get; init; }
+    public float ClothingC { get; init; }
+    public float BodyRiseK { get; init; }
+    public float EngineRiseK { get; init; }
+    public float BarrelRiseK { get; init; }
+    public float FireC { get; init; }
+    public float CoreC { get; init; }
+    public double CorpseCoolPerSecond { get; init; }
+    public float FallbackReferenceSpeed { get; init; }
+    public double FallbackWarmRate { get; init; }
+    public double FallbackCoolRate { get; init; }
+    public float MoveOffSpeed { get; init; }
+    public double GroundWarmUpSeconds { get; init; }
+    public double MarkRateNumerator { get; init; }
+    public double MarkWindRateShare { get; init; }
+    public double MarkPrecipRateFactor { get; init; }
+    public double ColdAfterCarSeconds { get; init; }
+    public double ColdAfterTruckSeconds { get; init; }
+    public double ColdAfterDefaultSeconds { get; init; }
+    public float StandMarkK { get; init; }
+    public float BurnedMarkK { get; init; }
+    public float ImprintMarkK { get; init; }
+    public float StandCoolShare { get; init; }
+    public float CloudRiseK { get; init; }
+    public float DecalRiseK { get; init; }
+    public float SmokeRiseK { get; init; }
+    public float DustRiseK { get; init; }
+    public float FlareTrailRiseK { get; init; }
+    public float SootRiseK { get; init; }
+    public float UnownedBodyRiseK { get; init; }
+}
+
+/// <summary>The thermal model once per session (DD-038): the version, every constant, the class table and the maps from the session's materials and ground surfaces to classes. Sent at the start and at a world boundary.</summary>
+public readonly record struct HrotThermalModel(string ModelVersion, HrotThermalConstants Constants, IReadOnlyList<HrotThermalClass> Classes, IReadOnlyList<HrotThermalNameClass> Materials,
+    IReadOnlyList<HrotThermalNameClass> Surfaces) : IHrotToGatewayMessage;
+
+/// <summary>The sun's heating over one UTC day at the weather area <paramref name="Id"/> at cloud cut 1 (HROT's <c>DayForcing</c>); sent once per simulation day and area and after a world boundary.</summary>
+public readonly record struct HrotThermalForcing(int Id, int DayNumber, double LatitudeDeg, double LongitudeDeg, float MeanWm2, float AmpWm2, float PeakSolarHour, float SolarOffsetHours, float DniWm2) : IHrotToGatewayMessage;
+
+/// <summary>The weather area's forcing is gone (the area is).</summary>
+public readonly record struct HrotThermalForcingEnded(int Id) : IHrotToGatewayMessage;
+
+/// <summary>The thermal parameters of one entity type (HROT's <c>ThermalState</c> type data), once per session.</summary>
+public readonly record struct HrotThermalType(long TypeId, bool HasPowerPlant, float IdleHeat, float RunningHeat, float WarmRatePerSecond, float CoolRatePerSecond, float ReferenceSpeed, HrotHeatMarkEnd HotEnd,
+    HrotHeatPowerClass PowerClass) : IHrotToGatewayMessage;
+
+/// <summary>One barrel's last burst: the heat just after the last shot, its time (-infinity = never) and the cooling per second.</summary>
+public readonly record struct HrotHeatMount(float HeatAtLastShot, double LastShotAt, float CoolPerSecond)
+{
+    /// <summary>A barrel that never fired.</summary>
+    public static HrotHeatMount None => new(0f, double.NegativeInfinity, 0f);
+}
+
+/// <summary>
+/// What an entity's heat depends on (DD-038), sent only when it changes: HROT's <c>HeatSource</c> (state and its two times), a dead body's time of death (NaN = none) and up to four barrel records (own mounts first, then carried station weapons).
+/// </summary>
+public readonly record struct HrotHeatDrivers(int Id, HrotHeatSource State, double Since, double MotionSince, double DiedAt, HrotHeatMount Mount0, HrotHeatMount Mount1, HrotHeatMount Mount2, HrotHeatMount Mount3) : IHrotToGatewayMessage;
+
+/// <summary>The entity has no heat drivers any more (it is gone, or lost its thermal state).</summary>
+public readonly record struct HrotHeatDriversEnded(int Id) : IHrotToGatewayMessage;

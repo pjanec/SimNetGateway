@@ -483,7 +483,7 @@ internal sealed class GroundMarkGather
                 continue;
             }
 
-            _marks.Add(new HrotGroundMark(PivotEnum<HrotHeatMarkKind>.Of(m.Kind), new HrotVec3(m.At.X, m.At.Y, height?.GroundHeightAt(m.At.X, m.At.Y) ?? 0f), m.Heading, m.Length, m.Width, PivotEnum<HrotHeatMarkEnd>.Of(m.HotEnd), m.StandSince.Seconds, m.LeftAt.Seconds));
+            _marks.Add(new HrotGroundMark(PivotEnum<HrotHeatMarkKind>.Of(m.Kind), new HrotVec3(m.At.X, m.At.Y, height?.GroundHeightAt(m.At.X, m.At.Y) ?? 0f), m.Heading, m.Length, m.Width, PivotEnum<HrotHeatMarkEnd>.Of(m.HotEnd), m.StandSince.Seconds, m.LeftAt.Seconds, m.EngineOnSeconds, PivotEnum<HrotHeatPowerClass>.Of(m.PowerClass)));
         }
     }
 

@@ -418,6 +418,8 @@ public class DpsRoundFlameTests
         (typeof(HrotSeatPose), typeof(D.SeatPose), "SeatPose"),
         (typeof(HrotHeatMarkKind), typeof(D.HeatMarkKind), "HeatMarkKind"),
         (typeof(HrotHeatMarkEnd), typeof(D.HeatMarkEnd), "HeatMarkEnd"),
+        (typeof(HrotHeatSource), typeof(D.HeatSourceKind), "HeatSourceKind"),
+        (typeof(HrotHeatPowerClass), typeof(D.HeatPowerClass), "HeatPowerClass"),
         (typeof(HrotEffectSize), typeof(D.EffectSize), "EffectSize"),
         (typeof(HrotEffectSurface), typeof(D.EffectSurface), "EffectSurface"),
         (typeof(HrotImpactKind), typeof(D.ImpactKind), "ImpactKind"),

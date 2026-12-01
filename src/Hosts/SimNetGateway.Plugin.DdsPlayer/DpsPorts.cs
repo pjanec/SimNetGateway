@@ -37,6 +37,10 @@ internal sealed class DpsPorts
         Deck = b.RequireOutbound<DpsItem<Deck>>("dps.Deck");
         Obstacle = b.RequireOutbound<DpsItem<Obstacle>>("dps.Obstacle");
         Laser = b.RequireOutbound<DpsItem<Laser>>("dps.Laser");
+        ThermalModel = b.RequireOutbound<DpsItem<ThermalModel>>("dps.ThermalModel");
+        ThermalType = b.RequireOutbound<DpsItem<ThermalType>>("dps.ThermalType");
+        ThermalForcing = b.RequireOutbound<DpsItem<ThermalForcing>>("dps.ThermalForcing");
+        HeatDrivers = b.RequireOutbound<DpsItem<HeatDrivers>>("dps.HeatDrivers");
         Mover = b.RequireOutbound<DpsItem<Mover>>("dps.Mover");
         MoverTracks = b.RequireOutbound<DpsItem<MoverTracks>>("dps.MoverTracks");
         TrafficLights = b.RequireOutbound<DpsItem<TrafficLights>>("dps.TrafficLights");
@@ -103,6 +107,10 @@ internal sealed class DpsPorts
     public IOutboundChannel<DpsItem<Deck>> Deck { get; }
     public IOutboundChannel<DpsItem<Obstacle>> Obstacle { get; }
     public IOutboundChannel<DpsItem<Laser>> Laser { get; }
+    public IOutboundChannel<DpsItem<ThermalModel>> ThermalModel { get; }
+    public IOutboundChannel<DpsItem<ThermalType>> ThermalType { get; }
+    public IOutboundChannel<DpsItem<ThermalForcing>> ThermalForcing { get; }
+    public IOutboundChannel<DpsItem<HeatDrivers>> HeatDrivers { get; }
 
     public IOutboundChannel<DpsItem<Mover>> Mover { get; }
 
@@ -168,6 +176,10 @@ internal sealed class DpsPorts
         b.BindOutbound<DpsItem<Deck>>("dps.Deck", t.Deck);
         b.BindOutbound<DpsItem<Obstacle>>("dps.Obstacle", t.Obstacle);
         b.BindOutbound<DpsItem<Laser>>("dps.Laser", t.Laser);
+        b.BindOutbound<DpsItem<ThermalModel>>("dps.ThermalModel", t.ThermalModel);
+        b.BindOutbound<DpsItem<ThermalType>>("dps.ThermalType", t.ThermalType);
+        b.BindOutbound<DpsItem<ThermalForcing>>("dps.ThermalForcing", t.ThermalForcing);
+        b.BindOutbound<DpsItem<HeatDrivers>>("dps.HeatDrivers", t.HeatDrivers);
         b.BindOutbound<DpsItem<Mover>>("dps.Mover", t.Mover);
         b.BindOutbound<DpsItem<MoverTracks>>("dps.MoverTracks", t.MoverTracks);
         b.BindOutbound<DpsItem<TrafficLights>>("dps.TrafficLights", t.TrafficLights);

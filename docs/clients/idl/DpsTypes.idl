@@ -375,6 +375,26 @@ module SimNetGateway {
             };
 
             @bit_bound(8)
+            enum HeatSourceKind {
+                HeatSourceKindNone,
+                HeatSourceKindOff,
+                HeatSourceKindIdle,
+                HeatSourceKindRunning,
+                HeatSourceKindDead,
+                HeatSourceKindStanding,
+                HeatSourceKindMoving
+            };
+
+            @bit_bound(8)
+            enum HeatPowerClass {
+                HeatPowerClassUnknown,
+                HeatPowerClassCar,
+                HeatPowerClassTruck,
+                HeatPowerClassTank,
+                HeatPowerClassAircraft
+            };
+
+            @bit_bound(8)
             enum FireMode {
                 FireModeSight,
                 FireModeLock
