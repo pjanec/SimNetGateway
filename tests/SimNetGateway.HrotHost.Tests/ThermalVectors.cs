@@ -68,7 +68,7 @@ internal static class ThermalVectors
         public int ClassCase { get; set; }
         public D.ThermalType Type { get; set; }
         public D.HeatDrivers Drivers { get; set; }
-        /// <summary>The entity's speed: the length of <c>EntityState.LinearVelocity</c>, m/s.</summary>
+        /// <summary>The entity's speed: the HORIZONTAL length of <c>EntityState.LinearVelocity</c> (X and Y), m/s.</summary>
         public float Speed { get; set; }
         public double Now { get; set; }
         public D.FireSpots? Fire { get; set; }
@@ -260,10 +260,10 @@ internal static class ThermalVectors
 
         var specs = new List<(string Name, Entity E, int Id)>();
         int next = 3001;
-        Entity Add(string name, long type, ThermalState ts, HeatSource? hs, float speed, Action<Entity>? more = null)
+        Entity Add(string name, long type, ThermalState ts, HeatSource? hs, float speed, Action<Entity>? more = null, Vector3? velocity = null)
         {
             int id = next++;
-            var e = h.Unit(id, type, ts, hs, velocity: new Vector3(speed, 0, 0));
+            var e = h.Unit(id, type, ts, hs, velocity: velocity ?? new Vector3(speed, 0, 0));
             more?.Invoke(e);
             specs.Add((name, e, id));
             return e;
@@ -280,6 +280,14 @@ internal static class ThermalVectors
         Add("tank idle 2 min after a drive", ThermalStage.TankType, ThermalStage.Tank(), S(HeatSourceState.Idle, now - 120, now - 900), 0f);
         Add("tank running 30 s at 6 m/s", ThermalStage.TankType, ThermalStage.Tank(), S(HeatSourceState.Running, now - 30, now - 30), 6f);
         Add("tank running 400 s at full speed", ThermalStage.TankType, ThermalStage.Tank(), S(HeatSourceState.Running, now - 400, now - 400), 8f);
+        // A vehicle on a 30 % grade: the car kinematics set SimVelocity's horizontal part to heading x VehicleState.Speed and add the climb
+        // rate as Z (CarKinematicsSystem FinishMove); HROT's load reads |VehicleState.Speed| (Locomotions.SpeedOf), so the wire speed is
+        // the HORIZONTAL length of LinearVelocity, never the 3-D one (user 2026-12-01).
+        Add("tank running 400 s climbing a 30 % grade at 4 m/s", ThermalStage.TankType, ThermalStage.Tank(), S(HeatSourceState.Running, now - 400, now - 400), 4f, e =>
+        {
+            if (!h.World.IsComponentTypeRegistered<CarKinem.Core.VehicleState>()) h.World.RegisterComponent<CarKinem.Core.VehicleState>();
+            h.World.AddComponent(e, new CarKinem.Core.VehicleState { Speed = 4f });
+        }, velocity: new Vector3(4f, 0f, 1.2f));
         Add("tank running 10 s at 0.1 m/s (read at the reference speed)", ThermalStage.TankType, ThermalStage.Tank(), S(HeatSourceState.Running, now - 10, now - 10), 0.1f);
         Add("tank dead 50 min", ThermalStage.TankType, ThermalStage.Tank(), S(HeatSourceState.Dead, now - 3000, now - 3000), 0f, e => h.World.SetComponent(e, new Health { Current = 0f, Max = 100f, StateSince = now - 3000 }));
         Add("tank with no source", ThermalStage.TankType, ThermalStage.Tank(), null, 0f);
@@ -352,7 +360,7 @@ internal static class ThermalVectors
                 ClassCase = classIndex,
                 Type = DpsThermalOutbound.Map(types[h.World.GetComponentRO<TkbIdentity>(e).TkbType.Value]),
                 Drivers = DpsThermalOutbound.Map(drivers[id]),
-                Speed = new Vector3((float)v.X, (float)v.Y, (float)v.Z).Length(),
+                Speed = new Vector2((float)v.X, (float)v.Y).Length(),   // horizontal: see the 30 % grade case
                 Now = now,
                 Fire = spots.TryGetValue(id, out var f) ? DpsRoundFlameOutbound.MapSpots(in f) : null,
                 Expect = new UnitExpect { BodyC = truth.BodyC, HotEndC = truth.HotEndC, BarrelC = truth.BarrelC },
