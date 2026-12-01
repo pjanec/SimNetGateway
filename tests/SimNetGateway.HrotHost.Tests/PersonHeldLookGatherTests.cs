@@ -109,7 +109,7 @@ public class PersonHeldLookGatherTests
         var w = h.World.CreateEntity();
         h.World.AddComponent(w, new SimTransform { Position = Vector3.Zero, Rotation = Quaternion.Identity });
         h.World.AddComponent(w, new TkbIdentity { TkbType = new TkbTypeId(weaponType) });
-        h.World.AddComponent(w, new WeaponSystemParams { NeedsOperator = 1, Portable = 1, FireWhileCarried = 1 });
+        h.World.AddComponent(w, new WeaponSystemParams { NeedsOperator = 1, FireWhileCarried = 1 });
         h.World.AddComponent(w, new WeaponSystemState { Deploy = WeaponDeploy.Stowed });
         var stations = h.World.GetComponentRO<CarrierStations>(man);
         int seat = Enumerable.Range(0, PassengerBuffer.Capacity).First(i => stations.IsStation(i));
@@ -235,7 +235,7 @@ public class PersonHeldLookGatherTests
         using var h = Live();
         var man = Man(h, 3001, CivilianType);
         var w = h.AddHrotEntity(3002, Vector3.Zero, tkb: TkbEntityTypes.WeaponSystem_PickUpPistol);
-        h.World.AddComponent(w, new WeaponSystemParams { NeedsOperator = 1, Portable = 1, FireWhileCarried = 1 });
+        h.World.AddComponent(w, new WeaponSystemParams { NeedsOperator = 1, FireWhileCarried = 1 });
         h.World.AddComponent(w, new WeaponSystemState { Deploy = WeaponDeploy.Stowed });
         var stations = h.World.GetComponentRO<CarrierStations>(man);
         int seat = Enumerable.Range(0, PassengerBuffer.Capacity).First(i => stations.IsStation(i));

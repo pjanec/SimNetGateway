@@ -29,7 +29,8 @@ internal sealed class DpsGizmoFrames
             h = Mix(h, p.ColourRgba | (ulong)p.FillRgba << 32);
             h = Mix(h, BitCast(p.Width) | (ulong)BitCast(p.CardX) << 32);
             h = Mix(h, BitCast(p.CardY) | (ulong)BitCast(p.CardW) << 32);
-            h = Mix(h, BitCast(p.CardH));
+            h = Mix(h, BitCast(p.CardH) | (ulong)p.TextAlign << 32 | (ulong)p.TextStyle << 40);
+            h = Mix(h, BitCast(p.Stroke));
             string text = p.Text;
             h = Mix(h, (ulong)text.Length);
             for (int k = 0; k < text.Length; k++)
@@ -54,6 +55,27 @@ internal sealed class DpsGizmoFrames
     private static ulong Mix(ulong h, ulong v) => (h ^ v) * 1099511628211UL;
 
     private static uint BitCast(float f) => (uint)BitConverter.SingleToInt32Bits(f);
+
+    /// <summary>The wire's primitive of one gizmo primitive, its points in <paramref name="points"/> (already filled). Shared by the layer frames and the device HUD (DD-037).</summary>
+    internal static D.GizmoPrimitive ToPrimitive(in GizmoPrimitiveData p, List<D.Vec3d> points) => new()
+    {
+        Shape = (D.GizmoShape)(byte)p.Shape,
+        Points = points,
+        ColourRgba = p.ColourRgba,
+        Width = p.Width,
+        Text = p.Text.Length > 64 ? p.Text[..64] : p.Text,
+        Space = (D.GizmoSpace)(byte)p.Space,
+        AnchorId = p.AnchorId,
+        Row = p.Row,
+        CardX = p.CardX,
+        CardY = p.CardY,
+        CardW = p.CardW,
+        CardH = p.CardH,
+        FillRgba = p.FillRgba,
+        TextAlign = (D.GizmoTextAlign)(byte)p.TextAlign,
+        TextStyle = (D.GizmoTextStyle)(byte)p.TextStyle,
+        StrokeWidth = p.Stroke,
+    };
 
     private readonly Dictionary<string, LayerBuffer> _buffers = new(StringComparer.Ordinal);
 
@@ -84,22 +106,7 @@ internal sealed class DpsGizmoFrames
                 points.Add(new D.Vec3d { X = x.X, Y = x.Y, Z = x.Z });
             }
 
-            var value = new D.GizmoPrimitive
-            {
-                Shape = (D.GizmoShape)(byte)p.Shape,
-                Points = points,
-                ColourRgba = p.ColourRgba,
-                Width = p.Width,
-                Text = p.Text.Length > 64 ? p.Text[..64] : p.Text,
-                Space = (D.GizmoSpace)(byte)p.Space,
-                AnchorId = p.AnchorId,
-                Row = p.Row,
-                CardX = p.CardX,
-                CardY = p.CardY,
-                CardW = p.CardW,
-                CardH = p.CardH,
-                FillRgba = p.FillRgba,
-            };
+            var value = ToPrimitive(in p, points);
             if (i < list.Count)
             {
                 list[i] = value;

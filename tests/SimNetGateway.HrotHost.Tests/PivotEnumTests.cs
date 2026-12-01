@@ -43,6 +43,11 @@ public class PivotEnumTests
         (typeof(Fdp.Toolkit.Tkb.Domain.GuidanceKind), typeof(HrotMissileSeeker)),
         (typeof(Hrot.UI.Common.Map3D.BridgeLayerState), typeof(HrotBridgeLayer)),
         (typeof(Fdp.Toolkit.Terrain.TerrainWalkableKind), typeof(HrotDeckPartKind)),
+        (typeof(Fdp.Toolkit.Behavior.Devices.ViewSensor), typeof(HrotViewSensor)),
+        (typeof(Fdp.Toolkit.Tkb.Domain.DeviceElementKind), typeof(HrotDeviceElementKind)),
+        (typeof(Fdp.Toolkit.Tkb.Domain.DeviceWheelRole), typeof(HrotDeviceWheelRole)),
+        (typeof(Hrot.Look.Devices.SourceGlyph), typeof(HrotSourceGlyph)),
+        (typeof(Fdp.Toolkit.Diagnostics.Gizmos.PanelButtonState), typeof(HrotPanelButtonState)),
     ];
 
     /// <summary>The same rows as <c>PivotEnums.Renames</c>, restated here independently so a change of one is noticed.</summary>

@@ -135,6 +135,8 @@ public class ProfileTests
             new HrotDeckEnded(1),
             new HrotObstacle(1, 2f, 1f, 1f),
             new HrotObstacleEnded(1),
+            new HrotLaser(1, HrotVec3.Zero, new HrotVec3(1, 0, 0), 2, false, 0f, 0.2f, 0f, 0f, 10000f, []),
+            new HrotLaserEnded(1),
             new HrotMover(1, HrotMoverKind.Car, 8851, 0xFF, 0, 4f, 2f, HrotMoverSource.Sumo),
             new HrotMoverRemoved(1),
             new HrotMoverTracks(1.0, []),
@@ -192,6 +194,8 @@ public class ProfileTests
                 case HrotCloudEnded m: h.HrotStep(m); break;
                 case HrotDeck m: h.HrotStep(m); break;
                 case HrotDeckEnded m: h.HrotStep(m); break;
+                case HrotLaser m: h.HrotStep(m); break;
+                case HrotLaserEnded m: h.HrotStep(m); break;
                 case HrotObstacle m: h.HrotStep(m); break;
                 case HrotObstacleEnded m: h.HrotStep(m); break;
                 case HrotMover m: h.HrotStep(m); break;

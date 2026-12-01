@@ -66,6 +66,10 @@ public static class DpsProtocol
     public const string Order = "DPS_Order";
     public const string Ambience = "DPS_Ambience";
     public const string Weather = "DPS_Weather";
+    public const string DeviceList = "DPS_DeviceList";
+    public const string DeviceView = "DPS_DeviceView";
+    public const string DeviceHud = "DPS_DeviceHud";
+    public const string Laser = "DPS_Laser";
 
     /// <summary>Every topic name, in the order of DD-017 section 4.</summary>
     public static readonly IReadOnlyList<string> AllTopics =
@@ -77,6 +81,7 @@ public static class DpsProtocol
         PlayerSlot, OwnUnit, JoinRequest, ControlFrame, Leave, GizmoView, GizmoFrame,
         SimClock, ClockProbe, ClockEcho, ClockStep, StepAck, ClientWorld, RenderClient, RenderJob, FrameRequest, FrameDone, RenderJobResult,
         Utterance, Report, Order, Ambience, Weather, GroundDamage, Carried, Cloud, Deck, Obstacle,
+        DeviceList, DeviceView, DeviceHud, Laser,
     ];
 }
 

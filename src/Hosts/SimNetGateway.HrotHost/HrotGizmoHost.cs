@@ -55,7 +55,11 @@ internal sealed class HrotGizmoHost : IGizmoSource
     private double _next = double.NegativeInfinity;
     private double _last = double.NaN;
 
-    public HrotGizmoHost(Action<string>? log = null) => _log = log ?? (_ => { });
+    public HrotGizmoHost(Action<string>? log = null)
+    {
+        _log = log ?? (_ => { });
+        Hud = new DeviceHudGather(log);
+    }
 
     /// <summary>How many times the projectors ran (tests and diagnostics).</summary>
     public int Runs { get; private set; }
@@ -138,29 +142,76 @@ internal sealed class HrotGizmoHost : IGizmoSource
         return _out;
     }
 
-    /// <summary>Once per host frame: runs the projectors when a view exists and its rate says a frame is due. <paramref name="now"/> is wall seconds.</summary>
+    /// <summary>
+    /// ⭐ DD-037 (V-1): the network id of the device a seat looks through (0 = none). While it is set the projector pass runs EVERY frame (paused too) with the device HUD layer active, whatever the client's <c>GizmoView</c> asks for
+    /// (a client with no view, a rate that is not due, layers that do not include the HUD), and <see cref="Hud"/> holds that device's run. Setting it to 0 empties <see cref="Hud"/>.
+    /// </summary>
+    internal long HudSource
+    {
+        get => _hudSource;
+        set
+        {
+            if (_hudSource == value)
+            {
+                return;
+            }
+
+            _hudSource = value;
+            if (value == 0)
+            {
+                Hud.Clear();
+            }
+        }
+    }
+
+    private long _hudSource;
+
+    /// <summary>The HUD of <see cref="HudSource"/>, read from this host's own frame (the unscoped frame and every other device's run never reach it).</summary>
+    internal DeviceHudGather Hud { get; }
+
+    /// <summary>Once per host frame: runs the projectors when a client's view says a frame is due and, while a device HUD is wanted, every frame. <paramref name="now"/> is wall seconds.</summary>
     internal void Frame(EntityRepository world, double now)
     {
-        if (_view is not { } view || _layerNames.Count == 0 || now < _next)
+        bool hud = _hudSource != 0;
+        bool client = _view is { } && _layerNames.Count > 0 && now >= _next;
+        if (!hud && !client)
         {
             return;
         }
 
-        double rate = view.RateHz > 0 ? Math.Min(view.RateHz, MaxRateHz) : DefaultRateHz;
         float dt = double.IsNaN(_last) ? 0f : (float)Math.Max(0.0, now - _last);
         _last = now;
-        _next = now + 1.0 / rate;
+        if (client)
+        {
+            double rate = _view!.Value.RateHz > 0 ? Math.Min(_view.Value.RateHz, MaxRateHz) : DefaultRateHz;
+            _next = now + 1.0 / rate;
+        }
 
         if (!ReferenceEquals(_builtFor, world) || _system is null)
         {
             Build(world);
         }
 
-        _buffer!.SetActiveLayers(in _mask);
+        // the client's layers only when its frame is due; the device HUD layer whenever a device HUD is wanted (the buffer refuses a primitive on an inactive layer, so without this bit the chips never reach the frame)
+        var mask = client ? _mask : default;
+        if (hud)
+        {
+            mask.SetBit(DebugTraceLayers.DeviceHud);
+        }
+
+        _buffer!.SetActiveLayers(in mask);
         _buffer.EndFrame(dt);
         _system!.Execute(world, dt);
         Runs++;
-        Capture();
+        if (hud)
+        {
+            Hud.Update(_buffer.GetFrame(), _hudSource);   // read straight from the frame: Capture() converts only the layers the client asked for
+        }
+
+        if (client)
+        {
+            Capture();
+        }
     }
 
     private void Build(EntityRepository world)
@@ -205,9 +256,9 @@ internal sealed class HrotGizmoHost : IGizmoSource
         for (int i = 0; i < frame.Length; i++)
         {
             ref readonly var p = ref frame[i];
-            if (!_byId.TryGetValue(p.DebugLayer, out var list))
+            if (p.Space == CoordinateSpace.ViewCanvas || !_byId.TryGetValue(p.DebugLayer, out var list))
             {
-                continue;
+                continue;   // a canvas primitive is a device's HUD run: it goes to its own seat topic (DD-037), never to a world layer
             }
 
             if (Convert(in p) is { } data)
@@ -300,7 +351,7 @@ internal sealed class HrotGizmoHost : IGizmoSource
         return local.ToString();
     }
 
-    private static uint Rgba(Rgba32 c) => ((uint)c.R << 24) | ((uint)c.G << 16) | ((uint)c.B << 8) | c.A;
+    internal static uint Rgba(Rgba32 c) => ((uint)c.R << 24) | ((uint)c.G << 16) | ((uint)c.B << 8) | c.A;
 
     /// <summary>How many card primitives were dropped because their anchor is no DPS entity (tests and diagnostics).</summary>
     public int UnmappedCardPrimitives { get; private set; }

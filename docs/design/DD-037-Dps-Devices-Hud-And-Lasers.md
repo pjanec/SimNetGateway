@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved (R-159); revised by its review (§10); HROT's prerequisites built (§10a) — ready to build |
+| **Status** | approved (R-159); revised by its review (§10); HROT's prerequisites built (§10a); built (T-088, §9 As-built) |
 | **Tasks** | T-088 |
 | **Rulings honoured** | R-133 (append-only), R-128 (BCL-only `Hrot*` messages), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact) |
 | **Related** | HROT `docs/designs/devices/DESIGN_Simulated_Devices.md` — §2a (the gateway as a per-client station and HUD forwarder), §3.4 (input), §3.6 (views and the HUD, S1d-1 … S1d-3 as built), §3.8 / §3.8a (the laser, SD-S6a, D-36: "the gateway forwards the two components"), §3.13e (the virtual panel, `PanelButton`, the encoder), §5 SD-C (D-5: the gateway's wire carries the canvas space and the meta) · HROT `designs/devices/DESIGN_Device_Clock_And_Pause.md` (a device answers in pause) · DD-017 / DD-023 (seats, partitions) · DD-024 (gizmo cards) · DD-029 (the control frame) |
@@ -238,4 +238,82 @@ The VIEW half of D-71 (HROT's own map following the device) is built too (`b7264
 
 ## 9. As-built notes
 
-*(none yet)*
+Built as T-088 against HROT `unreal-ig` `87fbe1c6f` (the HROT of §10a). §10 / §10a still supersede §3 where they differ; this section says what the build did on top of them and where it deviates.
+
+```mermaid
+flowchart LR
+    subgraph HROT["HROT (editor process)"]
+        OD["OperatedDevices, DeviceSources, DeviceSensors, DevicePoses, DeviceOptics"]
+        ENC["DeviceInputEncoder + DevicePanelClick"]
+        PROJ["device HUD projectors (brain)"]
+        LP["LaserPointing, LaserSpot, LaserVisibility, WeatherField"]
+    end
+    subgraph GW["HrotHost, per seat"]
+        SDS["SeatDeviceStation"]
+        RPA["RemotePanelAdapter (IDevicePanelIo, Virtual)"]
+        GH["HrotGizmoHost.HudSource + DeviceHudGather"]
+    end
+    LG["LaserGather (world)"]
+    subgraph PL["Plugin.DdsPlayer"]
+        DD["DpsDevices (seat)"]
+        DL["DpsLaserOutbound (world)"]
+    end
+    OD --> SDS
+    SDS --> RPA --> ENC
+    SDS -->|HudSource| GH
+    PROJ -->|HudScope run| GH
+    GH -->|SeatDevices.Hud*| DD
+    SDS -->|SeatDevices.List, View| DD
+    LP --> LG -->|HrotLaser| DL
+    DD -->|DeviceList, DeviceView, DeviceHud| C[client]
+    DL -->|Laser| C
+    C -->|"ControlFrame ViewedDevice, DevicePresses, LookDir"| SDS
+```
+
+*What the picture shows:* the seat's station is the only thing that touches HROT's device input; the HUD is read from the seat's own gizmo host (which runs for it whenever a device is bound), the laser is a world gather like the deck and the obstacle.
+
+**What was built (names as the design gives them unless noted).**
+
+| design | built |
+|---|---|
+| `DeviceList`, `DeviceView`, `DeviceHud` per seat | `SeatDeviceStation` (HrotHost, one per `HrotPlayerStation`) fills a `SeatDevices` (Gateway.HrotDis, BCL-only, a version per part; `IPlayerStation.Devices`, default null); `DpsDevices` (plugin, per `DpsSeat`) writes the three topics when a version moves, on the seat's partition |
+| `ControlFrame.ViewedDevice`, `DevicePresses` | appended; `PlayerControl` gains `ViewedDevice` and `DevicePresses` (a list the plugin REUSES: the station reads it in the same call). No `DeviceLook` (V-4): the world look is derived each frame from the existing `LookDir` and applied with `SetWorldLook` to every operated device |
+| `RemotePanelAdapter` | HrotHost, an `IDevicePanelIo` of source `Virtual` owning the seat's ONE `DeviceInputEncoder`; each press goes through `DevicePanelClick.Press` after the network id is resolved to the entity in the operated list; flushed as `OperatedDevices.StationOf(body, own seat station)` |
+| `DeviceHudGather` (V-9) | HrotHost; `HrotGizmoHost.HudSource` makes the seat's projector pass run every frame (paused too) with layer 253 active, independent of `GizmoView` (V-1); the gather slices the bound device's run after its scope marker (V-2) |
+| `Laser` | `LaserGather` (HrotHost, in `EcsHrotAdapter.GatherEntities`), pivot `HrotLaser` / `HrotLaserEnded`, `DpsLaserOutbound`, topic keyed by `EmitterId`, held in a render job like the deck |
+| contract | `AllTopics` 61; `GizmoSpace.GizmoSpaceViewCanvas`, `GizmoPrimitive.TextAlign / TextStyle / StrokeWidth` appended; enums `ViewSensor`, `DeviceElementKind`, `DeviceWheelRole`, `SourceGlyph`, `PanelButtonState`, `GizmoTextAlign`, `GizmoTextStyle`; the IDL gained lines only (one existing line gained a comma: `GizmoSpace`'s last member) |
+
+**Deviations and decisions (each argued).**
+
+1. **The three seat topics are keyed by `Seat`** (the seat number, 1 ..), where the design left DeviceView / DeviceHud keyless. Measured: the binding cannot dispose an instance of a keyless topic (`Native Key delegates missing`), and the design needs `DeviceView` disposed. The key is also the partition's number, so a client reading several seats tells them apart.
+2. **`ControlFrame` is now `[DdsManaged]`** (it carries a list). The IDL is identical and a frame with no list is valid on the wire (an old client; round-tripped in `DpsDeviceTopicTests`).
+3. **Sensor modes cross as a bit mask** (`DeviceEntry.SensorMask`, bit `1 << ViewSensor`), not a list of enums (a `List<enum>` is not in the contract's idioms, and the SENSOR button's order is the device's: a client presses it and reads `Mode`). It comes from `DeviceSensors.ModesOfDevice` (the device's params set `DeviceSensor.Set`, else its type's) rather than the raw `Set`, which says `FromType`. The one binoculars name Day, NightVision and Thermal in their params, so until their first tick the list says the TYPE's modes and then the params' (one list update).
+4. **The element table is per TYPE** (`DeviceList.Types`, once per listed type), with `Hotkey` (the descriptor's key name) and `HotkeyCode` (HROT's key number, `HudPanel.HotkeyCode`): V-3's "EditorKey to key-name mapping" is the pair, so no table of HROT's key numbers crosses.
+5. **`DeviceView` carries `Magnification`** (`50 / FovOf`, 1 with no optic) and is sent when the pose moved by 1 cm / 0.1 degree, the FOV (0.01 degree), sensor or device changed, and once a second (the seat's wall clock); the design's "by the View topic's dead-reckoning rule" has no velocity to extrapolate with, so the heartbeat is what makes it Continuous.
+6. **`DeviceHud` carries `DeviceId`** (the bound device) so a client matches a run to its device; empty (0, no lists) while the seat looks with the eye. A run is cut at 512 primitives / 32 buttons and logged once.
+7. **Laser** carries `MaxRangeM` (HROT's `LaserSpots.MaxRangeM`, so a client holds no constant) and `Band` as a byte (HROT's numbering; the client needs it only for the colour). The fade length is the visibility at the emitter, **0 = no fade** (what `LaserVisibility.FadeAlong` does with none). An eye-safe rangefinder, and any band no sensor sees, is not sent. Change detection **quantises** the inputs (1 cm, a half thousandth of a unit direction, a 255th of an intensity, the whole second as the heartbeat) and compares them exactly through `PerEntitySent<TInputs>` (the existing bookkeeping, reused), so a steady laser sends nothing between beats and allocates nothing.
+8. **`Binoculars` is no longer forwarded.** HROT removed `OperatorControlFrameEvent.Binoculars` (the held binoculars are a DEVICE, D-75); the gateway line would not compile against `87fbe1c6f`. `ControlFrame.Binoculars` stays in the contract and does nothing (the guide says so). Two older tests that built against fields HROT also removed (`WeaponSystemParams.Portable`, the event's `Binoculars`) were adjusted.
+9. **Press counters** start at 0 per (device, kind, element) and are forgotten at a world boundary and when the player leaves (a reconnecting client must restart at 0, said in the guide). A latching switch steps ONE position per frame whatever the difference (`DevicePanelClick.Press` computes the next position from the device's merged state, which has not moved within the frame); a button presses the whole difference.
+10. **Pause (P-6 measured).** The plugin is pumped from the gateway system's `beforeFrame`, which runs every frame regardless of the clock, so control frames are read in pause; the seat's frame (encoder flush, HUD pass) is every frame too. Pinned by a test with the clock standing.
+11. **Single node only** (P-7 as designed): on a cluster the operated rows are not replicated (HROT SD-C), so no device is listed.
+
+**What was measured first: the HUD shapes (the design's open question).** HROT's three HUD projectors (binoculars, rangefinder, designator) emit, in canvas space: `Line`, `Text`, `Box2D` (filled and outlined rectangles), `Sphere` (discs, lamps and the reticle dot), `FilledTriangle` (the binoculars' eyepiece strips: 224 of them) and the `PanelButton` meta primitive; the binoculars' run is about 330 primitives, the rangefinder's and designator's about 100. The gateway's existing `DebugPrimitive` to `GizmoPrimitiveData` conversion does NOT serve them: it puts a `Box2D` at the ground height under it, drops a disc's fill and ring, gives a text no size, alignment or halo, and would let a canvas primitive into a world layer. So the HUD has its own conversion (`DeviceHudGather.Convert`, canvas coordinates, every one of those shapes), and `HrotGizmoHost.Capture` now skips canvas primitives so they never reach a world layer (a client that asks for the `DeviceHud` layer gets an empty frame, never the HUD).
+
+**Rails** (`DeviceStationTests`, `LaserGatherTests` in HrotHost.Tests against HROT's real binoculars, rangefinder and designator with their TKB types, behaviours' logic and HUD projectors; `DpsDeviceTests`, `DpsDeviceTopicTests`, `PivotEnumTests` rows) and the mutations proven caught (each compiles, restored after):
+
+| mutation | failing rails |
+|---|---|
+| no slicing: the whole frame is the run | 5 (the gather's slice test, the HUD equals the run, two seats, MODE press, client-view test) |
+| no `SetViewed` | 8 |
+| press counters not differenced | 3 (counter test, MODE press, the seeded random test) |
+| wrong sensor bit in the list's mask | 1 (the list test) |
+| laser eye and night intensities swapped | 2 (designator painting, the seeded random laser test) |
+| no `SetWorldLook` | 2 (look, pause) |
+| HUD pass only while the client has a gizmo view (V-1) | 8 |
+| band 1 sent | 2 |
+| a device that left the list keeps the view | 2 |
+| laser heartbeat removed from the inputs | 1 |
+| view threshold ignored | 1 |
+| canvas text alignment lost | 2 |
+| hit zones in the wrong order | 3 |
+| plugin: view never disposed / `ViewedDevice` not read / presses dropped / `SensorMask` not copied / hash ignores the stroke / laser end not disposed / HUD buttons not copied / text style not copied | 1 each |

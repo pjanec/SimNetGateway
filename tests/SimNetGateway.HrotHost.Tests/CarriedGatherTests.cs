@@ -58,7 +58,7 @@ public class CarriedGatherTests
     private static Entity Ride(PackHarness h, Entity carrier, int seat, long weaponType, int id = WeaponId)
     {
         var w = h.AddHrotEntity(id, Vector3.Zero, tkb: weaponType);
-        h.World.AddComponent(w, new WeaponSystemParams { NeedsOperator = 1, Portable = 1, FireWhileCarried = 1 });
+        h.World.AddComponent(w, new WeaponSystemParams { NeedsOperator = 1, FireWhileCarried = 1 });
         h.World.AddComponent(w, new WeaponSystemState { Deploy = WeaponDeploy.Stowed });
         var list = h.World.GetComponentRO<PassengerBuffer>(carrier);
         list.Passengers[seat] = w;

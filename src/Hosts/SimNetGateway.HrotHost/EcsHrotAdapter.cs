@@ -72,6 +72,7 @@ public sealed class EcsHrotAdapter
     private readonly CloudGather _clouds = new();
     private readonly DeckGather _decks = new();
     private readonly ObstacleGather _obstacles = new();
+    private readonly LaserGather _lasers = new();
     private readonly TrafficGather _traffic = new();
     private readonly TkbGather _types = new();
     private readonly AnimalGather _animals = new();
@@ -177,6 +178,7 @@ public sealed class EcsHrotAdapter
         _clouds.Begin();
         _decks.Begin();
         _obstacles.Begin();
+        _lasers.Begin();
         foreach (var e in _hrotQuery!)
         {
             int id = world.GetComponentRO<NetworkIdentity>(e).Value;
@@ -318,6 +320,8 @@ public sealed class EcsHrotAdapter
         _fireSpots.Gather(world, inbound, simTime);
         _groundMarks.Gather(world, inbound);
         _hud.GatherState(world, inbound);
+        _lasers.Gather(world, inbound, now);   // DD-037: the lasers that are on, with HROT's per-sensor intensities
+        _lasers.End(inbound);
         _buildings.Gather(world, inbound);
         _craters.Gather(world, inbound);
         _traffic.Gather(world, inbound, simTime, _types);
@@ -962,6 +966,7 @@ public sealed class EcsHrotAdapter
         _clouds.Clear();
         _decks.Clear();
         _obstacles.Clear();
+        _lasers.Clear();
         _traffic.Clear();
         _types.Clear();
         _animals.Clear();

@@ -1201,6 +1201,7 @@ public partial struct JoinRequest
 [DdsTopic(DpsProtocol.ControlFrame)]
 [DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.Volatile, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1,
         LivelinessKind = DdsLivelinessKind.Automatic, LivelinessLeaseDurationMs = DpsProtocol.DefaultLeaseMs)]
+[DdsManaged]
 public partial struct ControlFrame
 {
     /// <summary>Increasing; the newest wins.</summary>
@@ -1235,6 +1236,29 @@ public partial struct ControlFrame
     public StanceRequest StanceWanted;
     /// <summary>The use action asked for on <see cref="UseTarget"/> (replaces <see cref="UseVerb"/>); None (0) = fall back to the old byte.</summary>
     public UseVerb Verb;
+    /// <summary>
+    /// The device the view looks through (DD-037): its EntityId from <see cref="DeviceList"/>, 0 = the naked eye. The seat's man raises it as the simulation's own station does. A device that leaves the list drops the view back to the eye
+    /// and is not bound again until this field changes. Supersedes <see cref="Binoculars"/> for a device.
+    /// </summary>
+    public int ViewedDevice;
+    /// <summary>
+    /// Presses of the HUD's device elements (DD-037), at most 8 per frame: one entry per element the client has ever pressed, <see cref="DevicePress.PressCount"/> a COUNTER that wraps (like <see cref="UseSeq"/>); the gateway presses the
+    /// difference to the last count it applied for that element (a repeated frame presses nothing; the newest frame wins). Counters start at 0 and the gateway forgets them at a world boundary and when the player leaves.
+    /// </summary>
+    [DdsBound(8)] public List<DevicePress> DevicePresses;
+}
+
+/// <summary>One element of a device's HUD the client pressed (DD-037): a click on its chip, its hotkey, or a wheel notch on the element whose role is the wheel.</summary>
+[DdsStruct]
+public partial struct DevicePress
+{
+    /// <summary>The device's EntityId.</summary>
+    public int DeviceId;
+    public DeviceElementKind Kind;
+    /// <summary>The element's index WITHIN its kind (<see cref="DeviceElement.Index"/>, <see cref="HudButton.Element"/>).</summary>
+    public byte Element;
+    /// <summary>How many times the client pressed it, wrapping at 256.</summary>
+    public byte PressCount;
 }
 
 [DpsRate(DpsRateClass.Discrete)]
@@ -1295,6 +1319,17 @@ public partial struct GizmoPrimitive
     public float CardH;
     /// <summary>EntityCard only: a Box's fill as 0xRRGGBBAA (0 = no fill: <see cref="ColourRgba"/> is then an outline of <see cref="Width"/> pixels).</summary>
     public uint FillRgba;
+    /// <summary>
+    /// ViewCanvas only (DD-037, <see cref="DeviceHud"/>): the primitive is on the view's 1280 x 720 HUD canvas, fitted UNIFORMLY into the view and centred; <see cref="Points"/>, sizes and widths are canvas pixels, x right, y DOWN from the
+    /// top-left. LineStrip: the points, <see cref="Width"/> the line width. Polygon: the corners, filled with <see cref="ColourRgba"/>. Box: the centre (x, y) and the half extents (x, y, angle in degrees); <see cref="FillRgba"/> the fill
+    /// (0 = none), <see cref="ColourRgba"/> the outline of <see cref="StrokeWidth"/> (alpha 0 = no outline). Circle: the centre, <see cref="Width"/> the radius, <see cref="FillRgba"/> the fill, <see cref="ColourRgba"/> the ring of
+    /// <see cref="StrokeWidth"/> (alpha 0 = no ring). Text: <c>Points[0].X</c> per <see cref="TextAlign"/>, <c>Points[0].Y</c> the BASELINE, <see cref="Width"/> the font size in canvas pixels.
+    /// </summary>
+    public GizmoTextAlign TextAlign;
+    /// <summary>ViewCanvas text only: how the glyphs are set off the picture.</summary>
+    public GizmoTextStyle TextStyle;
+    /// <summary>ViewCanvas Box and Circle only: the outline / ring width in canvas pixels.</summary>
+    public float StrokeWidth;
 }
 
 /// <summary>The complete primitives of one layer of one producer for the latest gizmo frame; each sample replaces the previous.</summary>
@@ -1708,6 +1743,173 @@ public partial struct Weather
     public float GroundTemperatureC;
     /// <summary>0..1.</summary>
     public float RelativeHumidity;
+}
+
+#endregion
+
+#region Devices (DD-037)
+
+/// <summary>One input element of a device TYPE (DD-037): the simulation's descriptor of what the device accepts. It crosses the wire as (<see cref="Kind"/>, <see cref="Index"/> within that kind), never by name.</summary>
+[DdsStruct]
+[DdsManaged]
+public partial struct DeviceElement
+{
+    [MaxLength(32)] public string Name;
+    public DeviceElementKind Kind;
+    /// <summary>The element's index among the elements of its kind (the numbering of <see cref="DevicePress.Element"/> and <see cref="HudButton.Element"/>).</summary>
+    public byte Index;
+    /// <summary>The key that presses it, as the name the descriptor gives (a letter, <c>Enter</c>, ...); empty = none.</summary>
+    [MaxLength(16)] public string Hotkey;
+    /// <summary>The same key as the number a <see cref="HudButton.Hotkey"/> carries (the producer's key number; 0 = none or unknown): how a client matches a chip's key to a key name.</summary>
+    public ushort HotkeyCode;
+    /// <summary>The wheel notch that presses this button: the client sends a notch as a press of the element whose role it is.</summary>
+    public DeviceWheelRole Wheel;
+}
+
+/// <summary>The elements one device TYPE accepts (DD-037), sent once per type in <see cref="DeviceList"/>.</summary>
+[DdsStruct]
+[DdsManaged]
+public partial struct DeviceTypeElements
+{
+    /// <summary>The device's TKB type (<see cref="DeviceEntry.TypeId"/>).</summary>
+    public long TypeId;
+    [DdsBound(32)] public List<DeviceElement> Elements;
+}
+
+/// <summary>One device the seat's unit operates (DD-037).</summary>
+[DdsStruct]
+[DdsManaged]
+public partial struct DeviceEntry
+{
+    /// <summary>The device's EntityId: what <see cref="ControlFrame.ViewedDevice"/>, <see cref="DevicePress.DeviceId"/> and <see cref="DeviceView.DeviceId"/> name.</summary>
+    public int DeviceId;
+    /// <summary>The device's TKB type: the key of its element table in <see cref="DeviceList.Types"/> (and of its <see cref="TkbType"/> sample).</summary>
+    public long TypeId;
+    /// <summary>What the view source is called ("BINOCULARS", "LASER RANGEFINDER"): the producer's one label rule.</summary>
+    [MaxLength(32)] public string Label;
+    /// <summary>The short name for a cycle strip ("binoculars", "rangefinder").</summary>
+    [MaxLength(24)] public string Short;
+    public SourceGlyph Glyph;
+    /// <summary>The colour of the source's mark, 0xRRGGBBAA.</summary>
+    public uint ColourRgba;
+    /// <summary>The sensors the device can show: bit (1 &lt;&lt; (byte)<see cref="ViewSensor"/>) is set for each; 0 = the eye only, no sensor switch.</summary>
+    public byte SensorMask;
+    /// <summary>The sensor the device shows now (changes with its SENSOR button).</summary>
+    public ViewSensor Mode;
+}
+
+/// <summary>
+/// The devices the seat's unit operates (DD-037), on the seat's partition: the producer's own rule (<c>OperatedDevices</c>, ordered by id). The client lists them, picks one with <see cref="ControlFrame.ViewedDevice"/> and presses its
+/// elements; <see cref="Types"/> carries the element table of each listed type. Written when a device joins or leaves, or its mode changes. Empty when the seat operates nothing.
+/// </summary>
+[DpsRate(DpsRateClass.Discrete)]
+[DdsTopic(DpsProtocol.DeviceList)]
+[DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.TransientLocal, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1)]
+[DdsManaged]
+public partial struct DeviceList
+{
+    /// <summary>The seat number (1 ..), the key: the number of the partition this sample is written on, so a client that reads several seats at once tells them apart.</summary>
+    [DdsKey] public int Seat;
+    [DdsBound(8)] public List<DeviceEntry> Devices;
+    [DdsBound(8)] public List<DeviceTypeElements> Types;
+}
+
+/// <summary>
+/// The view through the seat's bound device (DD-037), on the seat's partition; the instance is disposed while the seat looks with the naked eye. The client puts its camera at <see cref="Position"/> / <see cref="Orientation"/> (the
+/// device's look moves with the trainee's, so the pose is sent whenever it changes by more than a small threshold and once a second), with the vertical field of view <see cref="FovDeg"/> and the sensor <see cref="Sensor"/>; no
+/// shoulder view and no crosshair of its own (the HUD has its reticle).
+/// </summary>
+[DpsRate(DpsRateClass.Continuous)]
+[DdsTopic(DpsProtocol.DeviceView)]
+[DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.TransientLocal, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1)]
+[DdsManaged]
+public partial struct DeviceView
+{
+    /// <summary>The seat number (1 ..), the key (see <see cref="DeviceList.Seat"/>).</summary>
+    [DdsKey] public int Seat;
+    public int DeviceId;
+    /// <summary>The device's world pose in the simulation frame (the producer's <c>DevicePoses.TryWorld</c>).</summary>
+    public Vec3d Position;
+    public Quat Orientation;
+    /// <summary>The camera's VERTICAL field of view in degrees (the producer's <c>DeviceOptics.FovOf</c>); 0 = the device has no optic of its own: keep the view's own.</summary>
+    public float FovDeg;
+    /// <summary>The sensor the view shows (the device's current mode; the eye for a device with none).</summary>
+    public ViewSensor Sensor;
+    /// <summary>The optic's magnification (x), 1 when it has none.</summary>
+    public float Magnification;
+}
+
+/// <summary>One hit zone of a device's HUD (DD-037): the producer's <c>PanelButton</c>, on the canvas of <see cref="GizmoPrimitive"/> (ViewCanvas). The client hit-tests the TOPMOST (the last in the list) button under its cursor.</summary>
+[DdsStruct]
+public partial struct HudButton
+{
+    /// <summary>The device element the chip stands for: its kind and its index within that kind.</summary>
+    public DeviceElementKind Kind;
+    public byte Element;
+    /// <summary>The chip's rectangle on the canvas: top-left and size, canvas pixels.</summary>
+    public float X, Y, W, H;
+    public PanelButtonState State;
+    /// <summary>The chip's hotkey as the producer's key number (0 = none); <see cref="DeviceElement.HotkeyCode"/> names it.</summary>
+    public ushort Hotkey;
+}
+
+/// <summary>
+/// The interactive HUD of the seat's bound device (DD-037), on the seat's partition: ONLY that device's run (never another seat's or device's, never the world's gizmo frame), as ViewCanvas primitives, with the hit zones of its
+/// buttons. Written when the run changes (a steady HUD is not re-sent); empty (<see cref="DeviceId"/> 0, no primitives) while the seat looks with the naked eye. The client draws the canvas (1280 x 720) fitted uniformly into its view
+/// and centred, hit-tests <see cref="Buttons"/> (hover locally) and answers with <see cref="ControlFrame.DevicePresses"/>. A run longer than 512 primitives is cut and the gateway logs it once.
+/// </summary>
+[DpsRate(DpsRateClass.Discrete)]
+[DdsTopic(DpsProtocol.DeviceHud)]
+[DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.TransientLocal, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1)]
+[DdsManaged]
+public partial struct DeviceHud
+{
+    /// <summary>The seat number (1 ..), the key (see <see cref="DeviceList.Seat"/>).</summary>
+    [DdsKey] public int Seat;
+    public int DeviceId;
+    [DdsBound(512)] public List<GizmoPrimitive> Primitives;
+    [DdsBound(32)] public List<HudButton> Buttons;
+}
+
+/// <summary>One point a laser beam reaches (DD-037), nearest first.</summary>
+[DdsStruct]
+public partial struct LaserPoint
+{
+    public Vec3d At;
+    /// <summary>Metres from the emitter's origin to the point (the producer's <c>LaserSpotPoint.Range</c>); the beam's legs run origin to point 1 to point 2.</summary>
+    public float RangeM;
+    /// <summary>The spot's brightness 0..1 for each sensor (the producer's <c>LaserVisibility.Spot</c>): what a view through that sensor draws.</summary>
+    public float SpotEye, SpotNight, SpotThermal;
+}
+
+/// <summary>
+/// A laser that is on (DD-037), on the world partition, one instance per emitter, disposed when it goes off. The producer's own rule decides who sees it: <see cref="BeamEye"/>, <see cref="BeamNight"/>, <see cref="BeamThermal"/> (0..1)
+/// are the beam's brightness at its origin for each sensor (<c>LaserVisibility.Beam</c> with the air's haze at the emitter) and the points carry the spot's; the client draws with the intensity of ITS view's sensor (the eye, or the bound
+/// device's <see cref="DeviceView.Sensor"/>), so a designator's beam is invisible to the eye and faint in night vision. A client never holds the band table. The beam runs origin to <c>Points[0]</c> to <c>Points[1]</c> ...
+/// (each leg fading <c>exp(-d / FadeLengthM)</c> along the distance travelled), or from the origin <see cref="MaxRangeM"/> along <see cref="Direction"/> when there is no point. An eye-safe rangefinder (band 1) is seen by no sensor and is not sent.
+/// </summary>
+[DpsRate(DpsRateClass.Continuous)]
+[DdsTopic(DpsProtocol.Laser)]
+[DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.TransientLocal, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1)]
+[DdsManaged]
+public partial struct Laser
+{
+    /// <summary>The emitting device's EntityId.</summary>
+    [DdsKey] public int EmitterId;
+    /// <summary>The beam's origin in the simulation frame.</summary>
+    public Vec3d Origin;
+    /// <summary>The unit direction of the beam.</summary>
+    public Vec3f Direction;
+    /// <summary>The producer's laser band: 0 visible (a visible beam is drawn in its own colour, any other white), 1 eye-safe rangefinder, 2 designator 1 064 nm, 3 near-infrared pointer.</summary>
+    public byte Band;
+    /// <summary>The spot was traced while the simulation is paused: it shows, but nothing acts on it.</summary>
+    public bool Preview;
+    public float BeamEye, BeamNight, BeamThermal;
+    /// <summary>The length the beam fades over, metres (the air's visibility at the emitter); 0 = no fade.</summary>
+    public float FadeLengthM;
+    /// <summary>How far a beam with no point runs, metres (the producer's longest trace).</summary>
+    public float MaxRangeM;
+    [DdsBound(4)] public List<LaserPoint> Points;
 }
 
 #endregion

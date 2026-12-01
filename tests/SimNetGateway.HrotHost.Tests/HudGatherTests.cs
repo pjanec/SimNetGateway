@@ -260,7 +260,7 @@ public class HudGatherTests
         Assert.Equal(["NoOutcome", "Running", "Done", "Refused"], Enum.GetNames<UseOutcome>());
         Assert.Equal(["Ok", "OutOfReach", "Locked", "DoorRefuses", "NotDown", "SeatTaken", "Unfit", "Carrying", "NothingToDo", "Failed", "OtherSide"], Enum.GetNames<UseReason>());
         Assert.Equal(["None", "Searched", "Tracked"], Enum.GetNames<Fdp.Toolkit.Perception.Radar.RadarWarningLevel>());
-        Assert.Equal(["Unguided", "Command", "FireAndForget", "InfraRed", "Radar"], Enum.GetNames<GuidanceKind>());
+        Assert.Equal(["Unguided", "Command", "FireAndForget", "InfraRed", "Radar", "Manual", "Laser"], Enum.GetNames<GuidanceKind>());   // HROT 87fbe1c6f appended Manual and Laser: the contract has no seeker for them (Unknown)
         Assert.Equal(["Objective", "Measure", "Trigger"], Enum.GetNames<ObjectiveRole>());
         Assert.Equal(["Pending", "Active", "Achieved", "Failed", "Inactive", "Skipped"], Enum.GetNames<ObjectiveState>());
         Assert.Equal(["Disarmed", "Armed", "Holding", "Waiting", "Acting", "Fired", "Cooldown", "Done"], Enum.GetNames<TriggerState>());

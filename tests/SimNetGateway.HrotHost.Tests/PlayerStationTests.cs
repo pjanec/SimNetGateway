@@ -217,7 +217,6 @@ public class PlayerStationTests
         Assert.Equal((byte)1, f.UseVerb);
         Assert.Equal(2003, f.UseTarget);
         Assert.Equal((byte)2, f.Lean);
-        Assert.Equal((byte)1, f.Binoculars);
         Assert.Equal(new Vector3(1, 2, 3), f.LookFrom);
         Assert.Equal(new Vector3(0, 1, 0), f.LookDir);
         Assert.Equal((byte)2, f.FirePref);

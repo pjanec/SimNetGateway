@@ -224,3 +224,33 @@ public enum HrotMissileSeeker : byte
 {
     Unknown = 0, Unguided, Command, FireAndForget, InfraRed, Radar,
 }
+
+/// <summary>Mirrors the DPS <c>ViewSensor</c> (T-088): HROT's <c>ViewSensor</c>, the sensor the one laser visibility rule is keyed by (Eye is the plain day eye).</summary>
+public enum HrotViewSensor : byte
+{
+    Eye = 0, NightVision, Thermal,
+}
+
+/// <summary>Mirrors the DPS <c>DeviceElementKind</c> (T-088): HROT's <c>DeviceElementKind</c>.</summary>
+public enum HrotDeviceElementKind : byte
+{
+    Button = 0, Switch, Axis,
+}
+
+/// <summary>Mirrors the DPS <c>DeviceWheelRole</c> (T-088): HROT's <c>DeviceWheelRole</c>.</summary>
+public enum HrotDeviceWheelRole : byte
+{
+    None = 0, Up, Down,
+}
+
+/// <summary>Mirrors the DPS <c>SourceGlyph</c> (T-088): HROT's <c>SourceGlyph</c>, the icon of a view source.</summary>
+public enum HrotSourceGlyph : byte
+{
+    Eye = 0, Binoculars, Crosshairs, Video, Rocket,
+}
+
+/// <summary>Mirrors the DPS <c>PanelButtonState</c> (T-088): HROT's <c>PanelButtonState</c>.</summary>
+public enum HrotPanelButtonState : byte
+{
+    Normal = 0, Lit, Disabled,
+}

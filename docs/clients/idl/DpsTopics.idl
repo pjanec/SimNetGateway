@@ -777,6 +777,14 @@ module SimNetGateway {
                 @key uint64 ClientId;
             };
 
+            @appendable
+            struct DevicePress {
+                int32 DeviceId;
+                SimNetGateway::Protocol::DdsPlayer::DeviceElementKind Kind;
+                octet Element;
+                octet PressCount;
+            };
+
             @topic
             @appendable
             struct ControlFrame {
@@ -807,6 +815,8 @@ module SimNetGateway {
                 SimNetGateway::Protocol::DdsPlayer::Gait GaitMode;
                 SimNetGateway::Protocol::DdsPlayer::StanceRequest StanceWanted;
                 SimNetGateway::Protocol::DdsPlayer::UseVerb Verb;
+                int32 ViewedDevice;
+                sequence<SimNetGateway::Protocol::DdsPlayer::DevicePress, 8> DevicePresses;
             };
 
             @topic
@@ -842,6 +852,9 @@ module SimNetGateway {
                 float CardW;
                 float CardH;
                 uint32 FillRgba;
+                SimNetGateway::Protocol::DdsPlayer::GizmoTextAlign TextAlign;
+                SimNetGateway::Protocol::DdsPlayer::GizmoTextStyle TextStyle;
+                float StrokeWidth;
             };
 
             @topic
@@ -1079,6 +1092,100 @@ module SimNetGateway {
                 float CloudBaseM;
                 float GroundTemperatureC;
                 float RelativeHumidity;
+            };
+
+            @appendable
+            struct DeviceElement {
+                string<32> Name;
+                SimNetGateway::Protocol::DdsPlayer::DeviceElementKind Kind;
+                octet Index;
+                string<16> Hotkey;
+                uint16 HotkeyCode;
+                SimNetGateway::Protocol::DdsPlayer::DeviceWheelRole Wheel;
+            };
+
+            @appendable
+            struct DeviceTypeElements {
+                int64 _TypeId;
+                sequence<SimNetGateway::Protocol::DdsPlayer::DeviceElement, 32> Elements;
+            };
+
+            @appendable
+            struct DeviceEntry {
+                int32 DeviceId;
+                int64 _TypeId;
+                string<32> Label;
+                string<24> _Short;
+                SimNetGateway::Protocol::DdsPlayer::SourceGlyph Glyph;
+                uint32 ColourRgba;
+                octet SensorMask;
+                SimNetGateway::Protocol::DdsPlayer::ViewSensor Mode;
+            };
+
+            @topic
+            @appendable
+            struct DeviceList {
+                @key int32 Seat;
+                sequence<SimNetGateway::Protocol::DdsPlayer::DeviceEntry, 8> Devices;
+                sequence<SimNetGateway::Protocol::DdsPlayer::DeviceTypeElements, 8> Types;
+            };
+
+            @topic
+            @appendable
+            struct DeviceView {
+                @key int32 Seat;
+                int32 DeviceId;
+                SimNetGateway::Protocol::DdsPlayer::Vec3d Position;
+                SimNetGateway::Protocol::DdsPlayer::Quat Orientation;
+                float FovDeg;
+                SimNetGateway::Protocol::DdsPlayer::ViewSensor Sensor;
+                float Magnification;
+            };
+
+            @appendable
+            struct HudButton {
+                SimNetGateway::Protocol::DdsPlayer::DeviceElementKind Kind;
+                octet Element;
+                float X;
+                float Y;
+                float W;
+                float H;
+                SimNetGateway::Protocol::DdsPlayer::PanelButtonState State;
+                uint16 Hotkey;
+            };
+
+            @topic
+            @appendable
+            struct DeviceHud {
+                @key int32 Seat;
+                int32 DeviceId;
+                sequence<SimNetGateway::Protocol::DdsPlayer::GizmoPrimitive, 512> Primitives;
+                sequence<SimNetGateway::Protocol::DdsPlayer::HudButton, 32> Buttons;
+            };
+
+            @appendable
+            struct LaserPoint {
+                SimNetGateway::Protocol::DdsPlayer::Vec3d At;
+                float RangeM;
+                float SpotEye;
+                float SpotNight;
+                float SpotThermal;
+            };
+
+            @topic
+            @appendable
+            struct Laser {
+                @key int32 EmitterId;
+                SimNetGateway::Protocol::DdsPlayer::Vec3d Origin;
+                SimNetGateway::Protocol::DdsPlayer::Vec3f Direction;
+                octet Band;
+                boolean Preview;
+                float BeamEye;
+                float BeamNight;
+                float BeamThermal;
+                float FadeLengthM;
+                float MaxRangeM;
+                sequence<SimNetGateway::Protocol::DdsPlayer::LaserPoint, 4> Points;
             };
 
         };

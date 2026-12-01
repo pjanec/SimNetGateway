@@ -61,7 +61,8 @@ internal interface IPlayerFlow
 /// </summary>
 public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
 {
-    private readonly HrotGizmoHost _gizmos = new();
+    private readonly HrotGizmoHost _gizmos;
+    private readonly SeatDeviceStation _devices;
     private readonly HrotServices _services;
     private readonly Action<string>? _log;
     private IPlayerFlow _flow;
@@ -93,6 +94,8 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
     public HrotPlayerStation(HrotServices services, int station, Action<string>? log = null)
     {
         _log = log;
+        _gizmos = new HrotGizmoHost(log);
+        _devices = new SeatDeviceStation(station, _gizmos);   // DD-037: this seat's devices, their view and HUD (the HUD is read from the seat's own gizmo host)
         _services = services ?? throw new ArgumentNullException(nameof(services));
         Station = station;
         // ⭐ DD-029 D-1 — HROT's own hand-over (CE-11041), one per seat, over this seat's orders (its station number is the identity)
@@ -140,6 +143,12 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
 
     public PlayerUnitStatus Unit => _unit;
 
+    /// <inheritdoc />
+    public SeatDevices? Devices => _devices.State;
+
+    /// <summary>The seat's device station (tests read its encoder, counters and the devices it operates).</summary>
+    internal SeatDeviceStation DeviceStation => _devices;
+
     /// <summary>Once per frame, from the host's system: follows HROT's own player state and refreshes the unit status.</summary>
     internal void Frame(EntityRepository world, bool live, bool replaying)
     {
@@ -159,7 +168,10 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
 
         StepHandOver(live && !replaying);
         _flow.Frame(world, live, replaying);
+        // DD-037: the seat's devices first (they say which HUD the gizmo host draws), then the host's projector pass, then the HUD it read becomes the seat's
+        _devices.Frame(world, HeldBody(world), _flow.NowMs());
         _gizmos.Frame(world, System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency);
+        _devices.AfterGizmos();
         _unit = _flow.State == PlayerSlotState.Playing ? ReadUnit(world) : PlayerUnitStatus.None;
         Refresh();
     }
@@ -191,12 +203,20 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
         _log?.Invoke($"player seat {Station}: {(deploy ? "the deploy flow of HROT's deploy server" : "possession of placed playable units (no deploy server on this node)")}");
     }
 
+    /// <summary>The unit the seat holds as an entity (<see cref="Entity.Null"/> while it holds none): the body whose station is the seat's (HROT's <c>OperatedDevices.StationOf</c> reads its <c>PossessedBy</c> row).</summary>
+    private Entity HeldBody(EntityRepository world)
+    {
+        var map = _services.EntityMap;
+        return _flow.State == PlayerSlotState.Playing && map is not null && map.TryGetEntity(_flow.UnitId, out var unit) && world.IsAlive(unit) ? unit : Entity.Null;
+    }
+
     /// <summary>The world boundary: the slot starts over and the gizmo view ends (its client re-sends it to the next runtime, DD-017 3.11).</summary>
     internal void Boundary()
     {
         _flow.Boundary();
         _choose = true;
         _gizmos.SetView(null);
+        _devices.Reset();
         _useTarget = 0;
         _mount = 0;
         _firePref = 0;
@@ -216,6 +236,7 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
         _orders = null;
         _world = null;
         _gizmos.SetView(null);
+        _devices.Reset();
     }
 
     /// <inheritdoc />
@@ -284,6 +305,7 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
         }
 
         _flow.Leave();
+        _devices.Reset();
         _useTarget = 0;
         _mount = 0;
         _firePref = 0;
@@ -301,6 +323,7 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
         _useTarget = frame.UseTarget;
         _mount = frame.Mount;
         _firePref = frame.FirePref;
+        _devices.Control(in frame, _world);   // DD-037: the view's device, the look and the HUD presses
         byte useVerb = ResolveVerb(in frame);
         int useTarget = frame.UseTarget;
         byte useSeq = HandOverPress(in frame, ref useVerb, ref useTarget);
@@ -325,7 +348,7 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
             UseVerb = useVerb,
             UseTarget = useTarget,
             Lean = (byte)Math.Clamp((int)MathF.Round(frame.Lean), 0, 2),
-            Binoculars = (byte)(frame.Binoculars ? 1 : 0),
+            // DD-037 (V-9, HROT D-75): the control frame carries no Binoculars flag any more - HROT replaced it by the binoculars DEVICE the seat views (ViewedDevice, raised by Viewed)
             LookFrom = V(frame.LookFrom),
             LookDir = V(frame.LookDir),
             FirePref = frame.FirePref,

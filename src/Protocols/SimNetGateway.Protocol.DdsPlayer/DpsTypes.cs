@@ -79,7 +79,13 @@ public enum OfferKind : byte { OfferKindUnit = 0, OfferKindRole, OfferKindArea }
 public enum GizmoShape : byte { GizmoShapeLineStrip = 0, GizmoShapeArrow, GizmoShapeCircle, GizmoShapePolygon, GizmoShapeBox, GizmoShapeText, GizmoShapeIcon }
 
 /// <summary>Where a gizmo primitive is drawn: in the world (its points are local metres) or on an entity's card (a small screen-space canvas above the entity, DD-024).</summary>
-public enum GizmoSpace : byte { GizmoSpaceWorld = 0, GizmoSpaceEntityCard }
+public enum GizmoSpace : byte { GizmoSpaceWorld = 0, GizmoSpaceEntityCard, GizmoSpaceViewCanvas }
+
+/// <summary>ViewCanvas text only (DD-037): which point of the glyphs <c>Points[0]</c> is. Left = the text starts at the point, Centre = it is centred on it, Right = it ends at it.</summary>
+public enum GizmoTextAlign : byte { GizmoTextAlignLeft = 0, GizmoTextAlignCentre, GizmoTextAlignRight }
+
+/// <summary>ViewCanvas text only (DD-037): how the glyphs are set off the picture. Plain = bare glyphs; Halo = a dark halo round them; HaloBold = Halo with the glyphs thickened.</summary>
+public enum GizmoTextStyle : byte { GizmoTextStylePlain = 0, GizmoTextStyleHalo, GizmoTextStyleHaloBold }
 
 /// <summary>The condition of a vehicle part (intact, damaged or destroyed).</summary>
 public enum PartCondition : byte { PartConditionIntact = 0, PartConditionDamaged, PartConditionDestroyed }
@@ -281,3 +287,18 @@ public enum StatusColour : byte { StatusColourUnknown = 0, StatusColourGreen, St
 
 /// <summary>A weather's precipitation.</summary>
 public enum PrecipitationKind : byte { PrecipitationKindNone = 0, PrecipitationKindDrizzle, PrecipitationKindRain, PrecipitationKindSnow, PrecipitationKindSleet, PrecipitationKindHail }
+
+/// <summary>The sensor a view shows through (DD-037): the plain eye (day), image-intensifier night vision, thermal. The producer's own <c>ViewSensor</c>, which the one laser visibility rule is keyed by.</summary>
+public enum ViewSensor : byte { ViewSensorEye = 0, ViewSensorNightVision, ViewSensorThermal }
+
+/// <summary>What a device's input element is (DD-037): a momentary button, a latching switch, an axis. the producer's <c>DeviceElementKind</c>.</summary>
+public enum DeviceElementKind : byte { DeviceElementKindButton = 0, DeviceElementKindSwitch, DeviceElementKindAxis }
+
+/// <summary>The mouse-wheel notch that presses a button element (DD-037): None, Up or Down.</summary>
+public enum DeviceWheelRole : byte { DeviceWheelRoleNone = 0, DeviceWheelRoleUp, DeviceWheelRoleDown }
+
+/// <summary>The icon of a view source (DD-037; the producer's <c>SourceGlyph</c>): the client maps it to its own glyph.</summary>
+public enum SourceGlyph : byte { SourceGlyphEye = 0, SourceGlyphBinoculars, SourceGlyphCrosshairs, SourceGlyphVideo, SourceGlyphRocket }
+
+/// <summary>How a HUD button is drawn and whether it takes a click (DD-037): Lit = its element is active, Disabled = the device would do nothing with it now (a click is still the device's to refuse).</summary>
+public enum PanelButtonState : byte { PanelButtonStateNormal = 0, PanelButtonStateLit, PanelButtonStateDisabled }

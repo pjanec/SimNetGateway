@@ -226,7 +226,22 @@ module SimNetGateway {
             @bit_bound(8)
             enum GizmoSpace {
                 GizmoSpaceWorld,
-                GizmoSpaceEntityCard
+                GizmoSpaceEntityCard,
+                GizmoSpaceViewCanvas
+            };
+
+            @bit_bound(8)
+            enum GizmoTextAlign {
+                GizmoTextAlignLeft,
+                GizmoTextAlignCentre,
+                GizmoTextAlignRight
+            };
+
+            @bit_bound(8)
+            enum GizmoTextStyle {
+                GizmoTextStylePlain,
+                GizmoTextStyleHalo,
+                GizmoTextStyleHaloBold
             };
 
             @bit_bound(8)
@@ -733,6 +748,43 @@ module SimNetGateway {
                 PrecipitationKindSnow,
                 PrecipitationKindSleet,
                 PrecipitationKindHail
+            };
+
+            @bit_bound(8)
+            enum ViewSensor {
+                ViewSensorEye,
+                ViewSensorNightVision,
+                ViewSensorThermal
+            };
+
+            @bit_bound(8)
+            enum DeviceElementKind {
+                DeviceElementKindButton,
+                DeviceElementKindSwitch,
+                DeviceElementKindAxis
+            };
+
+            @bit_bound(8)
+            enum DeviceWheelRole {
+                DeviceWheelRoleNone,
+                DeviceWheelRoleUp,
+                DeviceWheelRoleDown
+            };
+
+            @bit_bound(8)
+            enum SourceGlyph {
+                SourceGlyphEye,
+                SourceGlyphBinoculars,
+                SourceGlyphCrosshairs,
+                SourceGlyphVideo,
+                SourceGlyphRocket
+            };
+
+            @bit_bound(8)
+            enum PanelButtonState {
+                PanelButtonStateNormal,
+                PanelButtonStateLit,
+                PanelButtonStateDisabled
             };
 
         };

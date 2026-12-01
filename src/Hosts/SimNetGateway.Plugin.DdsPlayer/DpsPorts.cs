@@ -36,6 +36,7 @@ internal sealed class DpsPorts
         Cloud = b.RequireOutbound<DpsItem<Cloud>>("dps.Cloud");
         Deck = b.RequireOutbound<DpsItem<Deck>>("dps.Deck");
         Obstacle = b.RequireOutbound<DpsItem<Obstacle>>("dps.Obstacle");
+        Laser = b.RequireOutbound<DpsItem<Laser>>("dps.Laser");
         Mover = b.RequireOutbound<DpsItem<Mover>>("dps.Mover");
         MoverTracks = b.RequireOutbound<DpsItem<MoverTracks>>("dps.MoverTracks");
         TrafficLights = b.RequireOutbound<DpsItem<TrafficLights>>("dps.TrafficLights");
@@ -101,6 +102,7 @@ internal sealed class DpsPorts
     public IOutboundChannel<DpsItem<Cloud>> Cloud { get; }
     public IOutboundChannel<DpsItem<Deck>> Deck { get; }
     public IOutboundChannel<DpsItem<Obstacle>> Obstacle { get; }
+    public IOutboundChannel<DpsItem<Laser>> Laser { get; }
 
     public IOutboundChannel<DpsItem<Mover>> Mover { get; }
 
@@ -165,6 +167,7 @@ internal sealed class DpsPorts
         b.BindOutbound<DpsItem<Cloud>>("dps.Cloud", t.Cloud);
         b.BindOutbound<DpsItem<Deck>>("dps.Deck", t.Deck);
         b.BindOutbound<DpsItem<Obstacle>>("dps.Obstacle", t.Obstacle);
+        b.BindOutbound<DpsItem<Laser>>("dps.Laser", t.Laser);
         b.BindOutbound<DpsItem<Mover>>("dps.Mover", t.Mover);
         b.BindOutbound<DpsItem<MoverTracks>>("dps.MoverTracks", t.MoverTracks);
         b.BindOutbound<DpsItem<TrafficLights>>("dps.TrafficLights", t.TrafficLights);

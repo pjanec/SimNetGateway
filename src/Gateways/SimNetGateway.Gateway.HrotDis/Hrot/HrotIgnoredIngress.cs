@@ -42,6 +42,8 @@ public sealed class HrotIgnoredIngress : IGatewayModule
         Ignored<HrotDeckEnded>(),
         Ignored<HrotObstacle>(),
         Ignored<HrotObstacleEnded>(),
+        Ignored<HrotLaser>(),
+        Ignored<HrotLaserEnded>(),
         Ignored<HrotMover>(),
         Ignored<HrotMoverRemoved>(),
         Ignored<HrotMoverTracks>(),

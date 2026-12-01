@@ -19,6 +19,7 @@ internal sealed class DpsSeat : IDisposable
     private readonly DpsInbound _inbound;
     private readonly DpsPlayerSlot _slot;
     private readonly DpsGizmos _gizmos;
+    private readonly DpsDevices _devices;
     private readonly DpsClientWorldInbound? _clientWorlds;
     private readonly DpsClockEcho _echo;
     private readonly DpsRenderEndpoint? _render;
@@ -48,6 +49,11 @@ internal sealed class DpsSeat : IDisposable
             PlayerMessage = Add(new DpsChannel<D.PlayerMessage>(_participant, hold: barrier is null ? null : new DpsHold<D.PlayerMessage>(barrier, renderSeat ? DpsCountKind.Event : DpsCountKind.None, 1024)));
             GizmoFrame = Add(new DpsChannel<D.GizmoFrame>(_participant));
             _gizmos = new DpsGizmos(_participant, settings, partition, gizmoSource, _inbound, GizmoFrame, log);
+            // DD-037: the seat's devices, their view and their HUD, written on the seat's own partition (not held in a render job, like the gizmo frames)
+            DeviceList = Add(new DpsChannel<D.DeviceList>(_participant));
+            DeviceView = Add(new DpsChannel<D.DeviceView>(_participant));
+            DeviceHud = Add(new DpsChannel<D.DeviceHud>(_participant));
+            _devices = new DpsDevices(index, station, DeviceList, DeviceView, DeviceHud);
             if (service is not null)
             {
                 _clientWorlds = new DpsClientWorldInbound(_participant, settings, service.Worlds);
@@ -84,6 +90,15 @@ internal sealed class DpsSeat : IDisposable
 
     internal DpsChannel<D.GizmoFrame> GizmoFrame { get; } = null!;
 
+    /// <summary>The devices the seat's unit operates (DD-037).</summary>
+    internal DpsChannel<D.DeviceList> DeviceList { get; } = null!;
+
+    /// <summary>The view through the seat's bound device (DD-037).</summary>
+    internal DpsChannel<D.DeviceView> DeviceView { get; } = null!;
+
+    /// <summary>The HUD of the seat's bound device (DD-037).</summary>
+    internal DpsChannel<D.DeviceHud> DeviceHud { get; } = null!;
+
     /// <summary>The client id of the seat's player (0 = nobody plays).</summary>
     internal ulong InboundOwner => _inbound?.Owner ?? 0;
 
@@ -98,6 +113,7 @@ internal sealed class DpsSeat : IDisposable
         _inbound.Pump();
         _gizmos.Pump();
         _slot.Pump();
+        _devices.Pump();
     }
 
     private DpsChannel<T> Add<T>(DpsChannel<T> channel)

@@ -32,6 +32,12 @@ public interface IPlayerStation
 
     /// <summary>Lets the held unit go (its own behavior resumes) and returns to choosing; does nothing when no unit is held.</summary>
     void Leave();
+
+    /// <summary>
+    /// The simulated devices of this seat (DD-037): the devices its unit operates, the view through the bound one and its interactive HUD. Each part has a version that grows when it changes, so a plugin writes it on change only; the lists
+    /// are REUSED by the next frame of the host. Null = a host with no devices (the default).
+    /// </summary>
+    SeatDevices? Devices => null;
 }
 
 public enum PlayerSlotState : byte
@@ -148,4 +154,10 @@ public readonly record struct PlayerUnitStatus(
 public readonly record struct PlayerControl(
     uint Seq, float Forward, float Lateral, float Steer, float Yaw, float Vertical, byte Gait, bool Trigger, byte Mount, HrotVec3 AimPoint, byte Stance,
     byte ShotSeq, byte CancelSeq, byte AmmoSeq, int ShotTarget, byte UseSeq, byte UseVerb, int UseTarget, float Lean, bool Binoculars, HrotVec3 LookFrom,
-    HrotVec3 LookDir, byte FirePref, HrotUseVerb Verb = HrotUseVerb.None);
+    HrotVec3 LookDir, byte FirePref, HrotUseVerb Verb = HrotUseVerb.None, int ViewedDevice = 0, IReadOnlyList<DevicePress>? DevicePresses = null);
+
+/// <summary>
+/// One element of a device's HUD the client pressed (DD-037): <see cref="PressCount"/> is a wrapping COUNTER per (device, kind, element); the station presses the difference to the count it last applied. <see cref="DeviceId"/> is the
+/// device's network id, <see cref="Element"/> the index within <see cref="Kind"/>.
+/// </summary>
+public readonly record struct DevicePress(int DeviceId, HrotDeviceElementKind Kind, byte Element, byte PressCount);

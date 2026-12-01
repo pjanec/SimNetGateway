@@ -630,6 +630,20 @@ public readonly record struct HrotObstacle(int Id, float Length, float Width, fl
 /// <summary>The obstacle is gone (DD-035): the side disposes its size.</summary>
 public readonly record struct HrotObstacleEnded(int Id) : IHrotToGatewayMessage;
 
+/// <summary>One point a laser beam reaches (DD-037): where, the metres travelled to it, and the spot's brightness for each sensor (HROT's <c>LaserVisibility.Spot</c>).</summary>
+public readonly record struct HrotLaserPoint(HrotVec3 At, float RangeM, float SpotEye, float SpotNight, float SpotThermal);
+
+/// <summary>
+/// A laser that is on (DD-037) on the device <paramref name="Id"/>: its origin and unit direction in the local frame (HROT's <c>DevicePoses.TryWorld</c> with <c>LaserPointing.Direction</c>), the band, whether the spot is a pause preview, the
+/// beam's brightness at its origin per sensor (<c>LaserVisibility.Beam</c> with the haze at the emitter), the length it fades over (the visibility; 0 = none), HROT's longest trace and the spot points (nearest first, at most four). Sent
+/// when it comes on and when it changes by more than a threshold, and once a second; an eye-safe rangefinder (band 1) is never sent.
+/// </summary>
+public readonly record struct HrotLaser(int Id, HrotVec3 Origin, HrotVec3 Direction, byte Band, bool Preview, float BeamEye, float BeamNight, float BeamThermal, float FadeLengthM, float MaxRangeM,
+    IReadOnlyList<HrotLaserPoint> Points) : IHrotToGatewayMessage;
+
+/// <summary>The laser is off or its device is gone (DD-037): the side disposes it.</summary>
+public readonly record struct HrotLaserEnded(int Id) : IHrotToGatewayMessage;
+
 /// <summary>What a cloud is made of (HROT's cloud kind, in its order; DD-033).</summary>
 public enum HrotCloudKind : byte
 {

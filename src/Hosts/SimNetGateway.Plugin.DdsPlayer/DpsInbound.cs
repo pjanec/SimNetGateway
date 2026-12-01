@@ -34,6 +34,7 @@ internal sealed class DpsInbound : IDisposable
     private readonly Action<string> _log;
     private readonly Topic<D.JoinRequest> _join;
     private readonly Topic<D.ControlFrame> _control;
+    private readonly List<DevicePress> _presses = new(8);
     private readonly Topic<D.Leave> _leave;
     private readonly ConcurrentQueue<Liveliness> _liveliness = new();
     private readonly HashSet<ulong> _warned = new();
@@ -251,7 +252,7 @@ internal sealed class DpsInbound : IDisposable
 
         _hasControlSeq = true;
         _controlSeq = newest.Seq;
-        _station!.Control(ToControl(in newest));
+        _station!.Control(ToControl(in newest, _presses));
     }
 
     private void ReadLeave()
@@ -313,10 +314,33 @@ internal sealed class DpsInbound : IDisposable
     /// that fills only the old bytes (or only the new enumerations) works. The new gait and stance are written as the numbers the simulation takes (walk 1, run 0; stance + 1);
     /// the use verb crosses as the pivot enum (T-081), the host maps it by member name.
     /// </summary>
-    internal static PlayerControl ToControl(in D.ControlFrame f) => new(
+    internal static PlayerControl ToControl(in D.ControlFrame f, List<DevicePress>? presses = null) => new(
         f.Seq, f.Forward, f.Lateral, f.Steer, f.Yaw, f.Vertical, GaitOf(in f), f.Trigger != 0, f.Mount, new HrotVec3(f.AimPoint.X, f.AimPoint.Y, f.AimPoint.Z), StanceOf(in f),
         f.ShotSeq, f.CancelSeq, f.AmmoSeq, f.ShotTarget, f.UseSeq, f.UseVerb, f.UseTarget, f.Lean, f.Binoculars != 0, new HrotVec3(f.LookFrom.X, f.LookFrom.Y, f.LookFrom.Z),
-        new HrotVec3(f.LookDir.X, f.LookDir.Y, f.LookDir.Z), f.FirePref, VerbOf(in f));
+        new HrotVec3(f.LookDir.X, f.LookDir.Y, f.LookDir.Z), f.FirePref, VerbOf(in f), f.ViewedDevice, PressesOf(in f, presses));
+
+    /// <summary>
+    /// The frame's device presses (DD-037) as the seam's list, at most 8, in the order sent; null when there are none. Into <paramref name="buffer"/> when one is given (a reused list: the station reads it in the same call), so a frame that
+    /// repeats its counters costs no list.
+    /// </summary>
+    private static IReadOnlyList<DevicePress>? PressesOf(in D.ControlFrame f, List<DevicePress>? buffer)
+    {
+        int n = Math.Min(f.DevicePresses?.Count ?? 0, 8);
+        if (n == 0)
+        {
+            return null;
+        }
+
+        var list = buffer ?? new List<DevicePress>(n);
+        list.Clear();
+        for (int i = 0; i < n; i++)
+        {
+            var p = f.DevicePresses![i];
+            list.Add(new DevicePress(p.DeviceId, (HrotDeviceElementKind)(byte)p.Kind, p.Element, p.PressCount));   // the pivot enum mirrors the contract's (a rail pins it)
+        }
+
+        return list;
+    }
 
     private static byte GaitOf(in D.ControlFrame f) => f.GaitMode switch
     {

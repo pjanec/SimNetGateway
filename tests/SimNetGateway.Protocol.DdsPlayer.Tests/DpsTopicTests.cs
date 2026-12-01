@@ -707,7 +707,7 @@ public class DpsTopicTests
             var type = topic["DPS_".Length..];
             Assert.Contains($"struct {type} ", idl);
         }
-        Assert.Equal(57, DpsProtocol.AllTopics.Count);   // + Utterance, Report, Order, Ambience, Weather (DD-026, DD-028), GroundDamage (DD-030), Carried (DD-032), Cloud (DD-033), Deck, Obstacle (DD-035)
+        Assert.Equal(61, DpsProtocol.AllTopics.Count);   // + Utterance, Report, Order, Ambience, Weather (DD-026, DD-028), GroundDamage (DD-030), Carried (DD-032), Cloud (DD-033), Deck, Obstacle (DD-035), DeviceList, DeviceView, DeviceHud, Laser (DD-037)
         Assert.Contains("DPS_Deck", DpsProtocol.AllTopics);
         Assert.Contains("DPS_Cloud", DpsProtocol.AllTopics);
         Assert.Contains("DPS_Carried", DpsProtocol.AllTopics);
@@ -1010,7 +1010,8 @@ public class DpsTopicTests
     [Fact]
     public void The_card_fields_and_IsUnit_are_appended_last_and_the_old_values_do_not_move()
     {
-        Assert.Equal(["Space", "AnchorId", "Row", "CardX", "CardY", "CardW", "CardH", "FillRgba"], typeof(GizmoPrimitive).GetFields().Select(f => f.Name).TakeLast(8).ToArray());
+        Assert.Equal(["Space", "AnchorId", "Row", "CardX", "CardY", "CardW", "CardH", "FillRgba"], typeof(GizmoPrimitive).GetFields().Select(f => f.Name).SkipLast(3).TakeLast(8).ToArray());
+        Assert.Equal(["TextAlign", "TextStyle", "StrokeWidth"], typeof(GizmoPrimitive).GetFields().Select(f => f.Name).TakeLast(3).ToArray());   // DD-037: the canvas fields are appended after the card fields
         Assert.Equal(["Shape", "Points", "ColourRgba", "Width", "Text"], typeof(GizmoPrimitive).GetFields().Select(f => f.Name).Take(5).ToArray());
         Assert.Equal("IsUnit", typeof(Entity).GetFields().Select(f => f.Name).Last());
         Assert.Equal("ParentId", typeof(Entity).GetFields().Select(f => f.Name).SkipLast(1).Last());
@@ -1049,5 +1050,151 @@ public class DpsTopicTests
         var commander = RoundTrip(new Entity { EntityId = 5, Name = "Alpha squad", IsUnit = true }, "t52-unit");
         Assert.True(commander.IsUnit);
         Assert.False(RoundTrip(new Entity { EntityId = 6, Name = "Rifleman" }, "t52-man").IsUnit);
+    }
+}
+
+// ---- T-088: simulated devices (DD-037) ---------------------------------------------------------------------------------------------
+
+public class DpsDeviceTopicTests
+{
+    private static uint NewDomain() => (uint)(55 + (Environment.ProcessId % 20));   // the project's own domains (55..74)
+
+    private static T RoundTrip<T>(T value, string partition) where T : struct
+    {
+        using var participant = new DdsParticipant(NewDomain(), defaultPartition: partition);
+        using var writer = new DdsWriter<T>(participant);
+        using var reader = new DdsReader<T>(participant);
+        Assert.True(writer.WaitForReaderAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult());
+        writer.Write(value);
+        T? got = null;
+        Assert.True(WaitFor(() =>
+        {
+            using var loan = reader.Take(8);
+            foreach (var sample in loan)
+            {
+                if (sample.IsValid)
+                {
+                    got = sample.Data;
+                }
+            }
+
+            return got is not null;
+        }));
+        return got!.Value;
+    }
+
+    private static bool WaitFor(Func<bool> condition)
+    {
+        var until = DateTime.UtcNow.AddSeconds(6);
+        while (DateTime.UtcNow < until)
+        {
+            if (condition())
+            {
+                return true;
+            }
+
+            Thread.Sleep(20);
+        }
+
+        return condition();
+    }
+
+    [Fact]
+    public void The_four_topics_are_appended_and_state_their_rate_classes()
+    {
+        Assert.Equal(["DPS_DeviceList", "DPS_DeviceView", "DPS_DeviceHud", "DPS_Laser"], DpsProtocol.AllTopics.TakeLast(4).ToArray());   // appended: the old order did not move
+        Assert.Equal(DpsRateClass.Discrete, typeof(DeviceList).GetCustomAttribute<DpsRateAttribute>()!.RateClass);
+        Assert.Equal(DpsRateClass.Continuous, typeof(DeviceView).GetCustomAttribute<DpsRateAttribute>()!.RateClass);
+        Assert.Equal(DpsRateClass.Discrete, typeof(DeviceHud).GetCustomAttribute<DpsRateAttribute>()!.RateClass);
+        Assert.Equal(DpsRateClass.Continuous, typeof(Laser).GetCustomAttribute<DpsRateAttribute>()!.RateClass);
+        Assert.Equal(["EmitterId"], typeof(Laser).GetFields().Where(f => f.GetCustomAttribute<DdsKeyAttribute>() is not null).Select(f => f.Name).ToArray());
+        foreach (var type in new[] { typeof(DeviceList), typeof(DeviceView), typeof(DeviceHud) })
+        {
+            Assert.Equal(["Seat"], type.GetFields().Where(f => f.GetCustomAttribute<DdsKeyAttribute>() is not null).Select(f => f.Name).ToArray());   // seat topics: keyed by the seat, so a view or a list can be disposed
+        }
+    }
+
+    [Fact]
+    public void ControlFrame_appends_ViewedDevice_and_the_press_counters_and_an_old_frame_stays_valid()
+    {
+        Assert.Equal(["ViewedDevice", "DevicePresses"], typeof(ControlFrame).GetFields().Select(f => f.Name).TakeLast(2).ToArray());
+        Assert.Equal(["Verb"], typeof(ControlFrame).GetFields().Select(f => f.Name).SkipLast(2).TakeLast(1).ToArray());   // the last field before this round did not move
+
+        var old = RoundTrip(new ControlFrame { Seq = 1, Forward = 0.5f, ClientId = 9UL }, "t88-old");   // a client that knows nothing of devices: no list at all
+        Assert.Equal((0, 0), (old.ViewedDevice, old.DevicePresses?.Count ?? 0));
+
+        var presses = Enumerable.Range(0, 8).Select(i => new DevicePress { DeviceId = 5000 + i, Kind = (DeviceElementKind)(i % 3), Element = (byte)(i * 2), PressCount = (byte)(250 + i) }).ToList();
+        var got = RoundTrip(new ControlFrame { Seq = 2, ViewedDevice = 5003, DevicePresses = presses, ClientId = 9UL }, "t88-presses");
+        Assert.Equal(5003, got.ViewedDevice);
+        Assert.Equal(presses.Select(p => (p.DeviceId, p.Kind, p.Element, p.PressCount)), got.DevicePresses.Select(p => (p.DeviceId, p.Kind, p.Element, p.PressCount)));
+    }
+
+    [Fact]
+    public void The_device_list_view_and_hud_round_trip_at_their_bounds_with_canvas_primitives()
+    {
+        var elements = Enumerable.Range(0, 32).Select(i => new DeviceElement
+        {
+            Name = new string((char)('A' + i % 26), 32), Kind = (DeviceElementKind)(i % 3), Index = (byte)i, Hotkey = new string('K', 16), HotkeyCode = (ushort)(1000 + i), Wheel = (DeviceWheelRole)(i % 3),
+        }).ToList();
+        var list = RoundTrip(new DeviceList
+        {
+            Seat = 2, Devices = Enumerable.Range(0, 8).Select(i => new DeviceEntry
+            {
+                DeviceId = 6000 + i, TypeId = 5_000_000_000L + i, Label = new string('L', 32), Short = new string('s', 24), Glyph = SourceGlyph.SourceGlyphRocket, ColourRgba = 0xE65555FFu, SensorMask = 7,
+                Mode = ViewSensor.ViewSensorThermal,
+            }).ToList(),
+            Types = Enumerable.Range(0, 8).Select(i => new DeviceTypeElements { TypeId = 5_000_000_000L + i, Elements = elements }).ToList(),
+        }, "t88-list");
+        Assert.Equal((8, 8, 32), (list.Devices.Count, list.Types.Count, list.Types[7].Elements.Count));
+        Assert.Equal((6007, 5_000_000_007L, SourceGlyph.SourceGlyphRocket, 0xE65555FFu, (byte)7, ViewSensor.ViewSensorThermal), (list.Devices[7].DeviceId, list.Devices[7].TypeId, list.Devices[7].Glyph, list.Devices[7].ColourRgba, list.Devices[7].SensorMask, list.Devices[7].Mode));
+        Assert.Equal((new string('K', 16), (ushort)1031, DeviceWheelRole.DeviceWheelRoleUp), (list.Types[0].Elements[31].Hotkey, list.Types[0].Elements[31].HotkeyCode, list.Types[0].Elements[31].Wheel));
+
+        var view = RoundTrip(new DeviceView
+        {
+            DeviceId = 6001, Position = new Vec3d { X = 1.5, Y = 2.5, Z = 3.5 }, Orientation = new Quat { X = 0, Y = 0, Z = 0.7071068f, W = 0.7071068f }, FovDeg = 7.1429f, Sensor = ViewSensor.ViewSensorNightVision, Magnification = 7f,
+        }, "t88-view");
+        Assert.Equal((6001, 3.5, 7.1429f, ViewSensor.ViewSensorNightVision, 7f), (view.DeviceId, view.Position.Z, view.FovDeg, view.Sensor, view.Magnification));
+
+        var primitives = Enumerable.Range(0, 512).Select(i => new GizmoPrimitive
+        {
+            Shape = GizmoShape.GizmoShapeText, Points = [new Vec3d { X = 640, Y = 360 + i, Z = 0 }], ColourRgba = 0xFFFFFFFFu, Width = 24f, Text = "452 m", Space = GizmoSpace.GizmoSpaceViewCanvas,
+            TextAlign = GizmoTextAlign.GizmoTextAlignCentre, TextStyle = GizmoTextStyle.GizmoTextStyleHaloBold, StrokeWidth = 1.5f,
+        }).ToList();
+        var buttons = Enumerable.Range(0, 32).Select(i => new HudButton { Kind = DeviceElementKind.DeviceElementKindSwitch, Element = (byte)i, X = 1 + i, Y = 2, W = 3, H = 4, State = PanelButtonState.PanelButtonStateDisabled, Hotkey = (ushort)(60 + i) }).ToList();
+        var hud = RoundTrip(new DeviceHud { DeviceId = 6001, Primitives = primitives, Buttons = buttons }, "t88-hud");
+        Assert.Equal((6001, 512, 32), (hud.DeviceId, hud.Primitives.Count, hud.Buttons.Count));
+        var last = hud.Primitives[511];
+        Assert.Equal((GizmoSpace.GizmoSpaceViewCanvas, GizmoTextAlign.GizmoTextAlignCentre, GizmoTextStyle.GizmoTextStyleHaloBold, 1.5f, "452 m", 871.0), (last.Space, last.TextAlign, last.TextStyle, last.StrokeWidth, last.Text, last.Points[0].Y));
+        Assert.Equal((PanelButtonState.PanelButtonStateDisabled, (ushort)91, 32f), (hud.Buttons[31].State, hud.Buttons[31].Hotkey, hud.Buttons[31].X));
+    }
+
+    [Fact]
+    public void A_laser_round_trips_with_its_four_points_and_the_intensities_per_sensor()
+    {
+        var points = Enumerable.Range(0, 4).Select(i => new LaserPoint { At = new Vec3d { X = 100 + i, Y = 200, Z = 3 }, RangeM = 120f + i, SpotEye = 0f, SpotNight = 0.25f + i / 100f, SpotThermal = 0f }).ToList();
+        var laser = RoundTrip(new Laser
+        {
+            EmitterId = 7001, Origin = new Vec3d { X = 1, Y = 2, Z = 3 }, Direction = new Vec3f { X = 1 }, Band = 2, Preview = true, BeamEye = 0f, BeamNight = 0.2f, BeamThermal = 0f, FadeLengthM = 9000f,
+            MaxRangeM = 10000f, Points = points,
+        }, "t88-laser");
+        Assert.Equal((7001, (byte)2, true, 0.2f, 9000f, 10000f, 4), (laser.EmitterId, laser.Band, laser.Preview, laser.BeamNight, laser.FadeLengthM, laser.MaxRangeM, laser.Points.Count));
+        Assert.Equal((123f, 0.28f), (laser.Points[3].RangeM, laser.Points[3].SpotNight));
+    }
+
+    [Fact]
+    public void The_new_enums_start_at_the_plain_value_and_the_gizmo_space_only_gains_a_member()
+    {
+        Assert.Equal((byte)0, (byte)GizmoSpace.GizmoSpaceWorld);
+        Assert.Equal((byte)1, (byte)GizmoSpace.GizmoSpaceEntityCard);   // the old values did not move
+        Assert.Equal((byte)2, (byte)GizmoSpace.GizmoSpaceViewCanvas);
+        Assert.Equal((byte)0, (byte)ViewSensor.ViewSensorEye);
+        Assert.Equal((byte)0, (byte)DeviceElementKind.DeviceElementKindButton);
+        Assert.Equal((byte)0, (byte)GizmoTextAlign.GizmoTextAlignLeft);
+        Assert.Equal((byte)0, (byte)GizmoTextStyle.GizmoTextStylePlain);
+        string topics = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "DpsTopics.idl"));
+        foreach (string name in new[] { "struct DeviceList", "struct DeviceView", "struct DeviceHud", "struct Laser", "struct DevicePress", "@key int32 EmitterId;", "sequence<SimNetGateway::Protocol::DdsPlayer::DevicePress, 8> DevicePresses;" })
+        {
+            Assert.Contains(name, topics);
+        }
     }
 }

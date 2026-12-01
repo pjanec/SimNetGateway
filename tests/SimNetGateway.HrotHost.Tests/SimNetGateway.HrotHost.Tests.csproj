@@ -19,6 +19,8 @@
     <ProjectReference Include="$(HrotRoot)Hrot/Engine/Hrot.Gameplay/Hrot.Gameplay.csproj" />
     <ProjectReference Include="$(HrotRoot)Hrot/Engine/Hrot.Look/Hrot.Look.csproj" />
     <ProjectReference Include="$(HrotRoot)Hrot/Engine/Hrot.Traffic/Hrot.Traffic.csproj" />
+    <!-- DD-037 (T-088, V-9): the device behaviours (binoculars, rangefinder, designator) and their HUD projectors, which the gateway's gizmo host finds by reflection -->
+    <ProjectReference Include="$(HrotRoot)Hrot/Subsystems/Hrot.AI.Behaviors/Hrot.AI.Behaviors.csproj" />
     <ProjectReference Include="$(HrotRoot)FDP/Engine/Fdp.Core/Fdp.Core.csproj" />
     <ProjectReference Include="$(HrotRoot)FDP/Engine/Fdp.ModuleHost/Fdp.ModuleHost.csproj" />
     <ProjectReference Include="$(HrotRoot)FDP/Toolkits/Fdp.Toolkits/Fdp.Toolkits.csproj" />

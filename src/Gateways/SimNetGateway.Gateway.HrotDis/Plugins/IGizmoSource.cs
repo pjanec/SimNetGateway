@@ -48,13 +48,34 @@ public enum GizmoPrimitiveShape : byte
 /// Text: <see cref="CardX"/>/<see cref="CardY"/> in pixels from the row's left and top, <see cref="Width"/> the font size in pixels. Box: <see cref="CardX"/>/<see cref="CardW"/> the centre and
 /// half-width as fractions of the card, <see cref="CardY"/>/<see cref="CardH"/> the centre offset and half-height in pixels, <see cref="FillRgba"/> the fill, <see cref="ColourRgba"/> the outline
 /// of <see cref="Width"/> pixels. Icon: <see cref="Text"/> the symbol code, <see cref="CardH"/> its height in pixels.
+/// A ViewCanvas primitive (DD-037) has points in canvas pixels (x right, y down): Box = the centre and the half extents (x, y, angle), <see cref="FillRgba"/> its fill, <see cref="Stroke"/> its outline width; Circle = the centre,
+/// <see cref="Width"/> the radius, <see cref="FillRgba"/> the fill, <see cref="Stroke"/> the ring width; Polygon = the corners filled with <see cref="ColourRgba"/>; Text = one point (x per <see cref="TextAlign"/>, y the baseline),
+/// <see cref="Width"/> the font size in canvas pixels, <see cref="TextStyle"/> its halo.
 /// </remarks>
 public readonly record struct GizmoPrimitiveData(GizmoPrimitiveShape Shape, IReadOnlyList<HrotVec3> Points, uint ColourRgba, float Width, string Text,
-    GizmoPrimitiveSpace Space = GizmoPrimitiveSpace.World, int AnchorId = 0, byte Row = 0, float CardX = 0f, float CardY = 0f, float CardW = 0f, float CardH = 0f, uint FillRgba = 0u);
+    GizmoPrimitiveSpace Space = GizmoPrimitiveSpace.World, int AnchorId = 0, byte Row = 0, float CardX = 0f, float CardY = 0f, float CardW = 0f, float CardH = 0f, uint FillRgba = 0u,
+    GizmoPrimitiveAlign TextAlign = GizmoPrimitiveAlign.Left, GizmoPrimitiveTextStyle TextStyle = GizmoPrimitiveTextStyle.Plain, float Stroke = 0f);
 
 /// <summary>Where a primitive is drawn (the order of the DPS spaces).</summary>
 public enum GizmoPrimitiveSpace : byte
 {
     World = 0,
     EntityCard,
+    ViewCanvas,
+}
+
+/// <summary>A ViewCanvas text's alignment (DD-037; the order of the DPS enum).</summary>
+public enum GizmoPrimitiveAlign : byte
+{
+    Left = 0,
+    Centre,
+    Right,
+}
+
+/// <summary>A ViewCanvas text's style (DD-037; the order of the DPS enum).</summary>
+public enum GizmoPrimitiveTextStyle : byte
+{
+    Plain = 0,
+    Halo,
+    HaloBold,
 }
