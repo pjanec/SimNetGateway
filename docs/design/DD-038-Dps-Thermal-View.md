@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved rev 2 (R-162); revised by its independent review (§10: V-1 blocker, V-2 … V-7) — the gateway half is buildable after the ui lane's CE-11082 (CE-11083 for station weapons); Unreal's rendering does not wait |
+| **Status** | approved rev 2 (R-162); revised by its review (§10); HROT's prerequisites built (§10a) — ready to build |
 | **Tasks** | T-089 |
 | **Rulings honoured** | R-133 (append-only), R-128 (BCL-only `Hrot*` messages), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact) |
 | **Related** | HROT `docs/designs/sensor-view/DESIGN_Sensor_View.md` §5 (thermal: the surface model §5a, per pixel / per unit §5b, the heat image §5c, as built §5d / §5e) and §4a (the moon) · HROT `docs/designs/thermal/DESIGN_Thermal_Drivers.md` (the heat drivers, `ThermalDriversOps`) · DD-037 (a device's view carries its sensor mode; the laser's thermal intensity) · DD-028 (weather) · DD-030 (ground heat marks) · DD-036 (scenario terrain parts and their materials) |
@@ -198,6 +198,17 @@ reachable from the gateway's tests (the vectors can be generated).
 | V-7 | minor | marks read the GLOBAL weather (`EffectLayer.cs:806`): the lowest wind level and rain only when `PrecipitationMmPerHour > 0` | stated in the model; the client uses the global `Weather` for marks |
 
 Not verified: `Locomotions.SpeedOf` against the speed DPS carries (measured first in the build).
+
+### 10a. HROT's prerequisites — BUILT by the ui lane (`2026-11-30`, merged into `unreal-ig` at `d88739e86`)
+
+| | as built in HROT (`Fdp.Toolkits/Perception/Signatures/`) | this design uses |
+|---|---|---|
+| CE-11082 ① | ONE air rule, `ThermalScene.AirC(sample)` = the sample's ground air (`GroundTemperatureC`), used by the view and the AI | the model's air is `AirC`'s (the derived `GroundTemperatureC` that V-1 puts on `Weather`) |
+| CE-11082 ② | ONE ground → class map, `ThermalScene.SurfaceClass(materials, surface)` (`DefaultSurfaceClass`; plain ground soil-dry, was Grass on the map) | `ThermalModel`'s surface → class map is `SurfaceClass` over the session's material library |
+| CE-11082 ③ | the constants in `ThermalScene`: `StandMarkK 15`, `BurnedMarkK 30`, `ImprintMarkK 6`, the stand's cool share, `CloudRiseK 1`, `DecalRiseK 3`, `SmokeRiseK 5`, `DustRiseK 20`, `FlareTrailRiseK 40`, `SootRiseK 80`, `UnownedBodyRiseK 6` | `ThermalModel` sends all of them |
+| CE-11083 | `ThermalDriversOps.StationBarrelHeat`: a station weapon's barrel in closed form from its own `WeaponAmmo` record (the mirror writes it), through `BarrelHeat.At`; `ThermalHeatSystem` retired | a station weapon's barrel rides `HeatDrivers`' mount slots like any mount — no stream |
+
+⇒ the gateway half is buildable now (V-1's weather fields and UTC are the gateway's own addition).
 
 ## 9. As-built notes
 

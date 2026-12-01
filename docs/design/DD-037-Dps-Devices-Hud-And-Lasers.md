@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved (R-159); revised by its independent review (§10: V-1 … V-9) — buildable now; the label (CE-11080) and the device-driven sensor switch (CE-11081) arrive from the ui lane and are added when they land |
+| **Status** | approved (R-159); revised by its review (§10); HROT's prerequisites built (§10a) — ready to build |
 | **Tasks** | T-088 |
 | **Rulings honoured** | R-133 (append-only), R-128 (BCL-only `Hrot*` messages), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact) |
 | **Related** | HROT `docs/designs/devices/DESIGN_Simulated_Devices.md` — §2a (the gateway as a per-client station and HUD forwarder), §3.4 (input), §3.6 (views and the HUD, S1d-1 … S1d-3 as built), §3.8 / §3.8a (the laser, SD-S6a, D-36: "the gateway forwards the two components"), §3.13e (the virtual panel, `PanelButton`, the encoder), §5 SD-C (D-5: the gateway's wire carries the canvas space and the meta) · HROT `designs/devices/DESIGN_Device_Clock_And_Pause.md` (a device answers in pause) · DD-017 / DD-023 (seats, partitions) · DD-024 (gizmo cards) · DD-029 (the control frame) |
@@ -226,6 +226,15 @@ gateway's system is `EveryFrame` and device ingest runs every frame, so P-6 hold
 
 Not verified by the review: the Riding / vehicle station case for `Operated` rows; whether the DPS gizmo conversion supports every HUD shape (disc,
 filled / outlined rect) — both measured first in the build.
+
+### 10a. HROT's prerequisites — BUILT by the ui lane (`2026-11-30`, merged into `unreal-ig` at `d88739e86`)
+
+| | as built in HROT | this design uses |
+|---|---|---|
+| CE-11080 | `Hrot.Look.Devices.DeviceSources.Of` → `SourceLook` (label · short · glyph · colour); the station calls it | `DeviceList`'s label, short name, icon glyph and colour come from it |
+| CE-11081 | ⚠ a component of its own, **`DeviceSensor { ViewSensor Mode; SensorSet Set }`** (not `DevicePose.Sensor`: ~40 goldens hash `DevicePose`), written by ONE rule `DeviceSensors.Follow` from the type's `DeviceDefDto.Sensors`; `ViewSensor` = `Eye · NightVision · Thermal` (the laser's sensor enum, renamed); a new device, the **thermal binoculars (651)**, with a SENSOR button Day ⇄ Thermal | `DeviceView.Sensor` = the bound device's `DeviceSensor.Mode` (Eye when it has none); `DeviceList` carries each device's `Set` (the modes it can show) |
+
+The VIEW half of D-71 (HROT's own map following the device) stays the ui lane's; the gateway needs only the data.
 
 ## 9. As-built notes
 
