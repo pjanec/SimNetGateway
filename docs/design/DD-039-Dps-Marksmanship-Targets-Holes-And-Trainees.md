@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | draft — awaiting review (P-1 … P-7) |
+| **Status** | approved (R-165); P-7 revised by the user: the brain node is required (§6a); HROT prerequisites with backend (CE-3519, CE-11088) |
 | **Tasks** | T-091 |
-| **Rulings honoured** | R-133 (append-only), R-128 (BCL-only `Hrot*` messages), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact), R-164 (holes are state) |
+| **Rulings honoured** | R-133 (append-only), R-128 (BCL-only `Hrot*` messages), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact), R-164 (holes are state), R-165 (approved; the brain node and the editor both) |
 | **Related** | HROT `docs/designs/training/DESIGN_Marksmanship_Training.md` — §15 the scoring face (B-2, types 2023–2027), §16 the per-shot record `AimedShot` (B-3), §17 pop-up targets `TargetMechanism` (B-4), §5b / §5d HROT's own drawing of faces and holes · HROT `DESIGN_Training_Stations_And_Equipment.md` §10–§11 (check-in, the trainee's deploy request), §19 (TST-7 / TST-8) · HROT `DESIGN_Trainee_Training_And_Assessment.md` §19a.6 (the non-UI station core) · HROT `docs/designs/hit-location/DESIGN_Body_Parts_And_Hit_Location.md` HL-8 (`HitMarks`) · DD-017 / DD-023 (seats, the deploy flow) · DD-018 3.2 (`TkbType`) · DD-037 (devices: the rifle device's sight) |
 | **Date** | 2026-12-03 |
 
@@ -194,10 +194,26 @@ sequenceDiagram
 | a target with more than 64 hits | the oldest holes drop (the record stays in HROT); the guide says so |
 | a hit off the face (the stand) | an `AimedShot` with `Outcome` Hit but no face point is not a hole; only on-face hits are sent |
 | a target removed or the world reloaded | its topics are disposed; a new world epoch starts clean |
-| ⚠ the brain and the muscle in separate processes | `HitMarks` are replicated to every node. ⚠ `AimedShot` and `TargetMechanism` were measured on the all-in-one editor only; HROT's own note says `AimedShot` does not reach other nodes (T-83). ⇒ measured first in the build; until it is solved, target holes and pop-up state are served where the combat module runs (the editor, `--mode all`) |
+| the brain and the muscle in separate processes | §6a: `HitMarks` reach the brain today; `AimedShot` and `TargetMechanism` after HROT CE-3519 / CE-11088 |
 | a seat's desk is unknown, or the check-in is refused | `PlayerSlot` stays WaitingForCheckIn with HROT's refusal text in the existing message field |
 | the trainee leaves (Leave) | HROT's flow sends the trainee's Leave: the server despawns what it made for him (TST-6) |
 | pause | nothing changes on the wire while sim time stands |
+
+### 6a. The brain node is required *(🔒 user, `2026-12-03`, R-165)*
+
+> *"It needs to work on the brain node And in the editor, in both cases … only the muscle would be on different node if we use CGF and SimHost cluster."*
+
+The gateway runs on the brain (the editor all-in-one, or CGF with SimHost as the muscle). Measured `2026-12-03`:
+
+| piece | made on | reaches the brain? | ⭐ |
+|---|---|---|---|
+| `HitMarks` | the muscle (the hit) | ✅ replicated to every node (`dtHitMarks`) | nothing to do |
+| trainee stations (`TrainingSeats`, `TrainingFlow`, the deploy server) | the brain (R-4310: the elected deploy-server brain) | ✅ | nothing to do |
+| `AimedShot` (target holes) | the muscle: `AimedShotSystem` in `CombatModule` (`CombatModule.cs:48`) | ⛔ no translator | ⏳ HROT **CE-3519** (backend): the closed record sent once to the brain, a local copy there |
+| `TargetMechanism` (pop-up state) | authored on the brain; changed by `TargetMechanismSystem` on the muscle | ⛔ no translator — the brain's copy stays up (HROT's own brain AI then sees a lowered target too) | ⏳ HROT **CE-11088** (backend): the mechanism's state replicated to the brain |
+
+⇒ the gateway half is built and proven on the editor (all-in-one) now; the cluster acceptance (CGF + SimHost, the same scenarios) closes when CE-3519 and
+CE-11088 land. The gateway reads the brain's own copies, so nothing in the gateway changes for the cluster.
 
 ## 7. Test plan
 
@@ -222,7 +238,7 @@ sequenceDiagram
 | P-4 | `HitMarks` state topic for every struck body | ⭐ yes (R-164) |
 | P-5 | a seat with a desk is a trainee station: HROT's `TrainingFlow` over station k + 1; `PlayerSlot` + `Training`, `Trainee` | ⭐ yes |
 | P-6 | the aim trace stays HROT's gated gizmo layer; physical holes are always visible | ⭐ yes |
-| P-7 | the brain / muscle split for `AimedShot` and `TargetMechanism` is measured first in the build; served on the all-in-one host until HROT solves it | ⭐ yes |
+| P-7 | ~~measured first, served on the all-in-one host until HROT solves it~~ ⇒ **REVISED (R-165): the brain node is required** — HROT CE-3519 and CE-11088 bring both to the brain (§6a) | ✅ the user's |
 
 ## 9. As-built notes
 
