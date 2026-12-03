@@ -910,6 +910,10 @@ public partial struct PlayerSlot
     public double RespawnAtSim;
     [MaxLength(64)] public string Reason;
     [DdsBound(128)] public List<Offer> Offers;
+    /// <summary>DD-039: where the seat's trainee stands in the producer's training flow; None = the seat has no desk and is a game player (the fields below mean nothing then).</summary>
+    public TrainingFlowState Training;
+    /// <summary>DD-039: the trainee's display name (his key until the producer has a name); empty = nobody checked in at the seat's desk.</summary>
+    [MaxLength(64)] public string Trainee;
 }
 
 [DdsStruct]
@@ -2113,6 +2117,94 @@ public partial struct HeatDrivers
     public double DiedAt;
     /// <summary>The barrel records: the unit's own mounts and the weapons it carries on stations (up to four; an unused slot has heat 0 and LastShotAt -infinity).</summary>
     public HeatMount Mount0, Mount1, Mount2, Mount3;
+}
+
+#endregion
+
+#region Marksmanship (DD-039)
+
+/// <summary>
+/// The pop-up state of a target (DD-039), for every entity with the producer's <c>TargetMechanism</c>: whether it moves, whether it is UP, when it rose and which exposure it is, why it last went down and whether a strike brings it down. Sent
+/// when it changes (a rise, a fall, a new exposure) and once for a client that joins; disposed with the entity or the world. The client animates the rise and the fall from <see cref="UpSince"/> / the change and draws a DOWN pop-up lowered:
+/// the producer treats it as hidden, so rounds pass where it stood. Times are simulation seconds.
+/// </summary>
+[DpsRate(DpsRateClass.Discrete)]
+[DdsTopic(DpsProtocol.TargetState)]
+[DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.TransientLocal, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1)]
+public partial struct TargetState
+{
+    [DdsKey] public int EntityId;
+    public TargetKind Kind;
+    public bool Up;
+    /// <summary>When the current exposure rose.</summary>
+    public double UpSince;
+    /// <summary>The exposures begun so far.</summary>
+    public uint Exposure;
+    public TargetDownReason DownReason;
+    public bool FallsWhenHit;
+}
+
+/// <summary>One hole in a target's face (DD-039), from the producer's per-shot record.</summary>
+[DdsStruct]
+[DdsManaged]
+public partial struct TargetHole
+{
+    /// <summary>The hole's order on this target (1 ..) by <see cref="FiredAt"/>; counts every on-face hit of the target, so it keeps its number while the oldest holes drop out of the 64 sent.</summary>
+    public int Seq;
+    /// <summary>The strike on the face plane, millimetres from the face centre: x the shooter's right, y up (the producer's scoring frame, see the client guide).</summary>
+    public float FaceXMm, FaceYMm;
+    /// <summary>The network id of the man who controlled the round (0 = none known).</summary>
+    public int ShooterId;
+    /// <summary>The simulation time the round was fired.</summary>
+    public double FiredAt;
+    /// <summary>The scoring zone's name; empty = on the face in no zone.</summary>
+    [MaxLength(24)] public string Zone;
+    /// <summary>What the zone scored (a no-shoot zone scores against the shooter).</summary>
+    public int Score;
+}
+
+/// <summary>
+/// The holes in a target's scoring face (DD-039, R-164): the producer's on-face hit records of that target, the newest 64 in order, kept as STATE so a client that joins or restarts has every hole. Sent when a hole is added or removed and once for a
+/// client that joins; disposed when the target has no holes or leaves. The client punches a decal at (<see cref="TargetHole.FaceXMm"/>, <see cref="TargetHole.FaceYMm"/>) on the face plane, attached to the target.
+/// </summary>
+[DpsRate(DpsRateClass.Discrete)]
+[DdsTopic(DpsProtocol.TargetHoles)]
+[DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.TransientLocal, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1)]
+[DdsManaged]
+public partial struct TargetHoles
+{
+    [DdsKey] public int TargetId;
+    [DdsBound(64)] public List<TargetHole> Holes;
+}
+
+/// <summary>One mark on a body (DD-039): the part, the point inside the part's box, the face it entered by and what made it.</summary>
+[DdsStruct]
+[DdsManaged]
+public partial struct HitMarkEntry
+{
+    /// <summary>The mark's running sequence (the producer's), so a client keeps what it has already drawn.</summary>
+    public int Seq;
+    public BodyPart Part;
+    /// <summary>The point INSIDE the part's unit box, -0.5 .. 0.5 on each axis, in the part's frame.</summary>
+    public float X, Y, Z;
+    /// <summary>The face of the part the round entered by (the producer's face number).</summary>
+    public byte Face;
+    public HitMarkKind Kind;
+}
+
+/// <summary>
+/// The marks on a body (DD-039, R-164): the producer's ring of the last 24 marks (<c>HitMarks</c>), as state. <see cref="NextSeq"/> is the sequence the next mark gets. Sent when it changes and once for a client that joins; disposed with the
+/// entity. The producer draws marks on persons only; the topic sends what it holds. The client puts blood, a hole or a stuck arrow on its own body part by the normalised point.
+/// </summary>
+[DpsRate(DpsRateClass.Discrete)]
+[DdsTopic(DpsProtocol.HitMarks)]
+[DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.TransientLocal, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1)]
+[DdsManaged]
+public partial struct HitMarks
+{
+    [DdsKey] public int EntityId;
+    public int NextSeq;
+    [DdsBound(24)] public List<HitMarkEntry> Marks;
 }
 
 #endregion

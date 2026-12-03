@@ -38,6 +38,18 @@ public sealed record DpsSettings
     /// </summary>
     public int RenderSeat { get; init; } = 1;
 
+    /// <summary>The "no desks" default every settings value shares (a record compares its map by reference, so a configuration without the key equals the default).</summary>
+    public static readonly IReadOnlyDictionary<string, string> NoDesks = new Dictionary<string, string>();
+
+    /// <summary>
+    /// The seats that are instructor-led TRAINEE stations (DD-039): seat number (as text, 1 .. <see cref="Seats"/>) to a <c>stations.json</c> desk id. A listed seat binds HROT's training station <c>seat + 1</c> to that desk and follows HROT's own training flow
+    /// (check-in at the desk, the instructor's scenario, the deploy request); a seat not listed stays a game player. Default none.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> TraineeDesks { get; init; } = NoDesks;
+
+    /// <summary>The desk of seat <paramref name="seat"/> (1 ..), or null when it has none.</summary>
+    public string? DeskOf(int seat) => TraineeDesks.TryGetValue(seat.ToString(System.Globalization.CultureInfo.InvariantCulture), out var desk) && desk.Length > 0 ? desk : null;
+
     /// <summary>
     /// The folder the render client and the gateway both reach (DD-022 3e, D-5): a job's folder and a frame's file are sent relative to it. Empty = not configured (a film job then fails with
     /// that reason). A folder outside it fails the job.
@@ -55,6 +67,19 @@ public sealed record DpsSettings
         if (RenderSeat < 1 || RenderSeat > Seats)
         {
             throw new ArgumentException($"dps.renderSeat must be between 1 and dps.seats ({Seats}), not {RenderSeat}.");
+        }
+
+        foreach (var (seat, desk) in TraineeDesks)
+        {
+            if (!int.TryParse(seat, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) || n < 1 || n > Seats)
+            {
+                throw new ArgumentException($"dps.traineeDesks names seat '{seat}': a seat number between 1 and dps.seats ({Seats}) is expected.");
+            }
+
+            if (string.IsNullOrWhiteSpace(desk))
+            {
+                throw new ArgumentException($"dps.traineeDesks of seat {seat} is empty: a stations.json desk id is expected.");
+            }
         }
     }
 }

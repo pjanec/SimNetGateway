@@ -137,6 +137,12 @@ public class ProfileTests
             new HrotObstacleEnded(1),
             new HrotLaser(1, HrotVec3.Zero, new HrotVec3(1, 0, 0), 2, false, 0f, 0.2f, 0f, 0f, 10000f, []),
             new HrotLaserEnded(1),
+            new HrotTargetState(1, HrotTargetKind.PopUp, true, 4.5, 2, HrotTargetDownReason.None, true),
+            new HrotTargetStateEnded(1),
+            new HrotTargetHoles(1, [new HrotTargetHole(1, 31f, -12f, 2, 3.5, "10", 10)]),
+            new HrotTargetHolesEnded(1),
+            new HrotHitMarks(1, 1, [new HrotHitMark(0, HrotBodyPart.Torso, 0.1f, 0f, -0.2f, 1, HrotHitMarkKind.Bullet)]),
+            new HrotHitMarksEnded(1),
             new HrotMover(1, HrotMoverKind.Car, 8851, 0xFF, 0, 4f, 2f, HrotMoverSource.Sumo),
             new HrotMoverRemoved(1),
             new HrotMoverTracks(1.0, []),
@@ -203,6 +209,12 @@ public class ProfileTests
                 case HrotDeckEnded m: h.HrotStep(m); break;
                 case HrotLaser m: h.HrotStep(m); break;
                 case HrotLaserEnded m: h.HrotStep(m); break;
+                case HrotTargetState m: h.HrotStep(m); break;
+                case HrotTargetStateEnded m: h.HrotStep(m); break;
+                case HrotTargetHoles m: h.HrotStep(m); break;
+                case HrotTargetHolesEnded m: h.HrotStep(m); break;
+                case HrotHitMarks m: h.HrotStep(m); break;
+                case HrotHitMarksEnded m: h.HrotStep(m); break;
                 case HrotObstacle m: h.HrotStep(m); break;
                 case HrotObstacleEnded m: h.HrotStep(m); break;
                 case HrotMover m: h.HrotStep(m); break;

@@ -308,3 +308,22 @@ public enum SourceGlyph : byte { SourceGlyphEye = 0, SourceGlyphBinoculars, Sour
 
 /// <summary>How a HUD button is drawn and whether it takes a click (DD-037): Lit = its element is active, Disabled = the device would do nothing with it now (a click is still the device's to refuse).</summary>
 public enum PanelButtonState : byte { PanelButtonStateNormal = 0, PanelButtonStateLit, PanelButtonStateDisabled }
+
+/// <summary>Whether a target moves (DD-039): Static is never hidden by its mechanism; PopUp rises and falls on a schedule or when struck. The producer's <c>TargetMechanism.Kind</c>.</summary>
+public enum TargetKind : byte { TargetKindStatic = 0, TargetKindPopUp }
+
+/// <summary>Why a pop-up target last went down (DD-039): None (it has not), Hit (a round struck it) or Timeout (its exposure ran out). The producer's <c>TargetMechanism.DownReason</c>.</summary>
+public enum TargetDownReason : byte { TargetDownReasonNone = 0, TargetDownReasonHit, TargetDownReasonTimeout }
+
+/// <summary>What left a mark on a body (DD-039). The producer's <c>HitMarkKind</c>.</summary>
+public enum HitMarkKind : byte { HitMarkKindUnknown = 0, HitMarkKindBullet, HitMarkKindFragment, HitMarkKindBurn, HitMarkKindPenetration, HitMarkKindArrow, HitMarkKindBolt }
+
+/// <summary>
+/// Where a seat's trainee stands in the producer's training flow (DD-039), its own <c>TrainingFlowState</c>: None = the seat has no desk (it is a game player); Idle = waiting for a check-in at the desk; WaitingLive = checked in, waiting for the
+/// instructor's scenario; Spawning / Running / OnSite = he is deployed and plays; Debriefing, Saving, Unloading = the run is over.
+/// </summary>
+public enum TrainingFlowState : byte
+{
+    TrainingFlowStateNone = 0, TrainingFlowStateIdle, TrainingFlowStateChoosing, TrainingFlowStateBriefing, TrainingFlowStateLoading, TrainingFlowStateWaitingLive, TrainingFlowStateSpawning, TrainingFlowStateRunning,
+    TrainingFlowStateDebriefing, TrainingFlowStateSaving, TrainingFlowStateUnloading, TrainingFlowStateOnSite,
+}

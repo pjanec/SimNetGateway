@@ -75,6 +75,9 @@ public sealed class EcsHrotAdapter
     private readonly LaserGather _lasers = new();
     private readonly ThermalEntityGather _thermal = new();
     private readonly ThermalModelData _thermalModel = new();
+    private readonly TargetStateGather _targetStates = new();
+    private readonly TargetHolesGather _targetHoles = new();
+    private readonly HitMarksGather _hitMarks = new();
     private readonly TrafficGather _traffic = new();
     private readonly TkbGather _types = new();
     private readonly AnimalGather _animals = new();
@@ -182,6 +185,9 @@ public sealed class EcsHrotAdapter
         _obstacles.Begin();
         _lasers.Begin();
         _thermal.Begin();
+        _targetStates.Begin();
+        _targetHoles.Begin();
+        _hitMarks.Begin();
         foreach (var e in _hrotQuery!)
         {
             int id = world.GetComponentRO<NetworkIdentity>(e).Value;
@@ -233,6 +239,8 @@ public sealed class EcsHrotAdapter
 
             _types.Reference(state.TkbType);
             _thermal.Gather(world, e, id, state.TkbType, simTime, inbound);   // DD-038: the type's thermal parameters once, the heat drivers on a change
+            _targetStates.Gather(world, e, id, inbound);   // DD-039: a pop-up target's up / down, on a change
+            _hitMarks.Gather(world, e, id, inbound);   // DD-039: the marks on a body (HROT's ring), when its NextSeq moves
             if (DeckGather.IsDeck(world, e))
             {
                 _decks.Gather(world, e, id, inbound);   // DD-035: a laid bridge also has its deck (the obstacle stays an entity: its type, its damage)
@@ -295,6 +303,10 @@ public sealed class EcsHrotAdapter
         _decks.End(inbound);
         _obstacles.End(inbound);
         _thermal.End(inbound);
+        _targetStates.End(inbound);
+        _hitMarks.End(inbound);
+        _targetHoles.Gather(world, inbound, _isReplica);   // DD-039: the holes in each target's face, from HROT's per-shot records
+        _targetHoles.End(inbound);
 
         _scratch.Clear();
         foreach (var (id, s) in _sent)
@@ -974,6 +986,9 @@ public sealed class EcsHrotAdapter
         _obstacles.Clear();
         _lasers.Clear();
         _thermal.Clear();
+        _targetStates.Clear();
+        _targetHoles.Clear();
+        _hitMarks.Clear();
         _thermalModel.Clear();
         _traffic.Clear();
         _types.Clear();

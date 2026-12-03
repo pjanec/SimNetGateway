@@ -58,6 +58,20 @@ public sealed class PluginSet
         return seats;
     }
 
+    /// <summary>The desk of player seat <paramref name="seat"/> (1 ..) for this configuration (DD-039): the first RUNNING side that names one; null = the seat is a game player.</summary>
+    public string? TraineeDeskFor(GatewayConfiguration config, int seat)
+    {
+        foreach (var found in Plugins)
+        {
+            if (config.SettingsOf(found.Plugin.Side.Key) is { } settings && found.Plugin.Side.Runs(settings) && found.Plugin.TraineeDesk(settings, seat) is { Length: > 0 } desk)
+            {
+                return desk;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>The plugins found in a folder (the plugins folder of the host).</summary>
     public static PluginSet FromFolder(string folder)
     {

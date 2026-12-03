@@ -302,6 +302,9 @@ public sealed class DpsTransport : IDisposable
             ThermalType = Add(new DpsChannel<ThermalType>(_participant, hold: Hold<ThermalType>(DpsCountKind.Keyed, key: t => t.TypeId)));
             ThermalForcing = Add(new DpsChannel<ThermalForcing>(_participant, hold: Hold<ThermalForcing>(DpsCountKind.Keyed, key: f => f.Id)));
             HeatDrivers = Add(new DpsChannel<HeatDrivers>(_participant, hold: Hold<HeatDrivers>(DpsCountKind.Keyed, key: h => h.EntityId)));
+            TargetState = Add(new DpsChannel<TargetState>(_participant, hold: Hold<TargetState>(DpsCountKind.Keyed, key: t => t.EntityId)));   // DD-039: state once on the world partition
+            TargetHoles = Add(new DpsChannel<TargetHoles>(_participant, hold: Hold<TargetHoles>(DpsCountKind.Keyed, key: t => t.TargetId)));
+            HitMarks = Add(new DpsChannel<HitMarks>(_participant, hold: Hold<HitMarks>(DpsCountKind.Keyed, key: h => h.EntityId)));
             Mover = Add(new DpsChannel<Mover>(_participant, hold: Hold<Mover>(DpsCountKind.Keyed, key: m => m.MoverId)));
             MoverTracks = Add(new DpsChannel<MoverTracks>(_participant, hold: Hold<MoverTracks>(DpsCountKind.Event, 16)));
             TrafficLights = Add(new DpsChannel<TrafficLights>(_participant, hold: Hold<TrafficLights>(DpsCountKind.Keyed, key: t => t.SignalId)));
@@ -447,6 +450,9 @@ public sealed class DpsTransport : IDisposable
     internal DpsChannel<ThermalType> ThermalType { get; } = null!;
     internal DpsChannel<ThermalForcing> ThermalForcing { get; } = null!;
     internal DpsChannel<HeatDrivers> HeatDrivers { get; } = null!;
+    internal DpsChannel<TargetState> TargetState { get; } = null!;
+    internal DpsChannel<TargetHoles> TargetHoles { get; } = null!;
+    internal DpsChannel<HitMarks> HitMarks { get; } = null!;
 
     internal DpsChannel<Mover> Mover { get; } = null!;
 

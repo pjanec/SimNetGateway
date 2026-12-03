@@ -56,7 +56,8 @@ public class PackHarness : IDisposable
     /// <param name="configure">Adds the settings of those plugins to the configuration.</param>
     /// <param name="seats">How many player seats the host offers (DD-023); station of seat n = node | n &lt;&lt; 16.</param>
     public PackHarness(bool dis = true, Action<GatewayConfiguration>? inspect = null, DisConfiguration? disConfiguration = null, bool realDis = false,
-        IReadOnlyList<IGatewayPlugin>? plugins = null, Func<GatewayConfiguration, GatewayConfiguration>? configure = null, Func<long, string?>? munitionName = null, int seats = 1)
+        IReadOnlyList<IGatewayPlugin>? plugins = null, Func<GatewayConfiguration, GatewayConfiguration>? configure = null, Func<long, string?>? munitionName = null, int seats = 1,
+        Func<int, string?>? traineeDesk = null, Func<Hrot.Training.Station.TrainingSeats?>? trainingSeats = null)
     {
         Config = GatewayConfiguration.CreateDefault(1) with { Dis = dis ? disConfiguration ?? new DisConfiguration { ExerciseId = 1, HeartbeatS = 5, TimeoutS = 12 } : null };
         if (configure is not null)
@@ -91,11 +92,12 @@ public class PackHarness : IDisposable
             TimeController = () => TimeController,
             Behaviors = () => BehaviorRegistry,
             WallTicks = () => WallTicksSource(),
+            TrainingSeats = trainingSeats ?? (() => null),
         };
         var allocator = new NodeIdAllocator(() => _nextId++);
         HostServices = new HostServices(Plugins, Config, line => Log.Add(line));
         System = new DisGatewaySystem(services, Config, seats, stations => GatewayRuntime.Create(Config, allocator, Plugins, HostServices, GatewayClock, munitionName, line => Log.Add(line), stations[0], playerSeats: stations),
-            line => Errors.Add(line), () => HostServices.Pump(line => Log.Add(line)), log: line => Log.Add(line));
+            line => Errors.Add(line), () => HostServices.Pump(line => Log.Add(line)), log: line => Log.Add(line), traineeDesk: traineeDesk);
     }
 
     /// <summary>The node's template database as the gateway reads it (empty: tests register the templates whose DIS type they need).</summary>

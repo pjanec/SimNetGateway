@@ -21,11 +21,20 @@
     <ProjectReference Include="$(HrotRoot)Hrot/Engine/Hrot.Traffic/Hrot.Traffic.csproj" />
     <!-- DD-037 (T-088, V-9): the device behaviours (binoculars, rangefinder, designator) and their HUD projectors, which the gateway's gizmo host finds by reflection -->
     <ProjectReference Include="$(HrotRoot)Hrot/Subsystems/Hrot.AI.Behaviors/Hrot.AI.Behaviors.csproj" />
+    <!-- DD-039 (T-091, P-5): HROT's training station core and host: the trainee seat drives its TrainingSeats / TrainingFlow, the tests compose the real ones -->
+    <ProjectReference Include="$(HrotRoot)Hrot/Subsystems/Training/Hrot.Training.Station/Hrot.Training.Station.csproj" />
     <ProjectReference Include="$(HrotRoot)FDP/Engine/Fdp.Core/Fdp.Core.csproj" />
     <ProjectReference Include="$(HrotRoot)FDP/Engine/Fdp.ModuleHost/Fdp.ModuleHost.csproj" />
     <ProjectReference Include="$(HrotRoot)FDP/Toolkits/Fdp.Toolkits/Fdp.Toolkits.csproj" />
     <!-- the gizmo projectors are found by reflection over HROT's assemblies, some of which need CycloneDDS at load; in an editor HROT ships it -->
     <PackageReference Include="CycloneDDS.NET" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- DD-039 (T-091): the HROT checkout the build used, so a test can seed a training NAS from its training/ and scenarios/ -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>HrotRoot</_Parameter1>
+      <_Parameter2>$(HrotRoot)</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
   <ItemGroup>
     <!-- the DIS peer builders of the gateway tests, shared by source link (test-side helpers of that project) -->

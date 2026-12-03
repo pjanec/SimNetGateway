@@ -43,7 +43,7 @@ internal sealed class DpsPlayerSlot
             if (_offers is null)
             {
                 _offers = [];
-                _slot.Write(new D.PlayerSlot { State = D.SlotState.SlotStateObserving, Reason = string.Empty, Offers = [] });
+                _slot.Write(new D.PlayerSlot { State = D.SlotState.SlotStateObserving, Reason = string.Empty, Offers = [], Trainee = string.Empty });
             }
 
             return;
@@ -74,6 +74,8 @@ internal sealed class DpsPlayerSlot
                 RespawnAtSim = slot.RespawnAt,
                 Reason = reason,
                 Offers = [.. offers.Take(128).Select(OfferOf)],
+                Training = (D.TrainingFlowState)(byte)slot.Training,
+                Trainee = slot.Trainee is { Length: > 64 } t ? t[..64] : slot.Trainee ?? string.Empty,
             });
         }
 

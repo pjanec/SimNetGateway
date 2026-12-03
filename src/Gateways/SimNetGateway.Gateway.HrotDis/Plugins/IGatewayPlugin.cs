@@ -39,6 +39,9 @@ public interface IGatewayPlugin
     /// <summary>How many player seats (stations) this side wants the host to offer (DD-023); 1 for a side that plays at most one (or none). The host offers the most any running side asks for. Additive default: the contract version stays.</summary>
     int PlayerSeats(object settings) => 1;
 
+    /// <summary>The <c>stations.json</c> desk of player seat <paramref name="seat"/> (1 ..) when that seat is an instructor-led trainee station (DD-039), else null (a game player). Additive default: the contract version stays.</summary>
+    string? TraineeDesk(object settings, int seat) => null;
+
     /// <summary>True when the side shows events while HROT replays a recording (the host then gathers them even when the shared flag is off).</summary>
     bool WantsEventsInReplay(object settings) => false;
 }

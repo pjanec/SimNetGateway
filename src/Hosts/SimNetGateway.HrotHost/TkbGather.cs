@@ -22,6 +22,8 @@ internal static class TkbPresentation
         typeof(BodyGeometryDto), typeof(PersonDto), typeof(OutfitDto), typeof(VisualDefinitionDto),
         typeof(EffectVisualDto), typeof(SoundDto), typeof(SoundSetDto),
         typeof(LocomotionDto), typeof(StrideRenderModelDefDto), typeof(CharacterAnimationDefDto), typeof(FlightParamsDto),
+        // DD-039 (T-091, P-1): a target's face - the scoring face with its zones, and the archery shorthand that type 2015 carries (rings that become ten circles by HROT's TargetScoring.FromArchery)
+        typeof(ScoringFaceDto), typeof(ArcheryTargetDto),
     };
 
     /// <summary>The JSON of one template in the shape of HROT's debug API type record (<c>GET /tkb/types/{id}</c>), restricted to <see cref="Descriptors"/> (<paramref name="serialize"/> is HROT'''s own serializer unless a test replaces it).</summary>

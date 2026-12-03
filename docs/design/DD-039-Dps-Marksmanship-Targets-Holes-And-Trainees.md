@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved (R-165); P-7 revised by the user: the brain node is required (§6a); HROT prerequisites with backend (CE-3519, CE-11088) |
+| **Status** | built (T-091, in review; as-built in §9); approved R-165; P-7 revised by the user: the brain node is required (§6a); HROT prerequisites with backend (CE-3519, CE-11088), and a third one found in the build: the editor must hand its `TrainingSeats` to a node extension (§9, item 6) |
 | **Tasks** | T-091 |
 | **Rulings honoured** | R-133 (append-only), R-128 (BCL-only `Hrot*` messages), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact), R-164 (holes are state), R-165 (approved; the brain node and the editor both) |
 | **Related** | HROT `docs/designs/training/DESIGN_Marksmanship_Training.md` — §15 the scoring face (B-2, types 2023–2027), §16 the per-shot record `AimedShot` (B-3), §17 pop-up targets `TargetMechanism` (B-4), §5b / §5d HROT's own drawing of faces and holes · HROT `DESIGN_Training_Stations_And_Equipment.md` §10–§11 (check-in, the trainee's deploy request), §19 (TST-7 / TST-8) · HROT `DESIGN_Trainee_Training_And_Assessment.md` §19a.6 (the non-UI station core) · HROT `docs/designs/hit-location/DESIGN_Body_Parts_And_Hit_Location.md` HL-8 (`HitMarks`) · DD-017 / DD-023 (seats, the deploy flow) · DD-018 3.2 (`TkbType`) · DD-037 (devices: the rifle device's sight) |
@@ -242,4 +242,46 @@ CE-11088 land. The gateway reads the brain's own copies, so nothing in the gatew
 
 ## 9. As-built notes
 
-*(none yet)*
+Built as T-091 against HROT `unreal-ig` `644bff496` (the pin moved from `d98881327`; that commit is a handoff note only, the code is the pin the last build used plus the earlier ones named below). Section 2 to 5 stand; this section says what the build did and where it deviates (each deviation argued).
+
+```mermaid
+flowchart LR
+    subgraph HROT["HROT node"]
+        TMc["TargetMechanism"]
+        ASc["AimedShot records + ScoringTarget"]
+        HMc["HitMarks"]
+        TSe["TrainingSeats / TrainingFlow / LocalSeat"]
+        DPS["DeployProcessorSystem + TrainingGate"]
+    end
+    subgraph GW["HrotHost"]
+        TSG["TargetStateGather"]
+        THG["TargetHolesGather"]
+        HMG["HitMarksGather"]
+        TPF["TraineePlayerFlow (IPlayerFlow)"]
+        HPS["HrotPlayerStation"]
+    end
+    subgraph PL["Plugin.DdsPlayer"]
+        MO["DpsMarksmanshipOutbound"]
+        PS["DpsPlayerSlot (+ Training, Trainee)"]
+    end
+    TMc --> TSG --> MO
+    ASc --> THG --> MO
+    HMc --> HMG --> MO
+    TSe -. "world singleton (not yet registered by the editor)" .-> TPF
+    TSe --> DPS
+    TPF --> HPS --> PS
+```
+
+*What the picture shows that prose hid:* the dotted edge. Every gather reads one HROT owner it already could; the trainee flow is the only box whose HROT owner (`TrainingSeats`) the node extension cannot reach today (item 6), so a trainee seat is built and proven against HROT's real flow but reports "this node has no training seats" on the editor until HROT hands them over.
+
+| # | what was built | deviation / decision and why |
+|---|---|---|
+| 1 | **P-1** `TkbPresentation.Descriptors` gains `ScoringFaceDto` **and `ArcheryTargetDto`** | ⚠ the design named only `ScoringFaceDto`; measured: type 2015 (the archery target) carries `ArcheryTargetDto`, not a face, so its rings (which `TargetScoring.FromArchery` turns into ten circles) would be missing. Types 2023 to 2027 carry `ScoringFaceDto` with its zones in the `TkbType` JSON (test). The guide gives the `FromArchery` rule |
+| 2 | **P-2** `TargetStateGather` (per published entity, in the adapter's entity loop) → `HrotTargetState` / `...Ended` → `TargetState` | the six fields are the only inputs (`Armed`, `Origin`, the schedule are not): a steady run sends nothing, 0 B. `Kind` / `DownReason` map HROT's byte constants by value (they are constants, not an enum), a kind HROT does not know is Static |
+| 3 | **P-3** `TargetHolesGather` (queries `AimedShot`; runs after the entity loop) → `HrotTargetHoles` → `TargetHoles` | a hole = `Outcome` Hit, `Zone` ≥ -1 (-2 = off the face, measured in `AimedShotSystem.OnStrike`), the target alive with `ScoringTarget` and a network id; a record at a figure (no `ScoringTarget`) is not a hole. ⚠ **`Seq` is 1-based over EVERY on-face hit of the target** (so a hole keeps its number while the oldest drop out of the 64; the design said "order on the target by `FiredAt`"). Ties in `FiredAt` break by record index. The zone name is read by HROT's own `TargetScoring.FaceOf` (empty for zone -1). `ShooterId` is the man's network id **remembered per record at first sight** (a course stop removes the man, the record stays). The change test is a signature (count, newest `FiredAt`, an order-free sum of per-record hashes) so a record edited in place also resends. A target whose holes all go away is **disposed** (the design said "on removal / epoch"; an emptied target is the same case) |
+| 4 | **P-4** `HitMarksGather` → `HrotHitMarks` → `HitMarks` | sent when `NextSeq` changes (the only input) and on first sight; points un-quantised by HROT's own `HitMarks.TryGet`; `Part` reuses the contract's `BodyPart` by HROT's `PersonPart` (the mapping `HudGather` already had, made `internal`) |
+| 5 | **P-5** `TraineePlayerFlow` (third `IPlayerFlow`), config `dps.traineeDesks` (seat number → desk id), `PlayerSlot` + `Training`, `Trainee` | the seat's HROT station is `seat + 1` (`StationId.Of(node, seat)`; station 1 is the editor's own, so gateway seat 1 is HROT station 2). ⚠ **bound at the seat's first frame of a world, not at `JoinRequest`** (the sequence diagram of 5.2 shows Join): HROT's flow must already listen when the kiosk checks the trainee in, which may be before the trainee's Unreal connects; `Join` is accepted as "I am here" and deploys nobody. `Leave` gives the run up (`TrainingFlow.GiveUp`, HROT then judges the attempt and the server despawns his men); at any other state it does nothing. The slot's state follows the seat's deploy flow under HROT's flow (Requesting, TakingControl, Playing, Dead, else Waiting); `Training` is HROT's own state with `None` in front for a seat with no flow (a mirrored enum, by name); ⚠ `Trainee` is the trainee's **key** (HROT's flow exposes the key only; the contract comment says "key until the producer has a name"). HROT's own refusal text is the slot's reason. A seat without a desk is the existing flow, untouched (test). The seats are ticked by HROT's host, never by the gateway (a second tick would run the flow twice) |
+| 6 | ⛔ **HROT prerequisite found: the editor's `TrainingSeats` cannot be reached from a node extension** | measured (HROT `644bff496`): `HrotNodeContext` has no training member, `NodeExtensionContext` neither; the editor builds its `TrainingStationCore` inside `EditorSubsystem` (internal property `TrainingCore`, public `TrainingSeats` on the subsystem, not on the context) and only `CgfSubsystem` offers it (`IProvidesTrainingStation`, found by the cluster runner). No precedent for the gateway to copy. The gateway side is built behind `HrotServices.TrainingSeats` and `GatewayCapability` looks for a world managed singleton of `TrainingSeats`, which HROT does not register yet: **one line in `EditorSubsystem` (after `BuildTrainingCore`: `world.SetSingletonManaged(TrainingCore.Seats)`), or a `TrainingSeats` provider on `HrotNodeContext`**, and a trainee seat works on the editor; on a CGF node `IProvidesTrainingStation` would be the route. Until then a configured trainee seat stays Waiting with the reason "this node has no training seats". The flow itself is proven against HROT's REAL `TrainingComposition`, `TrainingSeats`, `TrainingFlow`, `DeployProcessorSystem` + `TrainingGate` and `PossessionSystem` over a NAS seeded from HROT's `training/` (see 7). No second training flow was written |
+| 7 | tests | `MarksmanshipGatherTests` (seeded walks, brute-force holes, HROT's ring, 0 B, epoch, adapter wiring, the type records), `TraineeStationTests` (real HROT training composition: station `seat + 1` bound to the desk, a check-in at the desk leads to a deploy request with `TraineeOf` (trainee, check-in) and a Playing slot naming him, a seat without a desk unchanged, no seats says so, a boundary closes HROT's station), plugin and contract tests (`DpsMarksmanshipTests`, `DpsMarksmanshipTopicTests`, profile / contract lists, `PivotEnumTests` rows). Not run here: the client-side reference check of section 7 and the acceptance with Unreal (`mk-popup`, `mk-grouping-25`), which need the client and the muscle node |
+| 8 | **pin bump** (`644bff496`) | two things fixed, both in tests: `DeployProcessorSystem.RoleSpawner` gained `int preAllocatedNetId = 0` (the test spawner in `PlayerStationDeployTests` takes it and uses it, as the editor's creation path does); a device HUD run now contains a `SpatialAnchor` (a meta primitive that is never drawn): `DeviceStationTests.AssertHudIsTheRun` accepts HROT's own `PrimitiveKind.IsMeta` shapes as "nothing dropped". No product code changed for either |
+

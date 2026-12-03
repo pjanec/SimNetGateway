@@ -68,6 +68,7 @@ public sealed class GatewayCapability : INodeCapability, IDisposable
             _plugins.SeatsFor(_config),
             seats => GatewayRuntime.Create(_config, allocator, _plugins, Services, playerStation: seats[0], playerSeats: seats, stationTicks: services.WallTicks, munitionName: tkb => services.Tkb?.Invoke() is { } db && db.TryGetByType(tkb, out var template) ? template.Name : null, log: _log),
             beforeFrame: () => Services.Pump(_log),
+            traineeDesk: seat => _plugins.TraineeDeskFor(_config, seat),
             log: _log);
         // NOT in `input`: that list ends in a togglable group HROT disables for a whole replay, and the gateway runs in a replay. It is a node global
         // system instead (Register), executed every frame on the main thread in the Input phase.
@@ -105,6 +106,9 @@ public sealed class GatewayCapability : INodeCapability, IDisposable
             EventBus = context.EventBus,
             TimeController = () => context.TimeController,
             Behaviors = () => context.BehaviorRegistry,
+            // DD-039 (P-5): HROT's training seats. Measured 2026-12-03 (HROT 644bff496): HrotNodeContext carries no training station; the editor builds its TrainingStationCore inside EditorSubsystem (internal) and only CgfSubsystem offers it
+            // (IProvidesTrainingStation, found by the cluster runner). So the lookup is a world singleton the editor does not register yet: until it does, a trainee seat reports "no training seats" (HROT prerequisite, DD-039 section 9).
+            TrainingSeats = () => context.World.HasSingletonManaged<Hrot.Training.Station.TrainingSeats>() ? context.World.GetSingletonManaged<Hrot.Training.Station.TrainingSeats>() : null,
             WallTicks = Fdp.Toolkit.Time.HighResUtcClock.GetTicks,
         };
         return services;

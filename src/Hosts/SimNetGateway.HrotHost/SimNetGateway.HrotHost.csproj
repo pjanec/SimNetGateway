@@ -19,6 +19,8 @@
     <ProjectReference Include="$(HrotRoot)Hrot/Engine/Hrot.Gameplay/Hrot.Gameplay.csproj"><Private>false</Private><ExcludeAssets>runtime</ExcludeAssets></ProjectReference>
     <ProjectReference Include="$(HrotRoot)Hrot/Engine/Hrot.Look/Hrot.Look.csproj"><Private>false</Private><ExcludeAssets>runtime</ExcludeAssets></ProjectReference>
     <ProjectReference Include="$(HrotRoot)Hrot/Engine/Hrot.Traffic/Hrot.Traffic.csproj"><Private>false</Private><ExcludeAssets>runtime</ExcludeAssets></ProjectReference>
+    <!-- DD-039 (T-091, P-5): HROT's own training station core - TrainingSeats / TrainingFlow, the flow a trainee seat drives (never a second copy of it) -->
+    <ProjectReference Include="$(HrotRoot)Hrot/Subsystems/Training/Hrot.Training.Station/Hrot.Training.Station.csproj"><Private>false</Private><ExcludeAssets>runtime</ExcludeAssets></ProjectReference>
     <ProjectReference Include="$(HrotRoot)FDP/Engine/Fdp.ModuleHost/Fdp.ModuleHost.csproj"><Private>false</Private><ExcludeAssets>runtime</ExcludeAssets></ProjectReference>
     <ProjectReference Include="$(HrotRoot)FDP/Engine/Fdp.Core/Fdp.Core.csproj"><Private>false</Private><ExcludeAssets>runtime</ExcludeAssets></ProjectReference>
     <ProjectReference Include="$(HrotRoot)FDP/Toolkits/Fdp.Toolkits/Fdp.Toolkits.csproj"><Private>false</Private><ExcludeAssets>runtime</ExcludeAssets></ProjectReference>

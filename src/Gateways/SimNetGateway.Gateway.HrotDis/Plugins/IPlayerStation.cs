@@ -68,9 +68,10 @@ public readonly record struct PlayerJoin(PlayerJoinKind Kind, int UnitId, string
 /// <summary>
 /// The slot as of <see cref="Version"/>; <see cref="RespawnAt"/> is the simulation time it returns to choosing after death (0 = never); <see cref="Reason"/> is the host's
 /// text for the last refused join (HROT's own refusal text; empty or null = none), shown to the client as <c>PlayerSlot.Reason</c>; <see cref="Side"/> is the DIS force of the side the seat plays
-/// while it holds a unit (0 = not stated: the slot derives it from the offer of the unit).
+/// while it holds a unit (0 = not stated: the slot derives it from the offer of the unit). <see cref="Training"/> (DD-039) is where the seat's trainee stands in HROT's training flow
+/// (None = the seat has no desk) and <see cref="Trainee"/> his display name (null = nobody checked in).
 /// </summary>
-public readonly record struct PlayerSlotSnapshot(PlayerSlotState State, int UnitId, double RespawnAt, int Version, string? Reason = null, byte Side = 0);
+public readonly record struct PlayerSlotSnapshot(PlayerSlotState State, int UnitId, double RespawnAt, int Version, string? Reason = null, byte Side = 0, HrotTrainingFlowState Training = HrotTrainingFlowState.None, string? Trainee = null);
 
 /// <summary>What a <see cref="PlayerOffer"/> offers (T-053): a placed unit, a role (a man is spawned for the player) or a spawn area.</summary>
 public enum PlayerOfferKind : byte

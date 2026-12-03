@@ -266,3 +266,27 @@ public enum HrotPanelButtonState : byte
 {
     Normal = 0, Lit, Disabled,
 }
+
+/// <summary>Mirrors the DPS <c>TargetKind</c> (T-091).</summary>
+public enum HrotTargetKind : byte
+{
+    Static = 0, PopUp,
+}
+
+/// <summary>Mirrors the DPS <c>TargetDownReason</c> (T-091).</summary>
+public enum HrotTargetDownReason : byte
+{
+    None = 0, Hit, Timeout,
+}
+
+/// <summary>Mirrors the DPS <c>HitMarkKind</c> (T-091): HROT's <c>HitMarkKind</c>.</summary>
+public enum HrotHitMarkKind : byte
+{
+    Unknown = 0, Bullet, Fragment, Burn, Penetration, Arrow, Bolt,
+}
+
+/// <summary>Mirrors the DPS <c>TrainingFlowState</c> (T-091): HROT's <c>TrainingFlowState</c> with None (no training flow) in front.</summary>
+public enum HrotTrainingFlowState : byte
+{
+    None = 0, Idle, Choosing, Briefing, Loading, WaitingLive, Spawning, Running, Debriefing, Saving, Unloading, OnSite,
+}

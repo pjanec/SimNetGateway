@@ -35,6 +35,9 @@ public sealed class DdsPlayerPlugin : IGatewayPlugin
     /// <summary>One seat per configured player (DD-023): the host offers that many player stations.</summary>
     public int PlayerSeats(object settings) => ((DpsSettings)settings).Seats;
 
+    /// <summary>The desk of a trainee seat (DD-039): <c>dps.traineeDesks</c>.</summary>
+    public string? TraineeDesk(object settings, int seat) => ((DpsSettings)settings).DeskOf(seat);
+
     /// <summary>A configuration this plugin cannot run: <c>dps.seats</c> outside 1 .. 1024.</summary>
     public string? Check(object settings, PluginHostContext context)
     {

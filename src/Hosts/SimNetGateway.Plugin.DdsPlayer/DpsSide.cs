@@ -6,7 +6,7 @@ namespace SimNetGateway.Plugin.DdsPlayer;
 
 /// <summary>
 /// The dps side (DD-017): the "dps" section, the outbound ports of the published topics (no inbound port and no origin: it introduces no entity into the pivot)
-/// and nineteen modules, <see cref="DpsThermalOutbound"/>, <see cref="DpsLaserOutbound"/>, <see cref="DpsObstacleOutbound"/>, <see cref="DpsDeckOutbound"/>, <see cref="DpsOutbound"/>, <see cref="DpsRoundFlameOutbound"/>, <see cref="DpsHudOutbound"/>, <see cref="DpsTypeCatalog"/>, <see cref="DpsBuildingOutbound"/>, <see cref="DpsGroundOutbound"/>, <see cref="DpsCarriedOutbound"/>, <see cref="DpsCloudOutbound"/>, <see cref="DpsTrafficOutbound"/>, <see cref="DpsViewOutbound"/>, <see cref="DpsStatusOutbound"/>, <see cref="DpsVoiceOutbound"/>, <see cref="DpsAmbienceOutbound"/>, <see cref="DpsWeatherOutbound"/> and <see cref="DpsClockModule"/>, that map the messages HROT sends to DPS samples.
+/// and twenty modules, <see cref="DpsMarksmanshipOutbound"/>, <see cref="DpsThermalOutbound"/>, <see cref="DpsLaserOutbound"/>, <see cref="DpsObstacleOutbound"/>, <see cref="DpsDeckOutbound"/>, <see cref="DpsOutbound"/>, <see cref="DpsRoundFlameOutbound"/>, <see cref="DpsHudOutbound"/>, <see cref="DpsTypeCatalog"/>, <see cref="DpsBuildingOutbound"/>, <see cref="DpsGroundOutbound"/>, <see cref="DpsCarriedOutbound"/>, <see cref="DpsCloudOutbound"/>, <see cref="DpsTrafficOutbound"/>, <see cref="DpsViewOutbound"/>, <see cref="DpsStatusOutbound"/>, <see cref="DpsVoiceOutbound"/>, <see cref="DpsAmbienceOutbound"/>, <see cref="DpsWeatherOutbound"/> and <see cref="DpsClockModule"/>, that map the messages HROT sends to DPS samples.
 /// </summary>
 public sealed class DpsSide : IProtocolSide
 {
@@ -41,6 +41,7 @@ public sealed class DpsSide : IProtocolSide
             Seats = (int)section.Integer("seats", d.Seats, 1, DpsSettings.MaxSeats),
             RenderSeat = (int)section.Integer("renderSeat", d.RenderSeat, 1, DpsSettings.MaxSeats),
             RenderRoot = section.String("renderRoot", d.RenderRoot),
+            TraineeDesks = section.StringMap("traineeDesks", d.TraineeDesks),
         };
         section.Finish();
         return result;
@@ -61,6 +62,16 @@ public sealed class DpsSide : IProtocolSide
         w.WriteNumber("seats", s.Seats);
         w.WriteNumber("renderSeat", s.RenderSeat);
         w.WriteString("renderRoot", s.RenderRoot);
+        if (s.TraineeDesks.Count > 0)
+        {
+            w.WriteStartObject("traineeDesks");
+            foreach (var (seat, desk) in s.TraineeDesks)
+            {
+                w.WriteString(seat, desk);
+            }
+
+            w.WriteEndObject();
+        }
     }
 
     /// <inheritdoc />
@@ -85,6 +96,7 @@ public sealed class DpsSide : IProtocolSide
         c.Builder.AddModule(new DpsObstacleOutbound(ports));
         c.Builder.AddModule(new DpsLaserOutbound(ports));
         c.Builder.AddModule(new DpsThermalOutbound(ports));
+        c.Builder.AddModule(new DpsMarksmanshipOutbound(ports));
         c.Builder.AddModule(new DpsTrafficOutbound(ports));
         c.Builder.AddModule(new DpsViewOutbound((DpsSettings)settings, ports));
         c.Builder.AddModule(new DpsStatusOutbound(ports));

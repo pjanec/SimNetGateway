@@ -42,8 +42,8 @@ public class DpsThermalTopicTests
     [Fact]
     public void The_four_topics_are_appended_with_their_rate_classes_and_keys()
     {
-        Assert.Equal(["DPS_ThermalModel", "DPS_ThermalType", "DPS_ThermalForcing", "DPS_HeatDrivers"], DpsProtocol.AllTopics.TakeLast(4).ToArray());
-        Assert.Equal(["DPS_DeviceList", "DPS_DeviceView", "DPS_DeviceHud", "DPS_Laser"], DpsProtocol.AllTopics.SkipLast(4).TakeLast(4).ToArray());   // the order before did not move
+        Assert.Equal(["DPS_ThermalModel", "DPS_ThermalType", "DPS_ThermalForcing", "DPS_HeatDrivers"], DpsProtocol.AllTopics.SkipLast(3).TakeLast(4).ToArray());   // DD-039 appended three more after these
+        Assert.Equal(["DPS_DeviceList", "DPS_DeviceView", "DPS_DeviceHud", "DPS_Laser"], DpsProtocol.AllTopics.SkipLast(7).TakeLast(4).ToArray());   // the order before did not move
         Assert.Equal(DpsRateClass.Fixed, typeof(ThermalModel).GetCustomAttribute<DpsRateAttribute>()!.RateClass);
         Assert.Equal(DpsRateClass.Fixed, typeof(ThermalType).GetCustomAttribute<DpsRateAttribute>()!.RateClass);
         Assert.Equal(DpsRateClass.Discrete, typeof(ThermalForcing).GetCustomAttribute<DpsRateAttribute>()!.RateClass);

@@ -138,7 +138,7 @@ internal sealed class HudGather
     private static HrotSideResult Side(in SideResult r) => new(PivotEnum<HrotSideOutcome>.Of(r.Outcome), r.Points, r.Score);
 
     /// <summary>HROT's person part id (<c>PersonPart</c>, a block figure's order) as the contract's part, by NAME: a part this contract does not know is the unknown value.</summary>
-    private static HrotBodyPart BodyPartOf(byte part) => part switch
+    internal static HrotBodyPart BodyPartOf(byte part) => part switch
     {
         Fdp.Toolkit.Physics.BodyParts.PersonPart.Head => HrotBodyPart.Head,
         Fdp.Toolkit.Physics.BodyParts.PersonPart.Torso => HrotBodyPart.Torso,

@@ -41,6 +41,12 @@ internal interface IPlayerFlow
     /// <summary>The DIS force of the side the seat last asked for (joined or observed), also before it holds a unit (0 = none asked; a flow with no such notion says 0).</summary>
     byte RequestedSide { get; }
 
+    /// <summary>DD-039: where the seat's trainee stands in HROT's training flow (None = the seat has no training flow).</summary>
+    HrotTrainingFlowState Training => HrotTrainingFlowState.None;
+
+    /// <summary>DD-039: the trainee's display name (null = nobody is checked in at the seat's desk).</summary>
+    string? Trainee => null;
+
     /// <summary>Wall milliseconds; tests replace it to move the timeouts.</summary>
     Func<long> NowMs { get; set; }
 
@@ -91,16 +97,18 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
     /// <param name="services">What the station reads from the node.</param>
     /// <param name="station">The station this seat possesses as (<see cref="StationOf"/>): the one number every "is this mine" check and the orders' <c>Station</c> use.</param>
     /// <param name="log">Where the one-line decision of the seat's flow goes (null = nowhere).</param>
-    public HrotPlayerStation(HrotServices services, int station, Action<string>? log = null)
+    /// <param name="traineeDesk">DD-039: the <c>stations.json</c> desk of a seat that is an instructor-led trainee station (null = a game player): the seat then runs <see cref="TraineePlayerFlow"/> over HROT's own training flow of station <c>seat + 1</c>.</param>
+    public HrotPlayerStation(HrotServices services, int station, Action<string>? log = null, string? traineeDesk = null)
     {
         _log = log;
+        TraineeDesk = traineeDesk;
         _gizmos = new HrotGizmoHost(log);
         _devices = new SeatDeviceStation(station, _gizmos);   // DD-037: this seat's devices, their view and HUD (the HUD is read from the seat's own gizmo host)
         _services = services ?? throw new ArgumentNullException(nameof(services));
         Station = station;
         // ⭐ DD-029 D-1 — HROT's own hand-over (CE-11041), one per seat, over this seat's orders (its station number is the identity)
         _handOver = new DriveHandOver(() => _world, () => Orders);
-        _flow = new PossessionFlow(services, () => Orders, station, _handOver);
+        _flow = traineeDesk is { Length: > 0 } ? new TraineePlayerFlow(services, station, traineeDesk, _handOver) : new PossessionFlow(services, () => Orders, station, _handOver);
         _gizmos.AnchorMapped = IsPublishedEntity;
     }
 
@@ -120,6 +128,9 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
 
     /// <summary>The station number of this seat.</summary>
     public int Station { get; }
+
+    /// <summary>DD-039: the <c>stations.json</c> desk this seat is bound to as an instructor-led trainee station; null = a game player.</summary>
+    public string? TraineeDesk { get; }
 
     /// <summary>Wall milliseconds; tests replace it to move the timeouts.</summary>
     internal Func<long> NowMs
@@ -183,6 +194,27 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
     private void ChooseFlow(EntityRepository world)
     {
         _choose = false;
+        if (TraineeDesk is not null)
+        {
+            if (_flow is not TraineePlayerFlow)
+            {
+                _flow.Boundary();
+                _flow = new TraineePlayerFlow(_services, Station, TraineeDesk, _handOver);
+                if (_nowMs is not null)
+                {
+                    _flow.NowMs = _nowMs;
+                }
+            }
+
+            if (_logged != true)
+            {
+                _logged = true;
+                _log?.Invoke($"player seat {Station}: an instructor-led trainee station of HROT's training station {(Station >> 16) + 1} at desk '{TraineeDesk}'");
+            }
+
+            return;
+        }
+
         bool deploy = _services.EntityMap is not null && DeployServer.Exists(world);
         if (deploy != _flow is DeployFlowPlayerFlow)
         {
@@ -497,9 +529,11 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
     {
         string reason = _flow.Reason;
         byte side = _flow.Side;
-        if (_slot.State != _flow.State || _slot.UnitId != _flow.UnitId || _slot.RespawnAt != _flow.RespawnAt || (_slot.Reason ?? string.Empty) != reason || _slot.Side != side)
+        var training = _flow.Training;
+        string? trainee = _flow.Trainee;
+        if (_slot.State != _flow.State || _slot.UnitId != _flow.UnitId || _slot.RespawnAt != _flow.RespawnAt || (_slot.Reason ?? string.Empty) != reason || _slot.Side != side || _slot.Training != training || _slot.Trainee != trainee)
         {
-            _slot = new PlayerSlotSnapshot(_flow.State, _flow.UnitId, _flow.RespawnAt, _slot.Version + 1, reason, side);
+            _slot = new PlayerSlotSnapshot(_flow.State, _flow.UnitId, _flow.RespawnAt, _slot.Version + 1, reason, side, training, trainee);
         }
     }
 

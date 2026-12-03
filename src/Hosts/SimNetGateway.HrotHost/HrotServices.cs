@@ -42,6 +42,12 @@ public sealed class HrotServices
     /// <summary>The node's behaviour registry (<c>HrotNodeContext.BehaviorRegistry</c>): names the behaviours a brain runs; null = a node with no brain (no behaviour or task names).</summary>
     public Func<Fdp.Toolkit.Behavior.BehaviorRegistry?> Behaviors { get; init; } = () => null;
 
+    /// <summary>
+    /// HROT's training seats of this node (DD-039, P-5): the editor's <c>TrainingSeats</c> (a <c>TrainingFlow</c> per training station), the ONE training flow a trainee seat drives. Null = the node has none to give (a node without a training station, or
+    /// HROT does not hand them to a node extension yet - see <see cref="GatewayCapability"/>): a trainee seat then says so in its slot's reason and stays Waiting.
+    /// </summary>
+    public Func<Hrot.Training.Station.TrainingSeats?> TrainingSeats { get; init; } = () => null;
+
     /// <summary>The local node id (the replica's <c>NetworkAuthority.LocalNodeId</c>).</summary>
     public int LocalNodeId { get; init; }
 }

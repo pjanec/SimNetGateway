@@ -807,6 +807,46 @@ module SimNetGateway {
                 PanelButtonStateDisabled
             };
 
+            @bit_bound(8)
+            enum TargetKind {
+                TargetKindStatic,
+                TargetKindPopUp
+            };
+
+            @bit_bound(8)
+            enum TargetDownReason {
+                TargetDownReasonNone,
+                TargetDownReasonHit,
+                TargetDownReasonTimeout
+            };
+
+            @bit_bound(8)
+            enum HitMarkKind {
+                HitMarkKindUnknown,
+                HitMarkKindBullet,
+                HitMarkKindFragment,
+                HitMarkKindBurn,
+                HitMarkKindPenetration,
+                HitMarkKindArrow,
+                HitMarkKindBolt
+            };
+
+            @bit_bound(8)
+            enum TrainingFlowState {
+                TrainingFlowStateNone,
+                TrainingFlowStateIdle,
+                TrainingFlowStateChoosing,
+                TrainingFlowStateBriefing,
+                TrainingFlowStateLoading,
+                TrainingFlowStateWaitingLive,
+                TrainingFlowStateSpawning,
+                TrainingFlowStateRunning,
+                TrainingFlowStateDebriefing,
+                TrainingFlowStateSaving,
+                TrainingFlowStateUnloading,
+                TrainingFlowStateOnSite
+            };
+
         };
     };
 };

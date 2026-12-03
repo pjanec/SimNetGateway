@@ -476,7 +476,7 @@ public class DeviceStationTests
             Assert.Equal(new HudButtonData((HrotDeviceElementKind)b.PanelKind, b.PanelElement, b.PanelX, b.PanelY, b.PanelW, b.PanelH, (HrotPanelButtonState)(byte)b.PanelState, b.PanelHotkey), hud.HudButtons[i]);
         }
 
-        Assert.All(run, p => Assert.True(PanelButtons.Is(in p) || HudScopes.IsScope(in p) || DeviceHudGather.Convert(in p) is not null, $"a {p.Shape} of the run has no canvas conversion"));   // nothing of the run is dropped
+        Assert.All(run, p => Assert.True(PanelButtons.Is(in p) || HudScopes.IsScope(in p) || Fdp.Toolkit.Diagnostics.Gizmos.PrimitiveKind.IsMeta(p.Shape) || DeviceHudGather.Convert(in p) is not null, $"a {p.Shape} of the run has no canvas conversion"));   // nothing of the run is dropped (a meta primitive is never drawn: HROT now puts a SpatialAnchor into a HUD run, pin 644bff496)
         var canvas = run.Where(p => !PanelButtons.Is(in p) && p.Space == CoordinateSpace.ViewCanvas && DeviceHudGather.Convert(in p) is not null).ToArray();
         Assert.Equal(canvas.Length, hud.HudPrimitives.Count);
         for (int i = 0; i < canvas.Length; i++)

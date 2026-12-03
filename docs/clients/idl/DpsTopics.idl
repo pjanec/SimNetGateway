@@ -587,6 +587,8 @@ module SimNetGateway {
                 double RespawnAtSim;
                 string<64> Reason;
                 sequence<SimNetGateway::Protocol::DdsPlayer::Offer, 128> Offers;
+                SimNetGateway::Protocol::DdsPlayer::TrainingFlowState Training;
+                string<64> Trainee;
             };
 
             @appendable
@@ -1324,6 +1326,55 @@ module SimNetGateway {
                 SimNetGateway::Protocol::DdsPlayer::HeatMount Mount1;
                 SimNetGateway::Protocol::DdsPlayer::HeatMount Mount2;
                 SimNetGateway::Protocol::DdsPlayer::HeatMount Mount3;
+            };
+
+            @topic
+            @appendable
+            struct TargetState {
+                @key int32 EntityId;
+                SimNetGateway::Protocol::DdsPlayer::TargetKind Kind;
+                boolean Up;
+                double UpSince;
+                uint32 Exposure;
+                SimNetGateway::Protocol::DdsPlayer::TargetDownReason DownReason;
+                boolean FallsWhenHit;
+            };
+
+            @appendable
+            struct TargetHole {
+                int32 Seq;
+                float FaceXMm;
+                float FaceYMm;
+                int32 ShooterId;
+                double FiredAt;
+                string<24> Zone;
+                int32 Score;
+            };
+
+            @topic
+            @appendable
+            struct TargetHoles {
+                @key int32 TargetId;
+                sequence<SimNetGateway::Protocol::DdsPlayer::TargetHole, 64> Holes;
+            };
+
+            @appendable
+            struct HitMarkEntry {
+                int32 Seq;
+                SimNetGateway::Protocol::DdsPlayer::BodyPart Part;
+                float X;
+                float Y;
+                float Z;
+                octet Face;
+                SimNetGateway::Protocol::DdsPlayer::HitMarkKind Kind;
+            };
+
+            @topic
+            @appendable
+            struct HitMarks {
+                @key int32 EntityId;
+                int32 NextSeq;
+                sequence<SimNetGateway::Protocol::DdsPlayer::HitMarkEntry, 24> Marks;
             };
 
         };

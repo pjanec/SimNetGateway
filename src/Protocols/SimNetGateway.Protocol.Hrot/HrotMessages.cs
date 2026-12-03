@@ -885,3 +885,27 @@ public readonly record struct HrotHeatDrivers(int Id, HrotHeatSource State, doub
 
 /// <summary>The entity has no heat drivers any more (it is gone, or lost its thermal state).</summary>
 public readonly record struct HrotHeatDriversEnded(int Id) : IHrotToGatewayMessage;
+
+/// <summary>The pop-up state of a target (DD-039): from HROT's <c>TargetMechanism</c>. Sent when it changes and once when the target is first seen; <see cref="UpSince"/> is the simulation second the current exposure rose.</summary>
+public readonly record struct HrotTargetState(int Id, HrotTargetKind Kind, bool Up, double UpSince, uint Exposure, HrotTargetDownReason DownReason, bool FallsWhenHit) : IHrotToGatewayMessage;
+
+/// <summary>The target has no pop-up mechanism any more or is gone (DD-039): the side disposes its state.</summary>
+public readonly record struct HrotTargetStateEnded(int Id) : IHrotToGatewayMessage;
+
+/// <summary>One hole in a target's face (DD-039): its order on the target, the strike in millimetres on the face plane, the man who fired, when, the zone's name and its score.</summary>
+public readonly record struct HrotTargetHole(int Seq, float FaceXMm, float FaceYMm, int ShooterId, double FiredAt, string Zone, int Score);
+
+/// <summary>The holes in a target's face (DD-039): HROT's on-face hit records of that target, the newest 64, oldest first. Sent when the set changes and once when the target is first seen.</summary>
+public readonly record struct HrotTargetHoles(int Id, IReadOnlyList<HrotTargetHole> Holes) : IHrotToGatewayMessage;
+
+/// <summary>The target has no holes any more (the records are gone) or left the world (DD-039): the side disposes its holes.</summary>
+public readonly record struct HrotTargetHolesEnded(int Id) : IHrotToGatewayMessage;
+
+/// <summary>One mark on a body (DD-039): HROT's ring entry with the point already un-quantised (-0.5 .. 0.5).</summary>
+public readonly record struct HrotHitMark(int Seq, HrotBodyPart Part, float X, float Y, float Z, byte Face, HrotHitMarkKind Kind);
+
+/// <summary>The marks on a body (DD-039): HROT's <c>HitMarks</c> ring, oldest first. Sent when its <c>NextSeq</c> changes and once when the entity is first seen.</summary>
+public readonly record struct HrotHitMarks(int Id, int NextSeq, IReadOnlyList<HrotHitMark> Marks) : IHrotToGatewayMessage;
+
+/// <summary>The entity has no marks any more or is gone (DD-039): the side disposes them.</summary>
+public readonly record struct HrotHitMarksEnded(int Id) : IHrotToGatewayMessage;

@@ -50,6 +50,8 @@ public class PivotEnumTests
         (typeof(Fdp.Toolkit.Tkb.Domain.DeviceWheelRole), typeof(HrotDeviceWheelRole)),
         (typeof(Hrot.Look.Devices.SourceGlyph), typeof(HrotSourceGlyph)),
         (typeof(Fdp.Toolkit.Diagnostics.Gizmos.PanelButtonState), typeof(HrotPanelButtonState)),
+        (typeof(Fdp.Toolkit.Physics.BodyParts.HitMarkKind), typeof(HrotHitMarkKind)),
+        (typeof(Hrot.Training.Station.TrainingFlowState), typeof(HrotTrainingFlowState)),
     ];
 
     /// <summary>The same rows as <c>PivotEnums.Renames</c>, restated here independently so a change of one is noticed.</summary>

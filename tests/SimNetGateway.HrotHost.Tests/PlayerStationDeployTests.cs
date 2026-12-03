@@ -102,9 +102,9 @@ public class PlayerStationDeployTests
             }
         }
 
-        private int Spawn(long tkb, SimTransform at, IReadOnlyList<object> comps)
+        private int Spawn(long tkb, SimTransform at, IReadOnlyList<object> comps, int preAllocatedNetId = 0)   // HROT 644bff496: RoleSpawner gained the pre-allocated id (CE-4266); a processor that has one passes it
         {
-            int id = _nextMan++;
+            int id = preAllocatedNetId != 0 ? preAllocatedNetId : _nextMan++;
             Spawns.Add((tkb, at, id));
             if (!_deferred)
             {
