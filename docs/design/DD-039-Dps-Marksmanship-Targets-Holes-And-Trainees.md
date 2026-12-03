@@ -1,0 +1,229 @@
+# DD-039: Marksmanship on DPS — target faces, pop-up state, holes as state, and Unreal seats as instructor-led trainee stations
+
+| | |
+|---|---|
+| **Status** | draft — awaiting review (P-1 … P-7) |
+| **Tasks** | T-091 |
+| **Rulings honoured** | R-133 (append-only), R-128 (BCL-only `Hrot*` messages), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact), R-164 (holes are state) |
+| **Related** | HROT `docs/designs/training/DESIGN_Marksmanship_Training.md` — §15 the scoring face (B-2, types 2023–2027), §16 the per-shot record `AimedShot` (B-3), §17 pop-up targets `TargetMechanism` (B-4), §5b / §5d HROT's own drawing of faces and holes · HROT `DESIGN_Training_Stations_And_Equipment.md` §10–§11 (check-in, the trainee's deploy request), §19 (TST-7 / TST-8) · HROT `DESIGN_Trainee_Training_And_Assessment.md` §19a.6 (the non-UI station core) · HROT `docs/designs/hit-location/DESIGN_Body_Parts_And_Hit_Location.md` HL-8 (`HitMarks`) · DD-017 / DD-023 (seats, the deploy flow) · DD-018 3.2 (`TkbType`) · DD-037 (devices: the rifle device's sight) |
+| **Date** | 2026-12-03 |
+
+## 1. Context and goals
+
+HROT's coordinator merge of `2026-12-03` brought marksmanship training: five paper targets with scoring zones, pop-up targets, a per-shot record
+with the hole on the face, courses as episodes on lanes, and trainee check-in with replica devices.
+
+🔒 **User, `2026-12-03`:** *"By the multiplayer I meant some non-self-training but instructor-driven training, where again the Unreal is serving as an IG and
+every player has its own Unreal channel. So it's the same like normal fun gameplay multiplayer, nothing more basically."* · *"Holes are not optional. Holes as
+state. If the HROT remembers them as state, we need to publish them as state to the Unreal."* (R-164)
+
+**Goal:** an instructor runs a marksmanship scenario in HROT; every trainee has his own Unreal on his own DPS seat (image generator + controls), checks in as
+a trainee and is evaluated by name; Unreal draws the targets, their pop-up state and every hole exactly as HROT holds them.
+
+**Out of scope:** the trainee station SCREENS (log-in, briefing, debrief, progress) — in instructor-led training the instructor's side owns them; self-training
+stays HROT's own demonstrator (HROT R-1059 / R-4310); "Watch replay"; the physical replica's tracker stream (HROT D-189, later); movers (HROT M-7, not built —
+they need nothing new: a mover is an entity that moves).
+
+**Measured `2026-12-03` (HROT `unreal-ig` `d98881327`, gateway `27993f2`+):**
+
+| the design rests on | code — how it IS | design — how it was MEANT to be |
+|---|---|---|
+| a target is an ordinary entity (type 2015 archery, 2023 round 10-ring, 2024 full silhouette, 2025 half silhouette, 2026 head, 2027 no-shoot) and reaches Unreal as one | ✅ `UrbanCombatTkbCatalog`; DPS `Entity` / `EntityState` / `TkbType` | ✅ marksmanship §15 B2-5 |
+| its face (size, zones, no-shoot) is the TKB descriptor `ScoringFaceDto`, which the gateway's type records leave out | ✅ `TkbGather.cs:17-24` (the descriptor whitelist) | ✅ §15 B2-1 … B2-4 |
+| a pop-up's up / down is the component `TargetMechanism` (recorded, saved); a down target is HIDDEN from hits; its pose does not change | ✅ HROT `TargetMechanism` (component 12), `PhysicalPresence.IsLoweredPopUp` | ✅ §17 B4-1 … B4-3 ("the raise animation is ui's") |
+| a target's holes are HROT's per-shot records: one `AimedShot` entity per shot, with `Target`, `Outcome` (Hit / Miss), `FaceX` / `FaceY` (mm on the face plane), `Zone`, `Score`, `Man`, `FiredAt` — recorded, kept after the course | ✅ `Fdp.Toolkits/Combat/AimedShot.cs:46-88` | ✅ §16, §24 ("the records outlive the course") |
+| HROT does NOT write `HitMarks` for a paper target: the writer needs a body part (`HitResolutionSystem.cs:198`, `HitMarksWriter.Mark` skips `PersonPart.None`); HROT draws a target's holes from the `AimedShot` records (`AimedShotGizmo`) | ✅ | ✅ §5d U-3 |
+| `HitMarks` (a ring of 24 marks: part, a point inside the part, face, kind, sequence) is HROT's state for marks on a BODY; replicated to every node (`dtHitMarks`); HROT's view draws them as stains (`EntityBodyLayer3D.MarkStains`) | ✅ `BodyPartComponents.cs:59-127`, `EntityBodyLayer3D.cs:2087-2100` | ✅ HL-8 (CE-3210) |
+| every strike already reaches Unreal as a `Detonation` event (target id, point, travel) — an EVENT: a late joiner, a restart or a replay seek loses it | ✅ `EcsHrotAdapter.cs:449-462` | — (R-164 rules it insufficient) |
+| a trainee is a deploy request carrying `Trainee`, `CheckIn` and `Devices`; the deploy server validates the check-in against the station's desk, spawns, outfits and records him; HROT's `TrainingFlow` (instructor-led mode: it listens for a check-in at its desk) drives that request over a station's seat | ✅ `DeployProcessorSystem.cs:65-67, 245, 564`; `DeployFlowSystem.RequestTraining` (`:197-207`); `TrainingFlow` (`TrainingFlowMode.InstructorLed`, `:212, :251, :409`) | ✅ stations §10–§11, §19 TST-7 / TST-8 |
+| HROT's training stations are numbered seats on the node: station `n` = `StationId.Of(node, n − 1)`; several run at once (`TrainingSeats.SeatOf(n)` / `FlowOf(n)`), without UI (`TrainingStationCore`) | ✅ `TrainingSeats.cs:9-13, 36-73`; `TrainingStationCore.cs:56-75` | ✅ trainee §19a.6 |
+| the gateway's seat `k` is station `node | (k << 16)` = `StationId.Of(node, k)` = HROT training station `k + 1` | ✅ `HrotPlayerStation.StationOf` (`:89`) vs `StationId.Of` (`Fdp.Core/World/StationId.cs:34-38`) | ✅ DD-023 D-11 |
+| the proven solution for "a shared world, a channel per trainee, an instructor in charge": a distributed simulation where each trainee's IG is a client of the one exercise and the instructor station owns the exercise and the records | adopted: it is exactly the DPS seat model; HROT already owns the records and the evaluation | — |
+
+## 2. Block diagram
+
+```mermaid
+flowchart LR
+    subgraph HROT["HROT node (editor / brain) - the gateway is a node extension here"]
+        TM[TargetMechanism - pop-up state]
+        AS[AimedShot records - one per shot]
+        HM[HitMarks - marks on bodies]
+        TKB[TKB: ScoringFaceDto per target type]
+        TS[TrainingSeats + TrainingFlow per station]
+        DS[deploy server: check-in, spawn, record]
+    end
+    subgraph GW["gateway"]
+        TG[TkbGather + ScoringFaceDto]
+        TSG[TargetStateGather]
+        THG[TargetHolesGather]
+        HMG[HitMarksGather]
+        TPF[TraineePlayerFlow - seat k = station k+1]
+    end
+    subgraph U["Unreal, one per trainee"]
+        R[draws faces, raises and lowers targets, holes and marks as decals]
+        S[seat: join, controls, status]
+    end
+    TKB --> TG --> R
+    TM --> TSG --> R
+    AS --> THG --> R
+    HM --> HMG --> R
+    S --> TPF --> TS --> DS
+    TS --> TPF --> S
+```
+
+*What the picture shows that prose hid:* every new gateway box READS one HROT owner and adds no rule of its own — the face from the TKB, the pop-up from
+`TargetMechanism`, the target holes from `AimedShot`, the body marks from `HitMarks`; and a trainee seat does not deploy by itself: it hands its seat to
+HROT's own `TrainingFlow`, so the check-in, the spawn and the evaluation run exactly as for HROT's own stations.
+
+## 3. Key concepts and decisions
+
+**3.1 The target's face** (P-1). `TkbGather.Descriptors` gains `ScoringFaceDto` (with its `ScoringZone` list): `FaceCentreZ`, `Width`, `Height`, `Depth`,
+`NoShoot`, the zones (inner first: `Name`, `Shape` Circle / Ellipse / Rect / Polygon, centre, size, points, `Score`, `Required`) and, when a type names one, its
+face texture. Unreal draws the paper from the zones (the client's look, R-146) or its own art per type; the face plane is HROT's (front = local +X at
+`BodyGeometry.Length / 2`, the face `Depth` behind it, x = the shooter's right, y = up — §15 B2-1), so a hole's face coordinates land where HROT scored them.
+Rejected: art per type id only — every new target type would need a client release, and the no-shoot flag and zone shapes would be guessed.
+
+**3.2 The pop-up state** (P-2). A new state topic **`TargetState`** (keyed by the entity, transient-local) for every entity with `TargetMechanism`: `Kind`
+(Static / PopUp, mirrored), `Up`, `UpSince` (sim s), `Exposure` (the exposure count), `DownReason` (None / Hit / Timeout), `FallsWhenHit`. Sent on change only
+(a rise, a fall, a new exposure) plus once on join; disposed when the entity leaves. The client animates the rise and the fall from `UpSince` / the change
+(HROT: "the raise animation is ui's", §17 B4-2) and draws a DOWN target lowered — HROT treats it as hidden, so rounds pass where it stood. Rejected:
+a field on `EntityState` — the hot continuous topic would carry a rare state for every entity.
+
+**3.3 Holes in targets — as STATE, from HROT's per-shot records** (P-3, R-164). A new state topic **`TargetHoles`** (keyed by the target) carries the holes in
+that target: per hole `Seq` (its order on this target by `FiredAt`), `FaceX`, `FaceY` (mm, HROT's face frame), `ShooterId` (the man), `FiredAt`, `Zone` (the
+zone's name), `Score`. Built from the `AimedShot` records whose `Target` is it and whose `Outcome` is Hit, oldest dropped past **64** (a qualification string
+is ≤ 40; a grouping string 15). Sent on change (a new hit record, a record removed) and once on join; a seek or a late joiner gets HROT's current set, so the
+holes are right after any restore. The client punches a hole decal at (`FaceX`, `FaceY`) on the face plane, attached to the target so it rises and falls with
+it. ⭐ This is the SAME data HROT's own view draws (`AimedShotGizmo`, the hole and its number), so Unreal and HROT cannot disagree.
+Rejected: decals from `Detonation` events — not state (R-164). Rejected: `HitMarks` for targets — HROT writes none for a prop.
+
+**3.4 Marks on bodies — `HitMarks` as state** (P-4, R-164 applied as the user stated it: *"If the HROT remembers them as state, we need to publish them as
+state"*). A new state topic **`HitMarks`** (keyed by the entity) mirrors HROT's ring: `NextSeq` and up to 24 marks, each `Seq`, `Part` (HROT's `PersonPart`
+index, a mirrored enum), `X` / `Y` / `Z` (the point inside the part's box, −0.5 … 0.5), `Face`, `Kind` (Bullet / Fragment / Burn / Penetration / Arrow / Bolt,
+mirrored). Sent when `NextSeq` changes and once on join. The client places blood, a hole or a stuck arrow on its own body part by the normalised point (R-146).
+HROT draws marks on persons only (`MarkStains`: `part < PersonPart.Count`); the topic sends what HROT holds and the guide says so.
+
+**3.5 An Unreal seat as an instructor-led TRAINEE station** (P-5). A seat configured with a **desk** (a `stations.json` id in the gateway's seat
+configuration) runs a **`TraineePlayerFlow`**: it binds HROT training station `k + 1` (the seat's own station id, §1) to the desk
+(`TrainingSeats.Bind(k + 1, desk)`) and uses HROT's own `TrainingFlow` over that station's seat (`FlowOf(k + 1)`, `SeatOf(k + 1)`) instead of the seat's
+deploy flow. HROT's flow listens for a check-in at the desk (the armoury kiosk or the instructor's web app), and when the instructor's scenario is live it
+sends the trainee's deploy request with his check-in and devices; the deploy server validates, spawns, outfits and records him. The gateway maps the flow's
+snapshot onto the seat's `PlayerSlot` and follows the man the station holds (as `DeployFlowPlayerFlow` follows HROT's deploy flow, DD-023). `PlayerSlot`
+appends `Training` (a mirrored `TrainingFlowState`: Idle / WaitingForCheckIn / Choosing / OnSite / Playing / Ended …) and `Trainee` (the trainee's display
+name), so Unreal can show *"check in at the armoury"*, *"waiting for the instructor"*, *"you are Pvt. Novak"*. A seat with no desk stays a game player.
+Rejected: the gateway calling `DeployFlowSystem.RequestTraining` itself — a second copy of HROT's training flow (R-157, one implementation). Rejected: a
+check-in screen in Unreal — instructor-led check-in is the kiosk's or the instructor's (stations §10.1).
+
+**3.6 What stays HROT's alone.** The aim TRACE and the shot numbers are HROT's gizmo layer `TrainingAim`, which HROT hides from a trainee while his run is
+live (`AimGate`); the gateway serves gizmo layers by name, so the guide states the same rule for the client: never enable `TrainingAim` on a trainee's
+own seat during a live run. The physical holes (3.3) are not gated — a hole in paper is there to see, as on a real range.
+
+## 4. Class diagram
+
+```mermaid
+classDiagram
+    class TkbGather { <<existing>> Descriptors + ScoringFaceDto }
+    class TargetStateGather { <<new, HrotHost>> query TargetMechanism - change detection - 0 B steady }
+    class TargetHolesGather { <<new, HrotHost>> AimedShot hits by Target - change by count and newest FiredAt - 0 B steady }
+    class HitMarksGather { <<new, HrotHost>> HitMarks by NextSeq - 0 B steady }
+    class TraineePlayerFlow { <<new, HrotHost>> IPlayerFlow over TrainingSeats station k+1 }
+    class HrotPlayerStation { <<existing>> picks PossessionFlow / DeployFlowPlayerFlow / TraineePlayerFlow }
+    class TrainingSeats { <<HROT existing>> Bind - SeatOf - FlowOf }
+    class TrainingFlow { <<HROT existing>> InstructorLed - check-in - RequestTraining }
+    class TargetStateTopic { <<DPS new>> }
+    class TargetHolesTopic { <<DPS new>> }
+    class HitMarksTopic { <<DPS new>> }
+    class PlayerSlotTopic { <<DPS existing>> + Training + Trainee }
+    HrotPlayerStation --> TraineePlayerFlow : a seat with a desk
+    TraineePlayerFlow ..> TrainingSeats
+    TraineePlayerFlow ..> TrainingFlow
+    TargetStateGather ..> TargetStateTopic
+    TargetHolesGather ..> TargetHolesTopic
+    HitMarksGather ..> HitMarksTopic
+    TraineePlayerFlow ..> PlayerSlotTopic
+```
+
+*What the picture shows that prose hid:* the trainee seat is a third implementation of the seat's existing `IPlayerFlow` seam, not a new kind of seat;
+the three gathers are siblings of the existing change-only gathers (`PerEntitySent`), each reading one HROT component.
+
+## 5. Sequence diagrams
+
+### 5.1 A pop-up target is shot
+
+```mermaid
+sequenceDiagram
+    participant H as HROT
+    participant G as gateway
+    participant U as Unreal (trainee)
+    H->>H: TargetMechanism - Exposure 3 rises at 42.0 s
+    G->>U: TargetState (Up, UpSince 42.0, Exposure 3)
+    U->>U: animates the rise
+    U->>G: ControlFrame (fire)
+    G->>H: the trainee's press (EntityOrders.Control)
+    H->>H: the round strikes - AimedShot Hit (FaceX 31, FaceY -12, zone centre, score 5) - the target falls (Hit)
+    G->>U: TargetHoles (the new hole, Seq 7)
+    G->>U: TargetState (down, DownReason Hit)
+    U->>U: punches the hole on the face - lowers the target with it
+```
+
+### 5.2 A trainee joins an instructor-led exercise
+
+```mermaid
+sequenceDiagram
+    participant U as Unreal (seat 2, desk lane-3)
+    participant G as gateway TraineePlayerFlow
+    participant F as HROT TrainingFlow (station 3)
+    participant K as armoury kiosk
+    participant D as HROT deploy server
+    U->>G: JoinRequest
+    G->>F: TrainingSeats.Bind(3, lane-3) - FlowOf(3)
+    G->>U: PlayerSlot (Training WaitingForCheckIn)
+    K->>F: check-in at lane-3 (trainee Novak, rifle replica R-12)
+    F->>F: InstructorLed - waits for the instructor's live scenario
+    F->>D: deploy request (Trainee, CheckIn, Devices)
+    D->>D: validates the check-in, spawns and outfits him
+    F->>F: possesses the man - Playing
+    G->>U: PlayerSlot (Playing, Trainee Pvt. Novak, the unit)
+```
+
+## 6. Edge cases and error handling
+
+| case | behaviour |
+|---|---|
+| a late joiner, an Unreal restart, a replay seek | every new topic is state (transient-local): the client gets the current pop-up state, holes and marks at once |
+| a target with more than 64 hits | the oldest holes drop (the record stays in HROT); the guide says so |
+| a hit off the face (the stand) | an `AimedShot` with `Outcome` Hit but no face point is not a hole; only on-face hits are sent |
+| a target removed or the world reloaded | its topics are disposed; a new world epoch starts clean |
+| ⚠ the brain and the muscle in separate processes | `HitMarks` are replicated to every node. ⚠ `AimedShot` and `TargetMechanism` were measured on the all-in-one editor only; HROT's own note says `AimedShot` does not reach other nodes (T-83). ⇒ measured first in the build; until it is solved, target holes and pop-up state are served where the combat module runs (the editor, `--mode all`) |
+| a seat's desk is unknown, or the check-in is refused | `PlayerSlot` stays WaitingForCheckIn with HROT's refusal text in the existing message field |
+| the trainee leaves (Leave) | HROT's flow sends the trainee's Leave: the server despawns what it made for him (TST-6) |
+| pause | nothing changes on the wire while sim time stands |
+
+## 7. Test plan
+
+- **Contract:** `TargetState`, `TargetHoles`, `HitMarks` added; `PlayerSlot` appended; `TkbType` JSON carries `ScoringFaceDto`; the IDL refresh only gains lines.
+- **Gathers (invariants, seeded where possible):** a `TargetState` sample exactly when `TargetMechanism` changes, never in a steady run; `TargetHoles` equals
+  the set of on-face Hit `AimedShot` records of that target (brute-force scan) after every step, capped at 64 newest; `HitMarks` equals HROT's ring after
+  every step; all three 0 B steady; disposal on removal and epoch.
+- **Trainee seat:** a seat with a desk drives HROT's `TrainingFlow` of station k + 1 (same station id), a check-in at the desk leads to a deploy request with
+  `Trainee` / `CheckIn` / `Devices` and a Playing slot naming the trainee; a seat without a desk is unchanged (the existing player tests stay green).
+- **Faces:** the type record of each of 2015, 2023–2027 carries its zones; a client-side reference check places HROT's (`FaceX`, `FaceY`) of `mk-face-zones`
+  on the face plane within 1 mm of the strike.
+- **Acceptance with Unreal:** HROT's `mk-popup` and `mk-grouping-25` scenarios — targets rise and fall in Unreal on HROT's schedule, every hole HROT draws is
+  in Unreal at the same face point, and the holes survive an Unreal restart.
+
+## 8. Proposals awaiting approval
+
+| | proposal | lean |
+|---|---|---|
+| P-1 | the type records carry `ScoringFaceDto`; Unreal draws faces from the zones or its own art | ⭐ yes |
+| P-2 | `TargetState` state topic, on change | ⭐ yes |
+| P-3 | `TargetHoles` state topic from HROT's `AimedShot` records, ≤ 64 per target | ⭐ yes (R-164) |
+| P-4 | `HitMarks` state topic for every struck body | ⭐ yes (R-164) |
+| P-5 | a seat with a desk is a trainee station: HROT's `TrainingFlow` over station k + 1; `PlayerSlot` + `Training`, `Trainee` | ⭐ yes |
+| P-6 | the aim trace stays HROT's gated gizmo layer; physical holes are always visible | ⭐ yes |
+| P-7 | the brain / muscle split for `AimedShot` and `TargetMechanism` is measured first in the build; served on the all-in-one host until HROT solves it | ⭐ yes |
+
+## 9. As-built notes
+
+*(none yet)*
