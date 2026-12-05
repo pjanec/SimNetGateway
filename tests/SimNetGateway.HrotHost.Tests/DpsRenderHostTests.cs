@@ -296,6 +296,62 @@ public class DpsRenderHostTests
         Assert.Equal(new FilmTrack(Path.GetFullPath(Path.Combine(Root, "frames", id2 + ".wav")), 144_000, 48000, 2), ResultOf(end2));
     }
 
+    /// <summary>
+    /// HROT CE-11090 (a capture-now and the editor's stills): a <see cref="FilmJobKind.Still"/> job of ONE scene frame that owns no step (the director's step count 0, no clock step ever queued)
+    /// goes through the linked client while the world keeps changing - the RenderJob is of kind Stills, the FrameRequest is answered (it names no step), the job ends Done, and the world's counted
+    /// writes - held while the job was active, the world moving all the time - are released at its end. 🔴 Mutation: the still's frame asking for steps (Step 1) waits for a clock step that never comes.
+    /// </summary>
+    [Fact]
+    public void A_still_of_one_frame_that_owns_no_step_is_filmed_while_the_world_keeps_changing_and_the_held_writes_are_released_at_the_end()
+    {
+        using var rig = new Rig("render-host-still");
+        var men = Enumerable.Range(0, 4).Select(i => rig.H.AddHrotEntity(4000 + i, new Vector3(10 * i, 0, 0), "s" + i)).ToList();
+        for (int i = 0; i < 4; i++)
+        {
+            rig.Frame();
+        }
+
+        rig.Fake.Poll();
+        var job = new FilmJob(Guid.NewGuid(), FilmJobKind.Still, "capture", 0, 1280, 720, 1, Path.Combine(Root, "frames"), FilmSound.Hrot);
+        string id = rig.Begin(job);
+        var barrier = rig.Service.Render.Barrier;
+        Assert.True(barrier.Active);   // from the job's start the counted writes are held
+
+        // the world keeps changing before, while and after the frame: the writes are held, none reaches the client
+        for (int round = 1; round <= 3; round++)
+        {
+            men.ForEach(m => rig.H.Move(m, new Vector3(10 * men.IndexOf(m) + round * 3, round, 0)));
+            rig.Frame();
+            rig.Frame();
+        }
+
+        Assert.Equal(0, rig.Fake.Counted);
+        var task = rig.Client.Frame(Film(job, 0, FilmFrameKind.Scene, 0, Camera(new Random(3))));
+        men.ForEach(m => rig.H.Move(m, new Vector3(10 * men.IndexOf(m) + 50, 9, 0)));
+        Assert.True(rig.Fake.Until(() => rig.Fake.Requests.Count == 1, rig.Frame), "the still's frame never reached the client");
+        var request = rig.Fake.Requests[0];
+        Assert.Equal(id, request.JobId);
+        Assert.Equal(0, request.FrameIndex);
+        Assert.Equal(D.FrameKind.FrameKindScene, request.Kind);
+        Assert.Empty(rig.Fake.Steps);   // it owns no step: no ClockStep was written for it, and it names none
+        Assert.Equal(0, barrier.QueuedSteps);
+        Assert.Equal(0, rig.Fake.Counted);
+        Assert.False(task.IsCompleted);
+        rig.Fake.FrameDone(request);
+        Assert.True(rig.Complete(task));
+        Assert.True(task.IsCompletedSuccessfully);
+
+        var end = rig.Client.EndFilm(job, FilmJobOutcome.Ok);
+        Assert.True(rig.Fake.Until(() => rig.Fake.Jobs.Any(j => j.JobId == id && j.State == D.RenderState.RenderStateDone), rig.Frame), "the job never ended Done");
+        Assert.True(rig.Complete(end));
+        Assert.Null(ResultOf(end));   // a still has no soundtrack
+        var samples = rig.Fake.Jobs.Where(j => j.JobId == id).ToList();
+        Assert.NotEmpty(samples);
+        Assert.All(samples, j => Assert.Equal(D.RenderKind.RenderKindStills, j.Kind));   // the RenderJob the client saw is of kind Stills, whatever state it was in
+        Assert.False(barrier.Active);   // the barrier opens ...
+        Assert.True(rig.Fake.Until(() => rig.Fake.Counted > 0, rig.Frame), "the writes held during the job were never released");   // ... and what was held is written
+    }
+
     [Fact]
     public void A_misfit_job_faults_the_begin_and_a_job_with_no_render_client_cannot_film()
     {
