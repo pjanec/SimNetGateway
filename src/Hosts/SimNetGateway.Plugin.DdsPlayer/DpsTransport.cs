@@ -95,6 +95,8 @@ internal sealed class DpsChannel<T> : IOutboundChannel<DpsItem<T>>, IHeldChannel
     /// <summary>The held entries not yet written (tests).</summary>
     internal int Pending => _held?.Count ?? 0;
 
+    private Dictionary<long, int>? _last;   // G-6: the last released entry of each instance in one flush (reused, 0 B steady)
+
     private void Hold(in DpsItem<T> item)
     {
         var hold = _hold!;
@@ -155,9 +157,28 @@ internal sealed class DpsChannel<T> : IOutboundChannel<DpsItem<T>>, IHeldChannel
             _distinct.Clear();
         }
 
+        // ⭐ G-6 (Unreal's director rerun 2; DD-022 D-B4): a frame may release SEVERAL gathers, and a state instance written in more than one of them was written
+        //   once per gather but counted once — the client counted every sample (+1 per camera frame once HROT's camera moved every step, CE-11066). A state
+        //   topic means its newest value: write only the LAST entry of each instance among the released ones, so what is written is what is counted.
+        bool state = hold.Kind is DpsCountKind.Keyed or DpsCountKind.Keyless;
+        if (state)
+        {
+            _last ??= new Dictionary<long, int>();
+            _last.Clear();
+            for (int i = from; i < n; i++)
+            {
+                _last[hold.Kind == DpsCountKind.Keyed && hold.Key is not null ? hold.Key(held[i].Value) : 0] = i;
+            }
+        }
+
         for (int i = from; i < n; i++)
         {
             var entry = held[i];
+            if (state && _last![hold.Kind == DpsCountKind.Keyed && hold.Key is not null ? hold.Key(entry.Value) : 0] != i)
+            {
+                continue;   // a newer entry of this instance is released in the same flush
+            }
+
             WriteNow(new DpsItem<T>(entry.Value, entry.Dispose));
             switch (hold.Kind)
             {
