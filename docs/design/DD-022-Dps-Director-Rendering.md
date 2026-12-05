@@ -726,7 +726,8 @@ HROT pin moved from `e2b43ab4c` to `a36176252`. Sources there: `CameraSuggestion
 
 Mutations (each reddened the named tests, then restored): text re-read every frame -> `The_subtitle_text_follows_the_caption_serial...`; fade dropped (host) -> `The_fade_and_the_alpha_follow...`; fade dropped (DPS) and fade not sent on change -> `Fade_subtitle_place...`, `A_fade_or_an_alpha_is_sent_again...`; place mapping swapped -> `The_subtitle_place_maps...`.
 
-**As built — G-6 (T-092, `2026-12-05`).** Unreal's second rerun counted `Samples` + 1 on most scene frames: a frame releases several gathers (D-B4 rev 6), and
-a state instance written in two of them was written twice and counted once. `DpsChannel.Flush` now writes only the newest entry of each keyed or keyless
+**As built — G-6 (T-092, `2026-12-05`).** ⚠ **CORRECTED the same day:** Unreal's +1 per frame was THEIR client counting `Session` (the guide says it is not
+counted; fixed in their `IsWorldTopic`, rail `Hrot.Dps.RenderCount`, B then `over 0`). The change below is still right for its own case, found while
+looking: a frame that releases several gathers (D-B4 rev 6) wrote a state instance written in two of them twice and counted it once. `DpsChannel.Flush` now writes only the newest entry of each keyed or keyless
 instance among the released gathers (a state topic means its newest value; within one gather `Hold` already replaced it), so the client receives exactly
 `Samples`. Events are unchanged (one per sample).
