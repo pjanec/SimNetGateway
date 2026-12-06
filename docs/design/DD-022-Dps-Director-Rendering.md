@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved rev 4 (R-138, 2026-11-21); rev 5 freezes the contract (3g `ClientWorld`, 3h the field-level table) - the Unreal session agreed P-1 .. P-6 ([its answers](../clients/NOTE-2026-11-21-Unreal-Answers-DD-022.md), `5e63786`); rev 6 (`2026-11-21`) the render client's facts - D-B4 counts instances since the last presentation, the audio tolerance and no panning ([note §5](../clients/NOTE-2026-11-21-Unreal-Round-7-Render.md)); parts A-C and 3g built (T-045, section 9); rev 7 (`2026-11-21`): P-7 approved (R-142), part D built (T-050, section 9 "Part D as built") |
+| **Status** | approved rev 4 (R-138, 2026-11-21); rev 5 freezes the contract (3g `ClientWorld`, 3h the field-level table) - the Unreal session agreed P-1 .. P-6 ([its answers](../clients/NOTE-2026-11-21-Unreal-Answers-DD-022.md), `5e63786`); rev 6 (`2026-11-21`) the render client's facts - D-B4 counts instances since the last presentation, the audio tolerance and no panning ([note §5](../clients/NOTE-2026-11-21-Unreal-Round-7-Render.md)); parts A-C and 3g built (T-045, section 9); rev 7 (`2026-11-21`): P-7 approved (R-142), part D built (T-050, section 9 "Part D as built"); rev 8 (`2026-12-06`): 3i filming a review, a jump is a step (R-166, T-093) |
 | **Tasks** | T-039, T-045, T-050 |
 | **Rulings honoured** | R-132, R-133 (contract open, append-only), R-134 (the client owns its camera; HROT's rules live in HROT), R-135 (rate classes, producer-neutral), R-136, R-137, R-138 (approval) |
 | **Date** | 2026-11-21 (rev 3: HROT's time sync measured in code - no pulse; the audio track reworked; the Unreal session's findings. Rev 4: the Unreal session's answers - the tick epoch, the per-step sample barrier, the binding kept, warm-up, S-1 through Unreal's non-real-time mixer) |
@@ -369,6 +369,61 @@ Enums: `ClockMode` { `ClockModeUnknown`, `ClockModeContinuous`, `ClockModeSteppe
 `ClockStep` / `StepAck` in normal stepping, `View` with rates, `ClientWorld` (the gateway reads it; HROT's load step waits on it once HROT
 CE-11018 lands). **What arrives with HROT's linked-client seam** (HROT CE-11018, CE-11021): `RenderClient`, `RenderJob`, `FrameRequest`,
 `FrameDone`, `RenderJobResult` are in the IDL at once, so a client can build and test against a fake publisher before HROT drives them.
+
+### 3i. Part D - filming a REVIEW: a jump is the review's step (rev 8, `2026-12-06`, R-166, T-093)
+
+**Why.** A film or stills job from HROT's review never steps the simulation: the editor moves through the recording by SEEKS (HROT CE-11092: one seek per
+film step, landed when the master's seek round completes). Measured live (`2026-12-06`, editor + this gateway + a DPS probe as render client):
+
+| fact | measured |
+|---|---|
+| clock per seek | 2 `SimClock` samples: the old anchor repeated, then the landed one with **`TimelineEpoch` + 1** - exactly one epoch increment per seek, also for a seek to the same time or the same recorded frame |
+| steps in a review | **0 `ClockStep`**, ever (so 3e's barrier never releases: frame 45 owned 262 steps, 0 arrived - Unreal's rerun 2) |
+| world in a review, no job | one `EntityState` per MOVED unit after a seek; 20 Hz while the review plays |
+| world in a review, IN a job | ⛔ **held for the whole job** (`DpsBarrier.Active`, a Need-0 frame never releases): 0 states reached the client in a 6-still job, the newest per unit at its End - every still showed the world of the job's start |
+| order | the new states are gathered 0 .. 50 ms after the seek (the 50 ms gather period, no gather on an anchor): before OR after the landed anchor |
+| time bases | `SimClock.AnchorSimTime` is NOT the world's sim time in a review (offsets of 1.04 s and 4.32 s seen) - never pair an anchor's time with a state's |
+
+**Decision (R-166).** During a render job, a new `TimelineEpoch` read by the gateway is a **jump step**: the gateway gathers the world in that same frame (as for
+a real step), closes the open segment and queues a `ClockStep` marked as a jump. A HROT frame on a seeking source owns the jumps since its previous frame
+(HROT counts its own landed seeks, the way it counts its steps live). The barrier, the counting and the ack are 3e's, unchanged.
+
+| item | rule |
+|---|---|
+| D-J1 the jump step | `ClockStep` appends **`JumpSeq`** (int64): 0 for a real step; for a jump step the gateway's own counter (+1 per jump, never reused while the host lives). A jump step carries `StepSeq` = the last real step's, the NEW `TimelineEpoch`, `TargetSimTime` = the world's sim time gathered for it (`SimClock.Of(world).TotalTime`, never the anchor's time), `FixedDelta` 0, `AckRequired` and `Samples` as any released step |
+| D-J2 the frame | `FrameRequest` appends **`JumpSeq`**: the last jump step released for it (0 = none in the job). The frame is rendered once the client has presented both its `StepSeq` and its `JumpSeq` |
+| D-J3 the client | on a jump step: the time window of the barrier restarts (a jump may go back) - present once you hold `Samples` world samples written since your last presentation, whatever their `SimTime`; then present the world at `TargetSimTime`, with no blend from the previous one (it is an epoch change already) |
+| D-J4 only in a job | outside a render job nothing changes (no jump step is written; clients follow `SimClock` and its epoch as today) |
+| D-J5 the gather | a frame that reads a new epoch gathers the world at once (as a step frame does, `DisGatewaySystem`), so the jump's states are in the segment its step closes |
+| D-J6 HROT's side | `FilmFrame.Step` on a seeking host counts the host's LANDED seeks in the job (a refused seek moves no epoch and is not counted); a still owns the seeks since the previous still. HROT CE-11094 |
+
+Rejected: frames own no steps on a review (Unreal's lean) - the world stays held for the whole job (row 4), and without a barrier a frame can beat its
+states (DDS does not order across topics, Q-6). · Release the held world before every Need-0 frame - writes states no `ClockStep` counts, the client's count
+breaks (`over`, G-6). · A new `StepSeq` minted for a jump - collides with HROT's frame ids, which continue after the review. · Pair by the anchor's time - the
+time bases differ (row 6).
+
+```mermaid
+sequenceDiagram
+    participant D as HROT director (review)
+    participant H as HROT editor host
+    participant G as Gateway (barrier, job active)
+    participant C as Render client
+    D->>H: Seek(take start)
+    H-->>G: SimClock (old), SimClock (epoch+1)
+    G->>G: new epoch - gather world, close segment, queue jump step J1
+    D->>G: Frame 45 (Step = 1 landed seek)
+    G->>C: held states of J1 (Samples n)
+    G->>C: ClockStep (JumpSeq 1, AckRequired, Samples n)
+    G->>C: FrameRequest 45 (StepSeq s, JumpSeq 1)
+    C-->>G: StepAck, FrameDone
+    D->>H: Seek(playhead + 1/60)
+    H-->>G: SimClock pair (epoch+1)
+    G->>G: gather, close segment, queue J2
+    D->>G: Frame 46 (Step = 2)
+    G->>C: states, ClockStep (JumpSeq 2), FrameRequest 46
+```
+
+The picture shows what prose hid: the review's ONE clock event per seek (the epoch) takes the place of the step, and the barrier is untouched.
 
 ## 4. Class diagram
 
