@@ -768,6 +768,29 @@ Found by the director rerun ([NOTE-2026-11-27-Unreal-Director-Rerun.md](../clien
 - **G-5, outstanding frame lost at the rebuild:** `Attach` rewrote the job but `Advance` sends only queued frames, so a frame already written (or whose `FrameDone` was lost with the old reader) waited out 30 s. **Now `Attach` during a job writes the outstanding frame's `FrameRequest` again on the new endpoint - an exact repeat (same `JobId`, `FrameIndex`, `StepSeq`, camera, file) - and restarts its 30 s deadline.** A `FrameDone` for it on either endpoint completes it once; a duplicate or late `FrameDone` (index not the outstanding one) is ignored. **Client rule: a repeated (`JobId`, `FrameIndex`) is answered with `FrameDone` from the frame already presented, without rendering again.**
 - **Rails** (`DpsRenderTests`): `An_announced_client_can_film_before_any_world_exists_and_is_dropped_...`, `CanFilm_holds_across_a_world_boundary_and_a_client_lost_between_two_runtimes_is_dropped`, `A_job_begun_with_no_world_loaded_goes_to_the_client_when_the_first_runtime_attaches`, `A_frame_outstanding_across_a_world_boundary_is_repeated_once_exactly_...`. Mutations: no watcher fails the first three; no re-send and no deadline restart each fail the fourth.
 
+### T-093: a jump is the review's step (D-J1..D-J6 built, 2026-12-06)
+
+Built as section 3i says; the protocol gets `int64 JumpSeq` appended to `ClockStep` and `FrameRequest` (R-133, append-only; protocol Minor unchanged).
+
+| Piece | Where |
+|---|---|
+| `HrotClockGather` notes a grown controller `TimelineEpoch` (increase only, baseline seen first) and `DisGatewaySystem` forces the world gather that frame, in or out of a job (D-J5) | `HrotClockGather.cs`, `DisGatewaySystem.cs` |
+| after the gather the host sends `HrotJump(TimelineEpoch, SimTime = the world's SimClock.TotalTime of that gather, TimeScale)` | `HrotMessages.cs` (ignored by the HROT-DIS profile) |
+| `DpsClockModule.OnJump` -> dedicated port `dps.ClockJump` -> `DpsJumpGate` -> `DpsRenderService.OnJump` | `DpsClockModule.cs`, `DpsPorts.cs`, `DpsTransport.cs`, `DpsRenderService.cs` |
+| `OnJump` acts only while `DpsBarrier.Active`: `JumpSeq = ++_jumpSeq`, `StepSeq` = last real step's, `FixedDelta` 0, queued through the same `OnStepQueued` path; outside a job nothing is written and no number is used | `DpsRenderService.cs` |
+| `FrameRequest.JumpSeq = Barrier.LastReleasedJumpSeq` (0 = none); release counts a jump like a step | `DpsBarrier.cs`, `DpsRenderService.TryBuild` |
+
+Deviations, all argued by the tests:
+
+- The JumpSeq counter lives in the host-lifetime `DpsRenderService`, not in the gateway runtime, so a world-boundary runtime rebuild never reuses a number (D-J1 "while the host lives").
+- Port instead of reusing the step gate: a jump must not touch the step counters of a real step; `DpsStepGate` calls `NoteRealStep` so a jump carries the last real StepSeq.
+- A job's `PrevStep` starts at 0 (was -1) and a frame's need is `Step - PrevStep` (0 if the step went back): the first still after k seeks owns k jumps and is sent after exactly k jump steps.
+- Time bases: `AnchorSimTime` and `EntityState.SimTime` differ in a review (measured offsets 1.04 s / 4.32 s), so `TargetSimTime` is the world's time of the gather, never the anchor's.
+- No change to `DpsClient` or the fake barrier: neither implements the barrier; `FakeRenderClient` only records `EntityState` samples (`States`) for the scenario test.
+- Client guide: `ClockStep` and `FrameRequest` rows carry `JumpSeq` and D-J3.
+
+Tests (extend `DpsRenderHostTests`): one jump step per new epoch in a job; Samples = states received for it; no counted write between a ClockStep and its FrameDone; a frame owning k jumps follows exactly k jump steps; the old-epoch anchor of a pair yields none; outside a job none; a stills-like job over 3 seeks moves the world in the client's view every frame.
+
 ### P-8 as built: the director's fade and subtitle on the live View (T-067, 2026-11-22)
 
 HROT pin moved from `e2b43ab4c` to `a36176252`. Sources there: `CameraSuggestion` (`Fade`, `CaptionSerial`, `CaptionPosition`, `CaptionAlpha`) and the `FilmCaption` managed singleton (`Hrot/Engine/Hrot.Core/Components/Map/CameraSuggestion.cs`). Contract and IDL unchanged.

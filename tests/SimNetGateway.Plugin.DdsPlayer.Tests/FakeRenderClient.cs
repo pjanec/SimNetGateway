@@ -28,11 +28,13 @@ internal sealed class FakeRenderClient : IDisposable
         private readonly Func<T, long>? _key;
         private readonly bool _isEvent;
         private readonly HashSet<long> _keys = new();
+        private readonly Action<T>? _observe;
         private int _events;
         private bool _seen;
 
-        public Counter(DdsParticipant participant, Func<T, long>? key, bool isEvent)
+        public Counter(DdsParticipant participant, Func<T, long>? key, bool isEvent, Action<T>? observe = null)
         {
+            _observe = observe;
             _reader = new DdsReader<T>(participant);
             _key = key;
             _isEvent = isEvent;
@@ -63,6 +65,11 @@ internal sealed class FakeRenderClient : IDisposable
                 }
                 else
                 {
+                    if (sample.IsValid)
+                    {
+                        _observe?.Invoke(sample.Data);
+                    }
+
                     _keys.Add(_key(sample.Data));   // a write and a dispose of one instance count once; a disposed instance carries its key
                 }
             }
@@ -101,7 +108,7 @@ internal sealed class FakeRenderClient : IDisposable
         // Session is NOT counted (T-085): the gateway writes it at once, also in a job; the client records it in Sessions
         _sessions = new DdsReader<D.Session>(_participant);
         Keyed<D.Entity>(e => e.EntityId);
-        Keyed<D.EntityState>(e => e.EntityId);
+        _counters.Add(new Counter<D.EntityState>(_participant, e => e.EntityId, isEvent: false, e => States[e.EntityId] = (e.SimTime, e.Position.X)));
         Keyed<D.EntityStatus>(e => e.EntityId);
         Keyed<D.Articulation>(a => ((long)a.EntityId << 32) | (uint)a.PartId);
         Keyed<D.PersonState>(e => e.EntityId);
@@ -138,6 +145,9 @@ internal sealed class FakeRenderClient : IDisposable
     }
 
     public ulong ClientId { get; }
+
+    /// <summary>T-093: the newest <c>EntityState</c> the client holds per entity (its sim time and X): what its world shows.</summary>
+    public Dictionary<int, (double SimTime, double X)> States { get; } = new();
 
     public List<D.RenderJob> Jobs { get; } = new();
 

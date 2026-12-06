@@ -54,6 +54,9 @@ internal sealed class DpsBarrier
     /// <summary>The ClockStep the last release ended with (0 = none yet).</summary>
     public long LastReleasedStepSeq { get; private set; }
 
+    /// <summary>DD-022 3i (D-J2): the newest jump step released in this job (its <c>JumpSeq</c>; 0 = none yet): what a frame sent now carries as its <c>JumpSeq</c>.</summary>
+    public long LastReleasedJumpSeq { get; private set; }
+
     /// <summary>A channel registers when it is built (the runtime of the world) and goes away with it.</summary>
     public void Register(IHeldChannel channel) => _channels.Add(channel);
 
@@ -115,6 +118,14 @@ internal sealed class DpsBarrier
         }
 
         LastReleasedStepSeq = released[count - 1].StepSeq;
+        for (int i = 0; i < count; i++)
+        {
+            if (released[i].JumpSeq > LastReleasedJumpSeq)
+            {
+                LastReleasedJumpSeq = released[i].JumpSeq;
+            }
+        }
+
         return LastReleasedStepSeq;
     }
 
@@ -130,6 +141,7 @@ internal sealed class DpsBarrier
 
         Active = false;
         LastReleasedStepSeq = 0;
+        LastReleasedJumpSeq = 0;
     }
 
     private uint Flush(long upToSegment)

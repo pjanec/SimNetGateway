@@ -342,6 +342,7 @@ public sealed class DpsTransport : IDisposable
             SimClock = Add(new DpsChannel<SimClock>(_participant));
             ClockStep = Add(new DpsChannel<ClockStep>(_participant));
             ClockStepPort = new DpsStepGate(ClockStep, _service?.Render);
+            ClockJumpPort = new DpsJumpGate(_service?.Render);
             if (_barrier is not null)
             {
                 _stepSink = step => ClockStep.Send(new DpsItem<ClockStep>(step));
@@ -511,6 +512,9 @@ public sealed class DpsTransport : IDisposable
 
     /// <summary>The port of the module's ClockStep: the writer, or in a render job the barrier's queue (DD-022 D-B4).</summary>
     internal IOutboundChannel<DpsItem<ClockStep>> ClockStepPort { get; } = null!;
+
+    /// <summary>DD-022 3i: the port of the module's jump steps (a render job's barrier; nothing outside a job).</summary>
+    internal IOutboundChannel<DpsItem<ClockStep>> ClockJumpPort { get; } = null!;
 
     /// <summary>The world epoch this station publishes now (tests and diagnostics).</summary>
     internal int Epoch => _epoch;

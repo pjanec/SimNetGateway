@@ -994,13 +994,13 @@ public class DpsTopicTests
     // ---- T-050: FrameKindRepeat and FrameRequest.Fade (DD-022 P-7, R-142) -----------------------------------------------------------
 
     [Fact]
-    public void FrameKindRepeat_is_appended_after_the_old_values_and_Fade_is_the_last_field_of_FrameRequest()
+    public void FrameKindRepeat_is_appended_after_the_old_values_and_Fade_precedes_JumpSeq_the_last_field_of_FrameRequest()
     {
         Assert.Equal((byte)1, (byte)FrameKind.FrameKindScene);   // the old values do not move
         Assert.Equal((byte)2, (byte)FrameKind.FrameKindSilence);
         Assert.Equal((byte)3, (byte)FrameKind.FrameKindRepeat);
-        Assert.Equal("Fade", typeof(FrameRequest).GetFields().Select(f => f.Name).Last());
-        Assert.Equal(["LayersOn", "LayersOff", "Fade"], typeof(FrameRequest).GetFields().Select(f => f.Name).TakeLast(3).ToArray());
+        Assert.Equal("JumpSeq", typeof(FrameRequest).GetFields().Select(f => f.Name).Last());   // T-093 (D-J2) appended JumpSeq after Fade
+        Assert.Equal(["LayersOn", "LayersOff", "Fade", "JumpSeq"], typeof(FrameRequest).GetFields().Select(f => f.Name).TakeLast(4).ToArray());
         Assert.Contains("FrameKindRepeat", File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "DpsTypes.idl")));
         Assert.Contains("float Fade", File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "DpsTopics.idl")));
     }

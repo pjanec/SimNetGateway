@@ -25,6 +25,7 @@ public sealed class DpsClockModule : IGatewayModule
     {
         setup.OnMessage<HrotClockAnchor>(OnAnchor);
         setup.OnMessage<HrotStep>(OnStep);
+        setup.OnMessage<HrotJump>(OnJump);
     }
 
     private void OnAnchor(in HrotClockAnchor a, IngressContext ctx)
@@ -60,6 +61,25 @@ public sealed class DpsClockModule : IGatewayModule
             TimelineEpoch = step.TimelineEpoch,
             AckRequired = false,
             Samples = 0,
+        }));
+    }
+
+    /// <summary>
+    /// DD-022 3i (D-J1): the host read a new timeline epoch (a seek landed) and gathered the world for it. The jump port makes a jump step of it inside a render job and drops it outside one;
+    /// the sim time is the world's (<see cref="HrotJump.SimTime"/>), never an anchor's.
+    /// </summary>
+    private void OnJump(in HrotJump jump, IngressContext ctx)
+    {
+        if (!double.IsFinite(jump.SimTime) || !float.IsFinite(jump.TimeScale))
+        {
+            return;
+        }
+
+        _ports.ClockJump.Send(new DpsItem<D.ClockStep>(new D.ClockStep
+        {
+            TargetSimTime = jump.SimTime,
+            TimeScale = jump.TimeScale,
+            TimelineEpoch = jump.TimelineEpoch,
         }));
     }
 

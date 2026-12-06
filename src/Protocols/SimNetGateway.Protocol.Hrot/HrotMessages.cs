@@ -125,6 +125,12 @@ public readonly record struct HrotClockAnchor(bool Stepped, long AnchorWallTicks
 public readonly record struct HrotStep(long StepSeq, float FixedDelta, double TargetSimTime, float TimeScale, long TimelineEpoch) : IHrotToGatewayMessage;
 
 /// <summary>
+/// DD-022 3i (T-093): the node's timeline epoch grew in this frame (a seek landed, a snap, a jump), read AFTER the frame's world gather. <paramref name="SimTime"/> is the world's sim time of
+/// that gather (<c>SimClock.TotalTime</c>), not an anchor's time (a review's two differ). A render job on the dps side turns it into a jump step.
+/// </summary>
+public readonly record struct HrotJump(long TimelineEpoch, double SimTime, float TimeScale) : IHrotToGatewayMessage;
+
+/// <summary>
 /// A full snapshot of a HROT entity. <see cref="DisType"/> is the DIS entity type packed in 64 bits (kind 8, domain 8,
 /// country 16, category 8, subcategory 8, specific 8, extra 8 bits, kind in the top byte), 0 = none. <see cref="Force"/>
 /// uses the DIS numbering (0 other, 1 friendly, 2 opposing, 3 neutral). <see cref="CommanderId"/> 0 = none.

@@ -352,6 +352,249 @@ public class DpsRenderHostTests
         Assert.True(rig.Fake.Until(() => rig.Fake.Counted > 0, rig.Frame), "the writes held during the job were never released");   // ... and what was held is written
     }
 
+    // ---- T-093 (DD-022 3i): filming a review - a jump (a new timeline epoch) is the review's step ------------------------------------------
+
+    private static GlobalTime SnapTo(double t, long ticks) => new() { FrameNumber = 0, TotalTime = t, UnscaledTotalTime = t, TotalWallTicks = ticks, TimeScale = 1f };
+
+    /// <summary>One review seek as the editor's master does it: the epoch grows with the snap, the world moves; one host frame reads both.</summary>
+    private static void Seek(Rig rig, List<Entity> men, double to, float x)
+    {
+        men.ForEach(m => rig.H.Move(m, new Vector3(x + men.IndexOf(m), 0, 0)));
+        rig.Controller.SnapAndPause(SnapTo(to, BaseTicks));
+        rig.Frame();
+    }
+
+    private static List<Entity> Men(Rig rig, int count = 3)
+    {
+        var men = Enumerable.Range(0, count).Select(i => rig.H.AddHrotEntity(5000 + i, new Vector3(i, 0, 0), "r" + i)).ToList();
+        for (int i = 0; i < 4; i++)
+        {
+            rig.Frame();
+        }
+
+        rig.Fake.Poll();
+        rig.Fake.Reset();
+        return men;
+    }
+
+    /// <summary>
+    /// ⭐ T-093 (DD-022 3i, the measured defect: a job on a review showed every still the world of the job's start) - a stills-like job over three SEEKS: each seek moves the world and the timeline epoch; the
+    /// frame that owns it (Step = the seeks so far) is sent after exactly its jump step (JumpSeq 1, 2, 3 - the gateway's own counter, StepSeq the last real step's, the NEW epoch, the world's sim time - not the
+    /// anchor's, FixedDelta 0, AckRequired), whose Samples equal the states the client received for it, and the client's world moves with every frame. 🔴 Mutations: no jump step queued (the frame waits 30 s);
+    /// the jump step's TargetSimTime offset from the world's (forced-gather mutation: see the seek-right-after-a-gather test).
+    /// </summary>
+    [Fact]
+    public void A_stills_like_job_over_three_seeks_moves_the_clients_world_with_every_frame_and_each_frame_follows_exactly_its_jump_step()
+    {
+        using var rig = new Rig("render-host-jumps");
+        var men = Men(rig);
+        var job = new FilmJob(Guid.NewGuid(), FilmJobKind.Still, "stills", 0, 640, 360, 1, Path.Combine(Root, "frames"), FilmSound.Hrot);
+        string id = rig.Begin(job);
+        var barrier = rig.Service.Render.Barrier;
+        long epoch0 = rig.Controller.TimelineEpoch;
+        var worldX = new List<double>();
+        for (int k = 1; k <= 3; k++)
+        {
+            Seek(rig, men, 20.0 + 10 * k, 100f * k);
+            Assert.Equal(1, barrier.QueuedSteps);   // exactly one jump step per new epoch (the previous frame released its own), queued by the frame that read it
+            var task = rig.Client.Frame(Film(job, k - 1, FilmFrameKind.Scene, k));
+            Assert.True(rig.Fake.Until(() => rig.Fake.Requests.Count == k, rig.Frame), $"still {k} never reached the client");
+            var request = rig.Fake.Requests[k - 1];
+            Assert.Equal(id, request.JobId);
+            Assert.Equal(k, request.JumpSeq);   // D-J2: the last jump step released for it
+            var jump = rig.Fake.Steps[^1];
+            Assert.Equal((k, true, epoch0 + k, 0f), (jump.JumpSeq, jump.AckRequired, jump.TimelineEpoch, jump.FixedDelta));
+            Assert.InRange(jump.TargetSimTime, rig.H.SimTime - 2.0 / 60, rig.H.SimTime);   // the WORLD's sim time of the gather (the host advances after it), not the snap's anchor (20 + 10 k)
+            Assert.NotEqual(20.0 + 10 * k, jump.TargetSimTime);
+            Assert.Equal(rig.Fake.Steps.Count(st => st.JumpSeq > 0), k);
+            Assert.True(jump.Samples >= 3, $"the jump's gather wrote {jump.Samples} samples (3 men moved)");
+            Assert.Equal((int)jump.Samples, rig.Fake.Counted);   // Samples = what the client received for it, nothing else
+            worldX.Add(rig.Fake.States[5000].X);
+            Assert.Equal(0, barrier.QueuedSteps);
+            rig.Fake.FrameDone(request);
+            Assert.True(rig.Complete(task));
+            Assert.Equal((int)jump.Samples, rig.Fake.Counted);   // no counted write between the step and its FrameDone
+            rig.Fake.Reset();
+        }
+
+        Assert.Equal(3, worldX.Distinct().Count());   // the client's world is NOT frozen at the job's start: it moves with every still
+        Assert.True(worldX[0] < worldX[1] && worldX[1] < worldX[2]);
+        Assert.Equal(new long[] { 1, 2, 3 }, rig.Fake.Steps.Select(st => st.JumpSeq).ToArray());
+        Assert.All(rig.Fake.Steps, st => Assert.Equal(0L, st.StepSeq));   // the last real step's: there was none
+    }
+
+    /// <summary>
+    /// ⭐ T-093 (D-J5) - a jump's states are gathered in the SAME frame as the new epoch, even right after a gather (the 50 ms gather period has not elapsed): the world the still shows is the landed one.
+    /// 🔴 Mutation: <c>HasJump</c> not forcing the gather (the jump step carries 0 samples and the client's world is the one before the seek).
+    /// </summary>
+    [Fact]
+    public void A_seek_right_after_a_gather_still_gathers_its_world_in_the_frame_that_queues_its_jump()
+    {
+        using var rig = new Rig("render-host-jump-forced");
+        var men = Men(rig);
+        var job = new FilmJob(Guid.NewGuid(), FilmJobKind.Still, "stills", 0, 640, 360, 1, Path.Combine(Root, "frames"), FilmSound.Hrot);
+        rig.Begin(job);
+        for (int k = 1; k <= 4; k++)   // 0..3 idle frames before the seek: every phase of the 3-frame gather period, so one of them is right after a gather
+        {
+            for (int i = 0; i < k - 1; i++)
+            {
+                rig.Frame();
+            }
+
+            Seek(rig, men, 20.0 + 10 * k, 700f + 10 * k);
+            var task = rig.Client.Frame(Film(job, k - 1, FilmFrameKind.Scene, k));
+            Assert.True(rig.Fake.Until(() => rig.Fake.Requests.Count == k, rig.Frame));
+            var jump = rig.Fake.Steps[^1];
+            Assert.Equal(k, jump.JumpSeq);
+            Assert.True(jump.Samples >= 3, $"seek {k}: the jump's gather wrote {jump.Samples} samples");
+            Assert.Equal(700.0 + 10 * k, rig.Fake.States[5000].X);
+            rig.Fake.FrameDone(rig.Fake.Requests[k - 1]);
+            Assert.True(rig.Complete(task));
+            rig.Fake.Reset();
+        }
+    }
+
+    /// <summary>
+    /// ⭐ T-093 - outside a render job a jump writes nothing (D-J4) and consumes no JumpSeq; an anchor that moves no epoch (play, a scale change, the old anchor of a pair) never is a jump; a seek in a job is
+    /// exactly one jump with the next JumpSeq. 🔴 Mutation: the jump port writing outside a job (a ClockStep appears before the job); the counter minted outside a job (the first jump is not 1).
+    /// </summary>
+    [Fact]
+    public void Outside_a_job_a_new_epoch_writes_no_jump_and_an_anchor_without_a_new_epoch_is_none_inside_one()
+    {
+        using var rig = new Rig("render-host-jump-outside");
+        var men = Men(rig);
+        for (int k = 1; k <= 3; k++)
+        {
+            Seek(rig, men, 10.0 * k, 10f * k);
+        }
+
+        rig.Fake.Poll();
+        Assert.Empty(rig.Fake.Steps);   // no job: nothing is written for a jump
+        Assert.Equal(0, rig.Service.Render.Barrier.QueuedSteps);
+
+        var job = rig.Job();
+        rig.Begin(job);
+        var barrier = rig.Service.Render.Barrier;
+        // anchors that move no epoch: resume (a Continuous anchor), a scale change, a pause - none is a jump
+        rig.Controller.SwitchToContinuous();
+        rig.Frame();
+        rig.Controller.SetTimeScale(2f);
+        rig.Frame();
+        rig.Frame();
+        Assert.Equal(0, barrier.QueuedSteps);
+        Seek(rig, men, 99.0, 500f);
+        Assert.Equal(1, barrier.QueuedSteps);   // the one seek: one jump, and it is JumpSeq 1 (the three outside the job minted none)
+        rig.Frame();
+        Assert.Equal(1, barrier.QueuedSteps);   // a frame that reads no new epoch adds none
+        var task = rig.Client.Frame(Film(job, 0, FilmFrameKind.Scene, 1));
+        Assert.True(rig.Fake.Until(() => rig.Fake.Requests.Count == 1, rig.Frame));
+        Assert.Equal(1, rig.Fake.Requests[0].JumpSeq);
+        Assert.Equal(1, rig.Fake.Steps.Single(st => st.JumpSeq > 0).JumpSeq);
+        rig.Fake.FrameDone(rig.Fake.Requests[0]);
+        Assert.True(rig.Complete(task));
+    }
+
+    /// <summary>
+    /// ⭐ T-093 - a frame that owns k jumps (several seeks between two frames) is sent after exactly k jump steps and not before: with k-1 queued it waits; the first still of a job owns the seeks before it
+    /// (the job's first frame, Step 2, waits for two). 🔴 Mutation: the first frame's baseline -1 again (it owns none and goes out at once).
+    /// </summary>
+    [Fact]
+    public void A_frame_that_owns_k_jumps_waits_for_exactly_k_jump_steps_and_the_first_frame_of_a_job_owns_the_seeks_before_it()
+    {
+        using var rig = new Rig("render-host-jump-k");
+        var men = Men(rig);
+        var job = new FilmJob(Guid.NewGuid(), FilmJobKind.Still, "stills", 0, 640, 360, 1, Path.Combine(Root, "frames"), FilmSound.Hrot);
+        rig.Begin(job);
+        var task = rig.Client.Frame(Film(job, 0, FilmFrameKind.Scene, 2));   // the director's first still owns two landed seeks
+        Seek(rig, men, 30.0, 10f);
+        rig.Fake.Poll();
+        Assert.Empty(rig.Fake.Requests);   // one of two: it waits
+        Seek(rig, men, 40.0, 20f);
+        Assert.True(rig.Fake.Until(() => rig.Fake.Requests.Count == 1, rig.Frame), "the frame never went out after its two jumps");
+        Assert.Equal(new long[] { 1, 2 }, rig.Fake.Steps.Select(st => st.JumpSeq).ToArray());
+        Assert.Equal(2, rig.Fake.Requests[0].JumpSeq);
+        Assert.Equal(0, rig.Service.Render.Barrier.QueuedSteps);
+        rig.Fake.FrameDone(rig.Fake.Requests[0]);
+        Assert.True(rig.Complete(task));
+    }
+
+    /// <summary>
+    /// ⭐ T-093 - invariants over seeded random jobs: seeks, ordinary steps, plays, scale changes and idle frames in any order - in the job every new epoch yields exactly one jump step (JumpSeq 1, 2, 3 ... without gaps,
+    /// the epoch of its seek), real steps keep their ids and carry JumpSeq 0, and a frame of Step = the count of jumps and steps so far is sent only after all of them. 🔴 Mutation: a decrease of the epoch counting as a jump.
+    /// </summary>
+    [Fact]
+    public void Randomised_jobs_yield_exactly_one_jump_step_per_new_epoch_and_every_frame_follows_exactly_the_steps_and_jumps_it_owns()
+    {
+        int jumpsTotal = 0, stepsTotal = 0;
+        for (int seed = 1; seed <= 4; seed++)
+        {
+            using var rig = new Rig("render-host-jump-rnd" + seed);
+            var rnd = new Random(seed);
+            var men = Men(rig, 2);
+            var job = rig.Job();
+            rig.Begin(job);
+            long epoch0 = rig.Controller.TimelineEpoch;
+            long owned = 0;
+            int frameIndex = 0;
+            var realIds = new List<long>();
+            var jumpEpochs = new List<long>();
+            for (int op = 0; op < 24; op++)
+            {
+                switch (rnd.Next(6))
+                {
+                    case 0:
+                    case 1:
+                        Seek(rig, men, rnd.NextDouble() * 900, rnd.Next(1, 900));
+                        jumpEpochs.Add(rig.Controller.TimelineEpoch);
+                        owned++;
+                        break;
+                    case 2:
+                        if (rig.Controller.GetMode() == Fdp.ModuleHost.Time.TimeMode.Deterministic && !rig.Controller.IsPauseBarrierPending)
+                        {
+                            rig.Controller.Step(0.05f);
+                            realIds.Add(rig.Controller.GetCurrentState().FrameNumber);
+                            owned++;
+                        }
+
+                        rig.Frame();
+                        break;
+                    case 3:
+                        rig.Controller.SetTimeScale(1f + rnd.Next(1, 4));
+                        rig.Frame();
+                        break;
+                    case 4:
+                        rig.Controller.SwitchToContinuous();
+                        rig.Frame();
+                        break;
+                    default:
+                        rig.Frame();
+                        break;
+                }
+
+                if (op % 6 == 5)
+                {
+                    var task = rig.Client.Frame(Film(job, frameIndex, FilmFrameKind.Scene, owned));
+                    Assert.True(rig.Fake.Until(() => rig.Fake.Requests.Count == frameIndex + 1, rig.Frame), $"seed {seed}: frame {frameIndex} (Step {owned}) never reached the client");
+                    Assert.Equal(owned, rig.Fake.Steps.Count);   // every step and jump it owns arrived before it
+                    rig.Fake.FrameDone(rig.Fake.Requests[frameIndex]);
+                    Assert.True(rig.Complete(task));
+                    frameIndex++;
+                }
+            }
+
+            var jumps = rig.Fake.Steps.Where(st => st.JumpSeq > 0).ToList();
+            Assert.Equal(jumpEpochs.Count, jumps.Count);   // one jump step per new epoch, none besides
+            Assert.Equal(Enumerable.Range(1, jumps.Count).Select(i => (long)i), jumps.Select(j => j.JumpSeq));
+            Assert.Equal(jumpEpochs, jumps.Select(j => j.TimelineEpoch).ToList());
+            Assert.Equal(jumpEpochs.Count, rig.Controller.TimelineEpoch - epoch0);
+            Assert.Equal(realIds, rig.Fake.Steps.Where(st => st.JumpSeq == 0).Select(st => st.StepSeq).ToList());
+            jumpsTotal += jumps.Count;
+            stepsTotal += realIds.Count;
+        }
+
+        Assert.True(jumpsTotal > 20 && stepsTotal > 3, $"vacuous: {jumpsTotal} jumps, {stepsTotal} steps");
+    }
+
     [Fact]
     public void A_misfit_job_faults_the_begin_and_a_job_with_no_render_client_cannot_film()
     {

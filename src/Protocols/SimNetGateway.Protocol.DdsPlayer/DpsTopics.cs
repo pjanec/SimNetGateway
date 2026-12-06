@@ -1443,6 +1443,8 @@ public partial struct ClockStep
     public bool AckRequired;
     /// <summary>The number of world samples written in the step's gather (state and events); 0 = not stated; filled only when <see cref="AckRequired"/>.</summary>
     public uint Samples;
+    /// <summary>DD-022 3i (D-J1, appended): 0 for a real step; for a JUMP step (a render job on a review: the timeline epoch moved, a seek landed) the gateway's own counter, +1 per jump, never reused while the host lives.</summary>
+    public long JumpSeq;
 }
 
 /// <summary>A client's acknowledgement that it presented a step.</summary>
@@ -1600,6 +1602,8 @@ public partial struct FrameRequest
     [DdsBound(32)] public List<LayerName> LayersOff;
     /// <summary>The dip to black over the picture this frame: 0 = none ... 1 = black (DD-022 P-7, appended).</summary>
     public float Fade;
+    /// <summary>DD-022 3i (D-J2, appended): the last jump step released for this frame (<see cref="ClockStep.JumpSeq"/>); 0 = none in the job. The frame is rendered once both its StepSeq and its JumpSeq were presented.</summary>
+    public long JumpSeq;
 }
 
 /// <summary>The client's answer to a <see cref="FrameRequest"/>: the frame is written, or failed.</summary>

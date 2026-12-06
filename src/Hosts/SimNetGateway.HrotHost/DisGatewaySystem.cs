@@ -194,7 +194,7 @@ public sealed class DisGatewaySystem : IEcsModuleSystem, Fdp.Interfaces.IReplayR
         double now = runtime.Clock.Now;
         if (phase != ClusterPhase.Idle)
         {
-            if (_clockGather.HasSteps)
+            if (_clockGather.HasSteps || _clockGather.HasJump)   // D-J5: a new epoch gathers the world at once too, jumps always (outside a job the dps side drops the jump)
             {
                 _lastGather = double.NegativeInfinity;   // a step: the world gathers this frame, so its state goes out before the step does
             }
@@ -227,7 +227,7 @@ public sealed class DisGatewaySystem : IEcsModuleSystem, Fdp.Interfaces.IReplayR
             }
         }
 
-        _clockGather.Flush(runtime.HrotIn);
+        _clockGather.Flush(runtime.HrotIn, clock.TotalTime);
         runtime.Tick();
         _adapter.Apply(world, runtime.HrotOut, ingress: !replaying);
 

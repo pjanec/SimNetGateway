@@ -153,6 +153,7 @@ public class ProfileTests
             new HrotEntityRemoved(1),
             new HrotClockAnchor(false, 1, 1.0, 1f, 0f, 0),
             new HrotStep(1, 0.05f, 1.0, 1f, 0),
+            new HrotJump(1, 1.0, 1f),
             new HrotTerrain("t", "b", "o"),
             new HrotEntityStatus(1, "", 60f, 100f, 0, 0, -1f, 0f, -1f, HrotMindBand.None),
             new HrotEntityStatusRemoved(1),
@@ -225,6 +226,7 @@ public class ProfileTests
                 case HrotView m: h.HrotStep(m); break;
                 case HrotImpact m: h.HrotStep(m); break;
                 case HrotClockAnchor m: h.HrotStep(m); break;
+                case HrotJump m: h.HrotStep(m); break;
                 case HrotStep m: h.HrotStep(m); break;
                 case HrotTerrain m: h.HrotStep(m); break;
                 case HrotEntityStatus m: h.HrotStep(m); break;

@@ -89,7 +89,8 @@ internal sealed class DpsRenderService : IRenderGate
 
         public int NextIndex { get; set; }
 
-        public long PrevStep { get; set; } = -1;
+        /// <summary>The director's step count of the previous frame; 0 before the first (T-093: a first frame that owns k steps or jumps - a still taken after k seeks - waits for them; every earlier first frame had Step 0).</summary>
+        public long PrevStep { get; set; }
 
         public TaskCompletionSource<RenderTrackSpec?>? EndTcs { get; set; }
 
@@ -129,6 +130,31 @@ internal sealed class DpsRenderService : IRenderGate
 
     /// <summary>True from a job's Starting to its end (tests).</summary>
     internal bool JobActive => Barrier.Active;
+
+    private long _jumpSeq, _lastRealStepSeq;
+
+    /// <summary>The StepSeq of the last real step the module wrote or queued (a jump step carries it, DD-022 3i D-J1); host lifetime.</summary>
+    internal long LastRealStepSeq => _lastRealStepSeq;
+
+    internal void NoteRealStep(long stepSeq) => _lastRealStepSeq = stepSeq;
+
+    /// <summary>
+    /// DD-022 3i (D-J1, D-J4): the module read a new timeline epoch. In a render job it becomes a jump step - the gateway's own <c>JumpSeq</c> (+1 per jump, never reused while the host
+    /// lives), the last real step's <c>StepSeq</c>, the new epoch, the world's sim time of the gather, <c>FixedDelta</c> 0 - queued exactly like a real step. Outside a job nothing is written.
+    /// </summary>
+    internal void OnJump(in D.ClockStep jump)
+    {
+        if (!Barrier.Active)
+        {
+            return;
+        }
+
+        var step = jump;
+        step.JumpSeq = ++_jumpSeq;
+        step.StepSeq = _lastRealStepSeq;
+        step.FixedDelta = 0f;
+        OnStepQueued(step);
+    }
 
     // ---- the gate: thread-safe, queued ------------------------------------------------------------------------------------------------
 
@@ -497,7 +523,7 @@ internal sealed class DpsRenderService : IRenderGate
         }
 
         job.NextIndex++;
-        int need = job.PrevStep >= 0 && spec.Step >= job.PrevStep ? (int)Math.Min(spec.Step - job.PrevStep, int.MaxValue) : 0;
+        int need = spec.Step >= job.PrevStep ? (int)Math.Min(spec.Step - job.PrevStep, int.MaxValue) : 0;
         job.PrevStep = spec.Step;
         job.Frames.Enqueue(new PendingFrame(spec, need, tcs, _clock.Now + FrameSeconds));
         Advance();
@@ -582,6 +608,7 @@ internal sealed class DpsRenderService : IRenderGate
                 _ => D.FrameKind.FrameKindScene,
             },
             StepSeq = stepSeq,
+            JumpSeq = Barrier.LastReleasedJumpSeq,   // DD-022 3i (D-J2): the last jump step released for the job
             SimTime = spec.SimTime,
             FilmRate = (float)spec.FilmRate,
             Position = new D.Vec3d { X = spec.Position.X, Y = spec.Position.Y, Z = spec.Position.Z },
@@ -814,6 +841,7 @@ internal sealed class DpsStepGate : IOutboundChannel<DpsItem<D.ClockStep>>
 
     public void Send(in DpsItem<D.ClockStep> item)
     {
+        _service?.NoteRealStep(item.Value.StepSeq);
         if (_service is { JobActive: true })
         {
             _service.OnStepQueued(item.Value);
@@ -822,4 +850,14 @@ internal sealed class DpsStepGate : IOutboundChannel<DpsItem<D.ClockStep>>
 
         _inner.Send(item);
     }
+}
+
+/// <summary>The jump port of the module (DD-022 3i): a jump step goes into the barrier during a render job and nowhere outside one (D-J4).</summary>
+internal sealed class DpsJumpGate : IOutboundChannel<DpsItem<D.ClockStep>>
+{
+    private readonly DpsRenderService? _service;
+
+    public DpsJumpGate(DpsRenderService? service) => _service = service;
+
+    public void Send(in DpsItem<D.ClockStep> item) => _service?.OnJump(item.Value);
 }

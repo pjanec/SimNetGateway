@@ -60,6 +60,7 @@ internal sealed class DpsPorts
         View = b.RequireOutbound<DpsItem<View>>("dps.View");
         SimClock = b.RequireOutbound<DpsItem<SimClock>>("dps.SimClock");
         ClockStep = b.RequireOutbound<DpsItem<ClockStep>>("dps.ClockStep");
+        ClockJump = b.RequireOutbound<DpsItem<ClockStep>>("dps.ClockJump");
     }
 
     public IOutboundChannel<DpsItem<Session>> Session { get; }
@@ -150,6 +151,9 @@ internal sealed class DpsPorts
 
     public IOutboundChannel<DpsItem<ClockStep>> ClockStep { get; }
 
+    /// <summary>DD-022 3i: a timeline-epoch jump of the clock; becomes a jump <c>ClockStep</c> in a render job, nothing outside one.</summary>
+    public IOutboundChannel<DpsItem<ClockStep>> ClockJump { get; }
+
     /// <summary>Declares (idempotently) every port on the builder.</summary>
     public static DpsPorts Require(GatewayBuilder builder) => new(builder);
 
@@ -205,5 +209,6 @@ internal sealed class DpsPorts
         b.BindOutbound<DpsItem<View>>("dps.View", t.View);
         b.BindOutbound<DpsItem<SimClock>>("dps.SimClock", t.SimClock);
         b.BindOutbound<DpsItem<ClockStep>>("dps.ClockStep", t.ClockStepPort);
+        b.BindOutbound<DpsItem<ClockStep>>("dps.ClockJump", t.ClockJumpPort);
     }
 }

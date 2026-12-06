@@ -910,6 +910,7 @@ module SimNetGateway {
                 int64 TimelineEpoch;
                 boolean AckRequired;
                 uint32 Samples;
+                int64 JumpSeq;
             };
 
             @topic
@@ -1003,6 +1004,7 @@ module SimNetGateway {
                 sequence<SimNetGateway::Protocol::DdsPlayer::LayerName, 32> LayersOn;
                 sequence<SimNetGateway::Protocol::DdsPlayer::LayerName, 32> LayersOff;
                 float Fade;
+                int64 JumpSeq;
             };
 
             @topic

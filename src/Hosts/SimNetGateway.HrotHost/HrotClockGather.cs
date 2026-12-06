@@ -26,17 +26,28 @@ internal sealed class HrotClockGather
     private bool _stepped;
     private float _scale = 1f;
     private float _fixedDelta;
+    private long _epochSeen = long.MinValue;
+    private long _jumpEpoch;
+    private bool _jumped;
 
     public HrotClockGather(HrotServices services) => _services = services;
 
     /// <summary>True when the last <see cref="Read"/> found steps, so the world gather of this frame must run before they are sent.</summary>
     public bool HasSteps => _steps.Count > 0;
 
+    /// <summary>
+    /// DD-022 3i (D-J5): the controller's <c>TimelineEpoch</c> GREW in the last <see cref="Read"/> (a seek landed, a snap), so the world gathers in this frame - the jump's states are then in
+    /// the segment its step closes. Only an increase counts: the first, old-epoch anchor of a seek's pair moves no epoch, and the first epoch a runtime sees is a baseline, not a jump.
+    /// </summary>
+    public bool HasJump => _jumped;
+
     /// <summary>The gateway runtime is new: its first frame anchors the clock again (a client of the new runtime has no anchor yet).</summary>
     public void Reset()
     {
         _anchored = false;
         _steps.Clear();
+        _epochSeen = long.MinValue;
+        _jumped = false;
     }
 
     /// <summary>Reads this frame's time events: anchors are sent at once, steps are kept for <see cref="Flush"/>.</summary>
@@ -51,6 +62,17 @@ internal sealed class HrotClockGather
 
         long epoch = controller?.TimelineEpoch ?? 0;
         bool anchorSent = false;
+        _jumped = false;
+        if (controller is not null)
+        {
+            if (_epochSeen != long.MinValue && epoch > _epochSeen)
+            {
+                _jumped = true;
+                _jumpEpoch = epoch;
+            }
+
+            _epochSeen = epoch;
+        }
 
         if (bus is not null && bus.IsRegistered<SwitchTimeModeEvent>())
         {
@@ -98,8 +120,11 @@ internal sealed class HrotClockGather
         }
     }
 
-    /// <summary>Sends the steps <see cref="Read"/> kept; call after the frame's world state was gathered.</summary>
-    public void Flush(InMemoryInbound inbound)
+    /// <summary>
+    /// Sends the steps <see cref="Read"/> kept, then the jump when the epoch grew; call after the frame's world state was gathered. <paramref name="worldSimTime"/> is the world's sim time of that
+    /// gather (<c>SimClock.TotalTime</c>), never an anchor's time (DD-022 3i, D-J1).
+    /// </summary>
+    public void Flush(InMemoryInbound inbound, double worldSimTime)
     {
         foreach (var step in _steps)
         {
@@ -107,6 +132,11 @@ internal sealed class HrotClockGather
         }
 
         _steps.Clear();
+        if (_jumped)
+        {
+            _jumped = false;
+            inbound.Enqueue(new HrotJump(_jumpEpoch, worldSimTime, _services.TimeController()?.GetTimeScale() ?? _scale));
+        }
     }
 
     private HrotClockAnchor FromController(ITimeController controller, long epoch, bool stepped)
