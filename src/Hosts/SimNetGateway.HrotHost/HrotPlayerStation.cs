@@ -96,6 +96,7 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
     private int _switchedFrom;
     private byte _baseShot, _baseCancel, _baseAmmo, _basePick;
     private readonly List<Entity> _seats = new();
+    private string _seatReason = string.Empty;   // DD-040: why the last seat switch was refused (the slot's Reason while the flow states none); cleared by the next accepted switch, a join, a leave and a boundary
 
     /// <summary>The station number of seat <paramref name="seat"/> (1 ..) of the node <paramref name="node"/> (DD-023 D-11): the node in the low 16 bits, the seat in the high 16; seat 0 is the node itself (the editor's own user).</summary>
     public static int StationOf(int node, int seat) => node | (seat << 16);
@@ -429,8 +430,18 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
             return;
         }
 
+        // HROT answers a refusal at once (a seat another station holds, a unit not possessable): the driver's possession stays (Possess lets nothing go when it refuses) and the reason is the slot's, never a drop to Choosing
+        var result = _orders.Possess(id, PossessionMode.Fps);
+        if (!result.Accepted)
+        {
+            _seatReason = result.Detail ?? string.Empty;
+            _log?.Invoke($"player seat {Station}: seat switch {_flow.UnitId} -> {id} REFUSED: {_seatReason}");
+            return;
+        }
+
+        _seatReason = string.Empty;
         _switchedFrom = _flow.UnitId;
-        _orders.Possess(id, PossessionMode.Fps);
+        _log?.Invoke($"player seat {Station}: seat switch {_flow.UnitId} -> {id}");
     }
 
     /// <summary>Wall seconds since the last step, through the seat's own clock (<see cref="NowMs"/>: tests move it), into HROT's hand-over (DD-029 D-1).</summary>
@@ -452,6 +463,7 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
         _fwdUseSeq = 0;
         _clientSeatSeq = null;
         _switchedFrom = 0;
+        _seatReason = string.Empty;
         _baseShot = _baseCancel = _baseAmmo = _basePick = 0;
     }
 
@@ -576,7 +588,7 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
 
     private void Refresh()
     {
-        string reason = _flow.Reason;
+        string reason = _flow.Reason is { Length: > 0 } flowReason ? flowReason : _seatReason;
         byte side = _flow.Side;
         var training = _flow.Training;
         string? trainee = _flow.Trainee;

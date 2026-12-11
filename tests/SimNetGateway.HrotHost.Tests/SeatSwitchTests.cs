@@ -19,7 +19,8 @@ namespace SimNetGateway.HrotHost.Tests;
 /// </summary>
 public class SeatSwitchTests
 {
-    private const int PickupId = 2301, GunnerId = 2302, GunId = 2303, SeatStation = PackHarness.LocalNodeId | (1 << 16);
+    internal const int PickupId = PickupFixtures.PickupId, GunnerId = PickupFixtures.GunnerId, GunId = PickupFixtures.GunId;
+    private const int SeatStation = PackHarness.LocalNodeId | (1 << 16);
 
     private sealed class Stage : PackHarness
     {
@@ -36,56 +37,7 @@ public class SeatSwitchTests
 
         public HrotPlayerStation Station => System.PlayerStation;
 
-        private void Reg<T>()
-            where T : unmanaged
-        {
-            if (!World.IsComponentTypeRegistered<T>())
-            {
-                World.RegisterComponent<T>();
-            }
-        }
-
-        /// <summary>HROT's pickup (driver seat 0, gunner seat 1, a pintle station 2 operated by seat 1 holding a gun) with a man in the gunner seat, as HROT's own seat rails build it.</summary>
-        private void Prepare()
-        {
-            Reg<PassengerBuffer>(); Reg<CarrierSeats>(); Reg<CarrierStations>(); Reg<OpenPassengerCabin>(); Reg<PersonCarrier>(); Reg<IsEmbarkedTag>(); Reg<IsAssistingTag>(); Reg<OperatorUseStatus>(); Reg<PossessedBy>();
-            Reg<ActorCapabilityState>(); Reg<Mountable>(); Reg<WeaponSystemParams>(); Reg<Hrot.Common.Playable>(); Reg<OperatorInput>(); Reg<WeaponAmmo>(); Reg<AmmoLoadout>(); Reg<WeaponState>(); Reg<OperatorWeaponOrders>(); Reg<WeaponChannel>();
-            var pickup = new Fdp.Interfaces.TkbTemplate("Technical", 320) { DisType = new DISEntityType { Kind = 1, Domain = 1, Country = 225, Category = 1 } };
-            pickup.AddDescriptor(new CarrierDefDto
-            {
-                Exposure = PassengerExposure.Open,
-                Seats =
-                {
-                    new SeatDto { Role = SeatRole.Driver },
-                    new SeatDto { Role = SeatRole.Gunner, X = -1.5f, Z = 1.4f, Pose = SeatPose.Stand },
-                    new SeatDto { Role = SeatRole.Station, Accepts = MountKinds.Pintle, OperatedBy = 1, NeedsGunner = true, X = -1.5f, Z = 1.4f },
-                },
-            });
-            var man = new Fdp.Interfaces.TkbTemplate("Rifleman", 321);
-            man.AddDescriptor(CarrierDefDto.PersonCarrier());
-            man.AddDescriptor(new InjuryDefDto());
-            var gun = new Fdp.Interfaces.TkbTemplate("M2", 322);
-            gun.AddDescriptor(new WeaponSystemDto { MountKinds = MountKinds.Pintle, NeedsOperator = true });
-            TestTkb.Register(pickup); TestTkb.Register(man); TestTkb.Register(gun);
-            World.SetSingletonManaged<Fdp.Interfaces.ITkbDatabase>(TestTkb);
-            World.SetSingletonManaged(Map);
-            Pickup = Make(PickupId, 320, pickup);
-            Gunner = Make(GunnerId, 321, man);
-            Gun = Make(GunId, 322, gun);
-            World.AddComponent(Gunner, new ActorCapabilityState { Capabilities = ActorCapabilities.CanMove | ActorCapabilities.CanShoot | ActorCapabilities.CanInteract });
-            World.AddComponent(Pickup, new Hrot.Common.Playable { Side = ForceId.Friend, SlotName = new FixedString32("Technical") });
-            Assert.Equal(EmbarkResult.Applied, Embarkation.TryEmbark(World, Gunner, Pickup, SeatRole.Gunner));
-            Assert.Equal(EmbarkResult.Applied, Embarkation.TryEmbark(World, Gun, Pickup));
-        }
-
-        private Entity Make(int id, long type, Fdp.Interfaces.TkbTemplate template)
-        {
-            var e = AddHrotEntity(id, new Vector3(2, 2, 0), template.Name, tkb: type);
-            new Fdp.Toolkit.Behavior.Translators.CarrierTkbTranslator().Inject(World, e, template);
-            new WeaponSystemTkbTranslator().Inject(World, e, template);
-            new Fdp.Toolkit.Combat.Translators.InjuryTkbTranslator().Inject(World, e, template);
-            return e;
-        }
+        private void Prepare() => PickupFixtures.Build(this, out Pickup, out Gunner, out Gun);
 
         public void Hold(Entity e, int station = SeatStation, PossessionMode mode = PossessionMode.Fps)
         {
@@ -145,8 +97,7 @@ public class SeatSwitchTests
             Read<PossessRequestEvent>();
         }
 
-        public static PlayerControl Frame(uint seq, byte seat = 0, byte shot = 0, byte pick = 0, byte slot = 0, byte index = 0, byte ammo = 0)
-            => new(seq, 0f, 0f, 0f, 0f, 0f, 0, false, 0, default, 0, shot, 0, ammo, 0, 0, 0, 0, 0f, false, default, default, 0, SeatSeq: seat, RoundPickSeq: pick, RoundPickSlot: slot, RoundPickIndex: index);
+        public static PlayerControl Frame(uint seq, byte seat = 0, byte shot = 0, byte pick = 0, byte slot = 0, byte index = 0, byte ammo = 0) => PickupFixtures.Frame(seq, seat, shot, pick, slot, index, ammo);
     }
 
     /// <summary>
@@ -332,5 +283,64 @@ public class SeatSwitchTests
         h.World.AddComponent(e, new WeaponAmmo { Count = 1, Load0 = 9001, Ammo0 = 42 });
         h.World.AddComponent(e, new WeaponChannel());
         return e;
+    }
+}
+
+/// <summary>HROT's pickup (driver seat 0, gunner seat 1, a pintle station 2 operated by seat 1 holding an M2) with a man in the gunner seat, as HROT's own seat rails build it, in a harness world (DD-040 rails).</summary>
+internal static class PickupFixtures
+{
+    public const int PickupId = 2301, GunnerId = 2302, GunId = 2303;
+
+    public static PlayerControl Frame(uint seq, byte seat = 0, byte shot = 0, byte pick = 0, byte slot = 0, byte index = 0, byte ammo = 0)
+        => new(seq, 0f, 0f, 0f, 0f, 0f, 0, false, 0, default, 0, shot, 0, ammo, 0, 0, 0, 0, 0f, false, default, default, 0, SeatSeq: seat, RoundPickSeq: pick, RoundPickSlot: slot, RoundPickIndex: index);
+
+    private static void Reg<T>(PackHarness h)
+        where T : unmanaged
+    {
+        if (!h.World.IsComponentTypeRegistered<T>())
+        {
+            h.World.RegisterComponent<T>();
+        }
+    }
+
+    public static void Build(PackHarness h, out Entity pickup, out Entity gunner, out Entity gun)
+    {
+        Reg<PassengerBuffer>(h); Reg<CarrierSeats>(h); Reg<CarrierStations>(h); Reg<OpenPassengerCabin>(h); Reg<PersonCarrier>(h); Reg<IsEmbarkedTag>(h); Reg<IsAssistingTag>(h); Reg<OperatorUseStatus>(h); Reg<PossessedBy>(h);
+        Reg<ActorCapabilityState>(h); Reg<Mountable>(h); Reg<WeaponSystemParams>(h); Reg<Hrot.Common.Playable>(h); Reg<OperatorInput>(h); Reg<WeaponAmmo>(h); Reg<AmmoLoadout>(h); Reg<WeaponState>(h); Reg<OperatorWeaponOrders>(h); Reg<WeaponChannel>(h);
+        var pickupType = new Fdp.Interfaces.TkbTemplate("Technical", 320) { DisType = new DISEntityType { Kind = 1, Domain = 1, Country = 225, Category = 1 } };
+        pickupType.AddDescriptor(new CarrierDefDto
+        {
+            Exposure = PassengerExposure.Open,
+            Seats =
+            {
+                new SeatDto { Role = SeatRole.Driver },
+                new SeatDto { Role = SeatRole.Gunner, X = -1.5f, Z = 1.4f, Pose = SeatPose.Stand },
+                new SeatDto { Role = SeatRole.Station, Accepts = MountKinds.Pintle, OperatedBy = 1, NeedsGunner = true, X = -1.5f, Z = 1.4f },
+            },
+        });
+        var man = new Fdp.Interfaces.TkbTemplate("Rifleman", 321);
+        man.AddDescriptor(CarrierDefDto.PersonCarrier());
+        man.AddDescriptor(new InjuryDefDto());
+        var gunType = new Fdp.Interfaces.TkbTemplate("M2", 322);
+        gunType.AddDescriptor(new WeaponSystemDto { MountKinds = MountKinds.Pintle, NeedsOperator = true });
+        h.TestTkb.Register(pickupType); h.TestTkb.Register(man); h.TestTkb.Register(gunType);
+        h.World.SetSingletonManaged<Fdp.Interfaces.ITkbDatabase>(h.TestTkb);
+        h.World.SetSingletonManaged(h.Map);
+        Entity Make(int id, long type, Fdp.Interfaces.TkbTemplate template)
+        {
+            var e = h.AddHrotEntity(id, new Vector3(2, 2, 0), template.Name, tkb: type);
+            new Fdp.Toolkit.Behavior.Translators.CarrierTkbTranslator().Inject(h.World, e, template);
+            new WeaponSystemTkbTranslator().Inject(h.World, e, template);
+            new Fdp.Toolkit.Combat.Translators.InjuryTkbTranslator().Inject(h.World, e, template);
+            return e;
+        }
+
+        pickup = Make(PickupId, 320, pickupType);
+        gunner = Make(GunnerId, 321, man);
+        gun = Make(GunId, 322, gunType);
+        h.World.AddComponent(gunner, new ActorCapabilityState { Capabilities = ActorCapabilities.CanMove | ActorCapabilities.CanShoot | ActorCapabilities.CanInteract });
+        h.World.AddComponent(pickup, new Hrot.Common.Playable { Side = ForceId.Friend, SlotName = new FixedString32("Technical") });
+        Assert.Equal(EmbarkResult.Applied, Embarkation.TryEmbark(h.World, gunner, pickup, SeatRole.Gunner));
+        Assert.Equal(EmbarkResult.Applied, Embarkation.TryEmbark(h.World, gun, pickup));
     }
 }

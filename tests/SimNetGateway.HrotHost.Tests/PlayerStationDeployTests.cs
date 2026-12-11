@@ -202,9 +202,9 @@ public class PlayerStationDeployTests
                 if (seat.Slot.State == PlayerSlotState.Playing)
                 {
                     Assert.True(Map.TryGetEntity(seat.Slot.UnitId, out var man), "a Playing seat names a unit that exists");
-                    if (PossessionSystem.Alive(World, man) && !(DriveLag && seat.Slot.UnitId == DriveFixtures.VehicleId))   // a killed man is released by HROT one step before the slot says Dead
+                    if (PossessionSystem.Alive(World, man) && !(DriveLag && seat.Slot.UnitId is DriveFixtures.VehicleId or PickupFixtures.PickupId or PickupFixtures.GunnerId))   // a killed man is released by HROT one step before the slot says Dead
                     {
-                        Assert.Equal(seat.Station, PossessionSystem.HolderOf(World, man));
+                        Assert.True(seat.Station == PossessionSystem.HolderOf(World, man), $"a Playing seat's unit {seat.Slot.UnitId} is held by {PossessionSystem.HolderOf(World, man)}, the seat is {seat.Station}");
                     }
                 }
             }
@@ -218,6 +218,110 @@ public class PlayerStationDeployTests
             AdvanceMs(1_100);
             RunSteps(2);
         }
+    }
+
+    // ---- T-094 / DD-040: a deploy-flow seat switches seats ----------------------------------------------------------------------------
+
+    /// <summary>A deployed seat (HROT's real deploy server and possession system, as the editor composes them) playing a crewed pickup: driver seat 0, a man in its gunner seat.</summary>
+    private static Deploy PickupStage()
+    {
+        var h = new Deploy(seats: 1);
+        h.DriveLag = true;   // as the hand-over: the slot may name the unit the seat just left for one step after HROT let it go
+        h.RegisterTemplate(300, 3);
+        PickupFixtures.Build(h, out var pickup, out var gunner, out _);
+        foreach (var e in new[] { pickup, gunner })
+        {
+            h.World.AddComponent(e, new BehaviorState());   // HROT's possession system applies a request only on the node that runs the unit's brain
+            h.World.SetAuthority<BehaviorState>(e, true);
+        }
+
+        h.RunSteps(3);
+        Assert.IsType<DeployFlowPlayerFlow>(h.Seat(1).Flow);
+        h.Run(() => h.Seat(1).Offers.Any(o => o.UnitId == PickupFixtures.PickupId), "the pickup is offered");
+        Assert.True(h.Seat(1).Join(new PlayerJoin(PlayerJoinKind.Unit, PickupFixtures.PickupId, null, Side: 1)));
+        h.Run(() => h.Seat(1).Slot.State == PlayerSlotState.Playing, "the seat plays the pickup");
+        return h;
+    }
+
+    /// <summary>
+    /// DD-040 on the editor's DEPLOY flow (found live: G dropped the slot to Choosing, unit 0): the deploy server's Playing slot names the unit the Player DEPLOYED, the pickup, and the seat switch lets that unit go; the
+    /// server must read "the station holds another seat of the vehicle" as still playing (HROT <c>SeatSwitch.HoldsASeatOf</c>, the ONE rule) - the slot stays Playing, names the gunner (the flow's slot follows the held
+    /// unit as for the Drive hand-over) and the HUD says Gunner; G again returns to the pickup; a Leave still ends it; the gunner dying hands the slot back as a released unit does today.
+    /// 🔴 Measured first: with the server's Playing check as it was (<c>CabinSeats.HeldBy</c> only, <c>DeployProcessorSystem.Progress</c> ~:1000) the slot went Choosing / unit 0 on the next frame.
+    /// 🔴 Mutation: <c>HoldsASeatOf</c> always false ⇒ this rail goes red at the first switch.
+    /// </summary>
+    [Fact]
+    public void A_deploy_flow_seat_switches_to_the_gunner_stays_playing_and_goes_back()
+    {
+        using var h = PickupStage();
+        int station = h.Seat(1).Station;
+        Assert.Equal(PickupFixtures.PickupId, h.Seat(1).Slot.UnitId);
+        h.Seat(1).Control(PickupFixtures.Frame(1, seat: 0));       // the baseline
+        h.Seat(1).Control(PickupFixtures.Frame(2, seat: 1));       // G
+        h.Run(() => h.Seat(1).Slot.UnitId == PickupFixtures.GunnerId, "the slot follows the seat to the gunner");
+        Assert.Equal(PlayerSlotState.Playing, h.Seat(1).Slot.State);
+        Assert.Equal((station, 0), (h.Holder(PickupFixtures.GunnerId), h.Holder(PickupFixtures.PickupId)));   // one Fps unit per station: the pickup went back to its brain
+        h.RunSteps(60);                                            // and stays: the server does not read the released pickup as the Player leaving
+        Assert.Equal((PlayerSlotState.Playing, PickupFixtures.GunnerId), (h.Seat(1).Slot.State, h.Seat(1).Slot.UnitId));
+        Assert.Equal(((byte)2, (byte)2), (h.Seat(1).Unit.Seat, h.Seat(1).Unit.SeatCount));
+        Assert.Single(h.Log, l => l.Contains($"seat switch {PickupFixtures.PickupId} -> {PickupFixtures.GunnerId}") && !l.Contains("REFUSED"));   // one line per switch: from, to
+
+        h.Seat(1).Control(PickupFixtures.Frame(3, seat: 2));       // G again
+        h.Run(() => h.Seat(1).Slot.UnitId == PickupFixtures.PickupId, "the slot is the pickup again");
+        h.RunSteps(60);
+        Assert.Equal((PlayerSlotState.Playing, station, 0), (h.Seat(1).Slot.State, h.Holder(PickupFixtures.PickupId), h.Holder(PickupFixtures.GunnerId)));
+        Assert.Equal((byte)1, h.Seat(1).Unit.Seat);
+    }
+
+    /// <summary>DD-040 on the deploy flow: a Leave from the gunner's seat ends the seat (the slot is no longer Playing and no seat of the vehicle stays held); the gunner dying hands the slot back (Choosing / Dead as a released or killed unit does today), never leaves it Playing on a unit nobody holds.</summary>
+    [Fact]
+    public void A_deploy_flow_seat_that_leaves_or_loses_its_gunner_ends_as_it_does_today()
+    {
+        using (var h = PickupStage())
+        {
+            h.Seat(1).Control(PickupFixtures.Frame(1, seat: 0));
+            h.Seat(1).Control(PickupFixtures.Frame(2, seat: 1));
+            h.Run(() => h.Seat(1).Slot.UnitId == PickupFixtures.GunnerId, "on the gunner");
+            h.Seat(1).Leave();
+            h.Run(() => h.Seat(1).Slot.State != PlayerSlotState.Playing, "the seat left");
+            h.RunSteps(10);                                         // HROT frees what the station holds on its next ticks
+            Assert.Equal((0, 0), (h.Holder(PickupFixtures.GunnerId), h.Holder(PickupFixtures.PickupId)));
+        }
+
+        using (var h = PickupStage())
+        {
+            int station = h.Seat(1).Station;
+            h.Seat(1).Control(PickupFixtures.Frame(1, seat: 0));
+            h.Seat(1).Control(PickupFixtures.Frame(2, seat: 1));
+            h.Run(() => h.Seat(1).Slot.UnitId == PickupFixtures.GunnerId, "on the gunner");
+            h.World.RemoveComponent<PossessedBy>(h.Man(PickupFixtures.GunnerId));   // HROT releases a killed holder (PossessionSystem.ReleaseKilled)
+            h.Run(() => h.Seat(1).Slot.State != PlayerSlotState.Playing, "the gunner's loss ends the play");
+            Assert.NotEqual(station, h.Holder(PickupFixtures.GunnerId));
+        }
+    }
+
+    /// <summary>
+    /// DD-040: when HROT refuses the possession of the next seat (here: the gunner is reserved for another station by a gameplay server) the driver's possession STAYS - HROT's <c>Possess</c> lets nothing go when it refuses - the slot
+    /// stays Playing on the pickup and says why in <c>PlayerSlot.Reason</c>; the switch is logged once as REFUSED with the reason; once the seat is free again the next press switches and the reason clears. 🔴 Mutation: the refusal ignored
+    /// (the reason not kept) ⇒ the reason row red.
+    /// </summary>
+    [Fact]
+    public void A_refused_seat_switch_keeps_the_driver_and_says_why()
+    {
+        using var h = PickupStage();
+        var seat = h.Seat(1);
+        int station = seat.Station;
+        StationReservations.Of(h.World).Set(station + 1000, ForceId.Friend, PickupFixtures.GunnerId);   // another station's reservation
+        seat.Control(PickupFixtures.Frame(1, seat: 0));
+        seat.Control(PickupFixtures.Frame(2, seat: 1));
+        h.RunSteps(30);
+        Assert.Equal((PlayerSlotState.Playing, PickupFixtures.PickupId, station), (seat.Slot.State, seat.Slot.UnitId, h.Holder(PickupFixtures.PickupId)));
+        Assert.Contains("reserved", seat.Slot.Reason);
+        Assert.Single(h.Log, l => l.Contains("REFUSED") && l.Contains("reserved") && l.Contains($"{PickupFixtures.PickupId} -> {PickupFixtures.GunnerId}"));
+        StationReservations.Of(h.World).Set(station + 1000, ForceId.Friend, 0);
+        seat.Control(PickupFixtures.Frame(3, seat: 2));
+        h.Run(() => seat.Slot.UnitId == PickupFixtures.GunnerId, "the free seat is taken");
+        Assert.Equal(string.Empty, seat.Slot.Reason);
     }
 
     // ---- T-072: a deploy-flow seat drives what it boards ------------------------------------------------------------------------------

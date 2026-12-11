@@ -143,3 +143,17 @@ HROT first (CE-11099, CE-11100; HROT `DESIGN_Entity_Control` §8e D-9, §8n): th
 6. The enum is `Seat` / `SeatNone..SeatGunner` as the design says; the seam carries it as a byte (0, 1, 2) to avoid a pivot enum.
 
 Rails: `SeatSwitchTests` (HrotHost.Tests, on the HROT rig) - a press moves the slot to the gunner and back, a seat held by another station is skipped, a repeated counter is no press, the HUD seat and count, the re-base, the loadout list, a pick loads the named round after one reload (HROT's brain and weapon task); `DpsHudTests.Own_unit_carries_the_seat_and_the_round_list`; `DpsInboundTests` (relay, older-client zeros); `DpsTopicTests.T094_*` (append order, round trip).
+
+### T-094 defect and fix: the seat switch on the editor's DEPLOY flow (2026-12-11, found live by the Unreal client)
+
+**Symptom.** In the editor (which composes the deploy server, so the seat runs `DeployFlowPlayerFlow`, not `PossessionFlow`) a crewed HMMWV's driver pressed G and the next frame the slot read `Choosing, unit 0`. No `Leave` was sent and HROT's log showed nothing.
+
+**Measured cause** (reproduced first on the real HROT rig with the HROT fix switched off: the new deploy-flow rail read `Choosing / 0` where it expected `Playing / gunner`). The deploy server's slot names the unit the Player DEPLOYED (the vehicle). `HrotPlayerStation.SeatPress` possesses the gunner and `EntityOrders.Possess` releases the station's other Fps unit (the vehicle, C-8). `DeployProcessorSystem.Progress` (HROT `Hrot.Gameplay/DeployProcessorSystem.cs` ~:1000, the `Playing` case) then found `!CabinSeats.HeldBy(vehicle, station)` and read it as "released: the unit is free again", set the slot to `Choosing` and the client flow (`DeployFlowSystem` ~:394, "Playing -> Choosing, he was released") followed. The `PossessionFlow` rails of the first build never met this because that flow does not consult the server.
+
+**Fix, one rule shared with HROT** (HROT `Hrot.Common.Orders.SeatSwitch.HoldsASeatOf(world, unit, station)`): the slot stays Playing while the station holds ANY seat of the deployed unit's vehicle (`Seats(VehicleOf(unit))`). The deploy server's `Playing` case reads it (so HROT's own deploy-flow player gets the same behaviour on G). The gateway's slot then follows the held unit by the existing `SeatDrives.UnitOf` (no new mechanism). HROT rail: `PossessionStationTests.CE11099_HoldsASeatOf_*`.
+
+**Also built (asked with it)**
+- A refusal by HROT at the possess (a seat reserved for another station, a unit not possessable) keeps the driver's possession (HROT's `Possess` lets nothing go when it refuses) and puts the reason in `PlayerSlot.Reason` (`HrotPlayerStation._seatReason`, shown while the flow states none; cleared by the next accepted switch, a join, a leave and a boundary). A refusal the possession SYSTEM makes later (the race of two stations) is not seen: `Possess` has already released the old unit by then - known and rare.
+- One log line per switch through the station's own logger: `player seat <station>: seat switch <from> -> <to>` or `... REFUSED: <why>`.
+
+Deviation from the first as-built: the seat switch needed a change in HROT's deploy server, not only in the gateway. Rails: `PlayerStationDeployTests` (the real deploy server and possession system): `A_deploy_flow_seat_switches_to_the_gunner_stays_playing_and_goes_back`, `A_deploy_flow_seat_that_leaves_or_loses_its_gunner_ends_as_it_does_today`, `A_refused_seat_switch_keeps_the_driver_and_says_why`.
