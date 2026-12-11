@@ -74,6 +74,37 @@ public class DpsHudTests
 
     /// <summary>DD-029 D-3: <c>OwnUnit.Actions</c> is the producer's whole offered list, in its order, bounded 8 / 32, a refused verb carrying its reason; written on change only, also when the
     /// station reuses and refills one list; 0 B when nothing changed.</summary>
+    /// <summary>DD-040 D-2 / D-3: the own unit's seat and seat count, and each weapon's rounds in the loadout's order with counts and the loaded index, reach the wire; a client that reads none of it still sees today's loaded round.</summary>
+    [Fact]
+    public void Own_unit_carries_the_seat_and_the_round_list()
+    {
+        uint domain = Watch.NewDomain();
+        var station = new DpsInboundTests.RecordingStation { Slot = new PlayerSlotSnapshot(PlayerSlotState.Playing, 1201, 0.0, 1) };
+        station.Unit = new PlayerUnitStatus(80.0, 100.0,
+            [new PlayerWeapon(0, "CANNON", "120mm HEAT-MP", 9002, 41, 42, -1, -1, false, false, 0, RoundCount: 3, LoadedIndex: 1,
+                Round0: new PlayerRound("120mm APFSDS", 9001, 20), Round1: new PlayerRound("120mm HEAT-MP", 9002, 10), Round2: new PlayerRound("tank HE-FRAG", 9003, 12))], 0, 0, Seat: 2, SeatCount: 2);
+        using var units = new Watch.Watch<D.OwnUnit>(domain, "station-1", u => "unit");
+        using var rig = new Rig(domain, station: station);
+
+        DpsInboundTests.Frames(rig);
+
+        Assert.True(units.Until(w => w.Alive.ContainsKey("unit")));
+        var u = units.Alive["unit"];
+        Assert.Equal((D.Seat.SeatGunner, (byte)2), (u.Seat, u.SeatCount));
+        var gun = Assert.Single(u.Ammo);
+        Assert.Equal("120mm HEAT-MP", gun.AmmoType);   // today's loaded round, unchanged
+        Assert.Equal((byte)1, gun.LoadedIndex);
+        Assert.Equal(["120mm APFSDS", "120mm HEAT-MP", "tank HE-FRAG"], gun.RoundList.Select(r => r.Name));
+        Assert.Equal([20, 10, 12], gun.RoundList.Select(r => r.Count));
+        Assert.Equal([9001L, 9002L, 9003L], gun.RoundList.Select(r => r.AmmoTypeId));
+
+        station.Unit = station.Unit with { Seat = 1, Ammo = [station.Unit.Ammo[0] with { LoadedIndex = 2, Round2 = new PlayerRound("tank HE-FRAG", 9003, 11) }] };   // a seat change and a round spent are changes the client must see
+        DpsInboundTests.Frames(rig);
+        Assert.Equal(2, rig.Transport.OwnUnit.Written);   // the seat and the round list are each a change the wire must carry
+        Assert.True(units.Until(w => w.Alive["unit"].Seat == D.Seat.SeatDriver && w.Alive["unit"].Ammo[0].RoundList[2].Count == 11));
+        Assert.Equal((byte)2, units.Alive["unit"].Ammo[0].LoadedIndex);
+    }
+
     [Fact]
     public void Own_unit_carries_the_whole_verb_list_in_order_bounded_on_change_only_and_free_when_steady()
     {

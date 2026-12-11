@@ -939,6 +939,25 @@ public partial struct AmmoEntry
     public bool Overheated;
     /// <summary>Barrel heat 0..100.</summary>
     public int HeatPercent;
+    /// <summary>
+    /// DD-040 D-3: the weapon's rounds in the loadout's order (up to 4), each with its name, type id and rounds left; a weapon with no loadout sends its one loaded round. A client picks one by sending
+    /// <see cref="ControlFrame.RoundPick"/> with the entry's index. (DD-040 names this <c>Rounds</c>; that name is the existing round count above, so the list is <c>RoundList</c>.)
+    /// </summary>
+    [DdsBound(4)] public List<RoundEntry> RoundList;
+    /// <summary>DD-040 D-3: the index in <see cref="RoundList"/> of the round loaded now.</summary>
+    public byte LoadedIndex;
+}
+
+/// <summary>One round of a weapon's loadout (DD-040 D-3).</summary>
+[DdsStruct]
+[DdsManaged]
+public partial struct RoundEntry
+{
+    /// <summary>The round's name from the producer's vocabulary (as <see cref="AmmoEntry.AmmoType"/>).</summary>
+    [MaxLength(32)] public string Name;
+    public long AmmoTypeId;
+    /// <summary>Rounds of this type left.</summary>
+    public int Count;
 }
 
 /// <summary>One verb of the producer's offered-verb list for the unit's use target (DD-029), in the producer's order; the first is the primary action.</summary>
@@ -993,6 +1012,10 @@ public partial struct OwnUnit
     public UseVerb Verb;
     /// <summary>Every verb the producer offers for the use target, in its order (the first is the primary, as <see cref="Verb"/>); the client sends the chosen verb back in its control frame (DD-029).</summary>
     [DdsBound(8)] public List<UseActionEntry> Actions;
+    /// <summary>DD-040 D-2: the seat the player holds in the vehicle (None when he is in none). Appended.</summary>
+    public Seat Seat;
+    /// <summary>DD-040 D-2: how many seats of the vehicle the player may be in, his own included (the seats another station holds and an empty gun seat are not counted); 0 when he is not in a vehicle or it has one seat. A client offers the seat key when this is 2 or more.</summary>
+    public byte SeatCount;
 }
 
 #endregion
@@ -1256,6 +1279,19 @@ public partial struct ControlFrame
     /// difference to the last count it applied for that element (a repeated frame presses nothing; the newest frame wins). Counters start at 0 and the gateway forgets them at a world boundary and when the player leaves.
     /// </summary>
     [DdsBound(8)] public List<DevicePress> DevicePresses;
+    /// <summary>DD-040 D-1: the seat press counter (wraps): a change moves the player to the vehicle's next seat (the producer's one seat rule). The first frame of a seat only sets the baseline. 0 from an older client changes nothing.</summary>
+    public byte SeatSeq;
+    /// <summary>DD-040 D-4: the round pick press counter (wraps): a change asks the weapon in <see cref="RoundPick"/>.Slot to load the round at <see cref="RoundPick"/>.Index of its <see cref="AmmoEntry.RoundList"/>.</summary>
+    public byte RoundPickSeq;
+    public RoundPick RoundPick;
+}
+
+/// <summary>A round pick (DD-040 D-4): the weapon (its <see cref="AmmoEntry.Slot"/>, the frame's <see cref="ControlFrame.Mount"/> numbering) and the round (an index into its <see cref="AmmoEntry.RoundList"/>).</summary>
+[DdsStruct]
+public partial struct RoundPick
+{
+    public byte Slot;
+    public byte Index;
 }
 
 /// <summary>One element of a device's HUD the client pressed (DD-037): a click on its chip, its hotkey, or a wheel notch on the element whose role is the wheel.</summary>

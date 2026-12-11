@@ -592,6 +592,13 @@ module SimNetGateway {
             };
 
             @appendable
+            struct RoundEntry {
+                string<32> Name;
+                int64 AmmoTypeId;
+                int32 Count;
+            };
+
+            @appendable
             struct AmmoEntry {
                 octet Slot;
                 string<32> Weapon;
@@ -605,6 +612,8 @@ module SimNetGateway {
                 boolean Busy;
                 boolean Overheated;
                 int32 HeatPercent;
+                sequence<SimNetGateway::Protocol::DdsPlayer::RoundEntry, 4> RoundList;
+                octet LoadedIndex;
             };
 
             @appendable
@@ -641,6 +650,8 @@ module SimNetGateway {
                 SimNetGateway::Protocol::DdsPlayer::MissileSeeker MissileSeeker;
                 SimNetGateway::Protocol::DdsPlayer::UseVerb Verb;
                 sequence<SimNetGateway::Protocol::DdsPlayer::UseActionEntry, 8> Actions;
+                SimNetGateway::Protocol::DdsPlayer::Seat Seat;
+                octet SeatCount;
             };
 
             @topic
@@ -790,6 +801,12 @@ module SimNetGateway {
                 octet PressCount;
             };
 
+            @appendable
+            struct RoundPick {
+                octet Slot;
+                octet Index;
+            };
+
             @topic
             @appendable
             struct ControlFrame {
@@ -822,6 +839,9 @@ module SimNetGateway {
                 SimNetGateway::Protocol::DdsPlayer::UseVerb Verb;
                 int32 ViewedDevice;
                 sequence<SimNetGateway::Protocol::DdsPlayer::DevicePress, 8> DevicePresses;
+                octet SeatSeq;
+                octet RoundPickSeq;
+                SimNetGateway::Protocol::DdsPlayer::RoundPick RoundPick;
             };
 
             @topic

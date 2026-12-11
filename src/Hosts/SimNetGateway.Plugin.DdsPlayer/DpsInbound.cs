@@ -317,7 +317,8 @@ internal sealed class DpsInbound : IDisposable
     internal static PlayerControl ToControl(in D.ControlFrame f, List<DevicePress>? presses = null) => new(
         f.Seq, f.Forward, f.Lateral, f.Steer, f.Yaw, f.Vertical, GaitOf(in f), f.Trigger != 0, f.Mount, new HrotVec3(f.AimPoint.X, f.AimPoint.Y, f.AimPoint.Z), StanceOf(in f),
         f.ShotSeq, f.CancelSeq, f.AmmoSeq, f.ShotTarget, f.UseSeq, f.UseVerb, f.UseTarget, f.Lean, f.Binoculars != 0, new HrotVec3(f.LookFrom.X, f.LookFrom.Y, f.LookFrom.Z),
-        new HrotVec3(f.LookDir.X, f.LookDir.Y, f.LookDir.Z), f.FirePref, VerbOf(in f), f.ViewedDevice, PressesOf(in f, presses));
+        new HrotVec3(f.LookDir.X, f.LookDir.Y, f.LookDir.Z), f.FirePref, VerbOf(in f), f.ViewedDevice, PressesOf(in f, presses),
+        f.SeatSeq, f.RoundPickSeq, f.RoundPick.Slot, f.RoundPick.Index);
 
     /// <summary>
     /// The frame's device presses (DD-037) as the seam's list, at most 8, in the order sent; null when there are none. Into <paramref name="buffer"/> when one is given (a reused list: the station reads it in the same call), so a frame that

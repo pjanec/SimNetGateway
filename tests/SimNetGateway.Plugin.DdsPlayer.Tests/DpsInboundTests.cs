@@ -161,6 +161,7 @@ public class DpsInboundTests
             Seq = 5, Forward = 1f, Lateral = -0.5f, Steer = 0.25f, Yaw = 0.75f, Vertical = 0.125f, Gait = 2, Trigger = 1, Mount = 1, AimPoint = new D.Vec3d { X = 10, Y = 20, Z = 30 },
             Stance = 3, ShotSeq = 4, CancelSeq = 5, AmmoSeq = 6, ShotTarget = 2002, UseSeq = 7, UseVerb = 1, UseTarget = 2003, Lean = 2, Binoculars = 1,
             LookFrom = new D.Vec3d { X = 1, Y = 2, Z = 3 }, LookDir = new D.Vec3f { Y = 1 }, FirePref = 2,
+            SeatSeq = 3, RoundPickSeq = 4, RoundPick = new D.RoundPick { Slot = 1, Index = 2 },   // DD-040
         });
         Assert.True(Until(rig, () => station.Controls.Count == 1));
         var c = station.Controls[0];
@@ -170,6 +171,7 @@ public class DpsInboundTests
         Assert.Equal((2f, true, (byte)2), (c.Lean, c.Binoculars, c.FirePref));
         Assert.Equal(new HrotVec3(1, 2, 3), c.LookFrom);
         Assert.Equal(new HrotVec3(0, 1, 0), c.LookDir);
+        Assert.Equal(((byte)3, (byte)4, (byte)1, (byte)2), (c.SeatSeq, c.RoundPickSeq, c.RoundPickSlot, c.RoundPickIndex));   // DD-040: the seat press and the round pick are relayed as sent
 
         client.Control(new D.ControlFrame { Seq = 7, Forward = 0.5f });
         Assert.True(Until(rig, () => station.Controls.Count == 2));
@@ -177,6 +179,7 @@ public class DpsInboundTests
         Frames(rig);
 
         Assert.Equal([5u, 7u], station.Controls.Select(f => f.Seq).ToArray());
+        Assert.Equal(((byte)0, (byte)0, (byte)0, (byte)0), (station.Controls[1].SeatSeq, station.Controls[1].RoundPickSeq, station.Controls[1].RoundPickSlot, station.Controls[1].RoundPickIndex));   // an older client sends zeros: nothing is asked
     }
 
     [Fact]

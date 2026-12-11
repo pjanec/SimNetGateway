@@ -90,6 +90,12 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
     private long _stepMs = -1;
     private int _controlUnit;
     private byte _clientUseSeq, _fwdUseSeq, _getOutSeq;
+    // DD-040: the seat press counter last seen (null = none yet: the first frame only sets the baseline), the unit the seat was playing when it switched (0 = no switch to settle), and the client's press
+    // counters at that moment - the NEW unit's brain counts presses from 0, so the counters it is sent are the client's minus these (a press made before the switch is never replayed on the gunner)
+    private byte? _clientSeatSeq;
+    private int _switchedFrom;
+    private byte _baseShot, _baseCancel, _baseAmmo, _basePick;
+    private readonly List<Entity> _seats = new();
 
     /// <summary>The station number of seat <paramref name="seat"/> (1 ..) of the node <paramref name="node"/> (DD-023 D-11): the node in the low 16 bits, the seat in the high 16; seat 0 is the node itself (the editor's own user).</summary>
     public static int StationOf(int node, int seat) => node | (seat << 16);
@@ -359,6 +365,7 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
         byte useVerb = ResolveVerb(in frame);
         int useTarget = frame.UseTarget;
         byte useSeq = HandOverPress(in frame, ref useVerb, ref useTarget);
+        SeatPress(in frame);
         _orders.Control(_flow.UnitId, new Fdp.Toolkit.Behavior.Possession.OperatorControlFrameEvent
         {
             Seq = frame.Seq,
@@ -372,9 +379,9 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
             Mount = frame.Mount,
             AimPoint = V(frame.AimPoint),
             Stance = frame.Stance,
-            ShotSeq = frame.ShotSeq,
-            CancelSeq = frame.CancelSeq,
-            AmmoSeq = frame.AmmoSeq,
+            ShotSeq = unchecked((byte)(frame.ShotSeq - _baseShot)),
+            CancelSeq = unchecked((byte)(frame.CancelSeq - _baseCancel)),
+            AmmoSeq = unchecked((byte)(frame.AmmoSeq - _baseAmmo)),
             ShotTarget = frame.ShotTarget,
             UseSeq = useSeq,
             UseVerb = useVerb,
@@ -384,7 +391,46 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
             LookFrom = V(frame.LookFrom),
             LookDir = V(frame.LookDir),
             FirePref = frame.FirePref,
+            RoundPickSeq = unchecked((byte)(frame.RoundPickSeq - _basePick)),   // DD-040 D-4: HROT's operator frame carries the pick; its brain orders it, the weapon task loads it
+            RoundPickSlot = frame.RoundPickSlot,
+            RoundPickIndex = frame.RoundPickIndex,
         });
+    }
+
+    /// <summary>
+    /// DD-040 D-1: a NEW press (the client's <c>SeatSeq</c> moved) moves the seat to the next seat of the vehicle, by HROT's one seat rule (<see cref="SeatSwitch.Next"/>: the vehicle itself, then each manned gun; a seat
+    /// another station holds is skipped, a one-seat vehicle has no next). It is a possession like a join - <c>Possess(next, Fps)</c> through the same order path, which also lets the unit he leaves go back to its brain
+    /// (HROT's C-8) - and the slot follows the unit the seat now holds (<see cref="SeatDrives"/>, the rule the Drive hand-over uses; no second mechanism). The first frame of a seat only sets the baseline, so a stale counter is no press.
+    /// Once the slot has moved, the press counters are re-based on the client's, because the gunner's brain starts them at 0.
+    /// </summary>
+    private void SeatPress(in PlayerControl frame)
+    {
+        var world = _world;
+        var map = _services.EntityMap;
+        bool press = _clientSeatSeq is { } seen && frame.SeatSeq != seen;
+        _clientSeatSeq = frame.SeatSeq;
+        if (_switchedFrom != 0 && _flow.UnitId != _switchedFrom)
+        {
+            _switchedFrom = 0;
+            _baseShot = frame.ShotSeq;
+            _baseCancel = frame.CancelSeq;
+            _baseAmmo = frame.AmmoSeq;
+            _basePick = frame.RoundPickSeq;
+        }
+
+        if (!press || _orders is null || world is null || map is null || !map.TryGetEntity(_flow.UnitId, out var unit) || !world.IsAlive(unit))
+        {
+            return;
+        }
+
+        var next = SeatSwitch.Next(world, unit);
+        if (next.IsNull || !map.TryGetNetworkId(next, out int id))
+        {
+            return;
+        }
+
+        _switchedFrom = _flow.UnitId;
+        _orders.Possess(id, PossessionMode.Fps);
     }
 
     /// <summary>Wall seconds since the last step, through the seat's own clock (<see cref="NowMs"/>: tests move it), into HROT's hand-over (DD-029 D-1).</summary>
@@ -404,6 +450,9 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
         _controlUnit = 0;
         _clientUseSeq = 0;
         _fwdUseSeq = 0;
+        _clientSeatSeq = null;
+        _switchedFrom = 0;
+        _baseShot = _baseCancel = _baseAmmo = _basePick = 0;
     }
 
     /// <summary>
@@ -537,6 +586,38 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
         }
     }
 
+    /// <summary>
+    /// DD-040 D-3: the weapon's rounds in the loadout's order - the mount's <c>AmmoLoadout</c> (up to 4: HROT's <c>HudWords.RoundName</c>, the type id, the rounds left) and which one is loaded. A mount whose loadout this node
+    /// does not hold (a unit another node owns: the loadout is not replicated, only the loaded round is, in <c>WeaponAmmo</c>) or that has none sends its one loaded round. Value fields, no list: 0 B on a steady frame.
+    /// </summary>
+    private static PlayerWeapon WithRounds(EntityRepository world, in PlayerWeapon weapon, Entity mountEntity)
+    {
+        if (!mountEntity.IsNull && world.IsComponentTypeRegistered<AmmoLoadout>() && world.HasComponent<AmmoLoadout>(mountEntity))
+        {
+            ref readonly var load = ref world.GetComponentRO<AmmoLoadout>(mountEntity);
+            int n = Math.Min((int)load.Count, 4);
+            if (n > 0)
+            {
+                return weapon with
+                {
+                    RoundCount = (byte)n,
+                    LoadedIndex = load.Loaded,
+                    Round0 = RoundOf(world, in load, 0),
+                    Round1 = n > 1 ? RoundOf(world, in load, 1) : default,
+                    Round2 = n > 2 ? RoundOf(world, in load, 2) : default,
+                    Round3 = n > 3 ? RoundOf(world, in load, 3) : default,
+                };
+            }
+        }
+
+        return weapon.AmmoTypeId == 0
+            ? weapon
+            : weapon with { RoundCount = 1, LoadedIndex = 0, Round0 = new PlayerRound(weapon.AmmoName, weapon.AmmoTypeId, weapon.Rounds) };
+    }
+
+    private static PlayerRound RoundOf(EntityRepository world, in AmmoLoadout load, int index)
+        => new(HudWords.RoundName(world, load.AmmoAt(index)) ?? string.Empty, load.AmmoAt(index), load.RoundsAt(index));
+
     /// <summary>Health, ammunition per mount and the use verdict of the held unit, each from HROT's own readers; a missing component leaves its part empty.</summary>
     private PlayerUnitStatus ReadUnit(EntityRepository world)
     {
@@ -566,8 +647,9 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
                 var dto = CombatTkb.MountOf(world, unit, i);
                 long loaded = a.LoadedOf(i) != 0 ? a.LoadedOf(i) : unchecked((long)(dto?.AmmoGuid ?? 0UL));
                 string kind = dto is { Hands: true } ? HudMounts.HandsKind : HudWords.KindOf(dto?.Category ?? WeaponCategory.Unknown);
-                ammo.Add(new PlayerWeapon((byte)i, kind, HudWords.RoundName(world, loaded) ?? string.Empty, loaded, a.AmmoOf(i), a.MaxOf(i), a.MagazineOf(i), a.LoadedRoundsOf(i),
-                    a.IsBusy(i), a.IsHot(i), a.HeatPercentAt(i, now)));
+                var weapon = new PlayerWeapon((byte)i, kind, HudWords.RoundName(world, loaded) ?? string.Empty, loaded, a.AmmoOf(i), a.MaxOf(i), a.MagazineOf(i), a.LoadedRoundsOf(i),
+                    a.IsBusy(i), a.IsHot(i), a.HeatPercentAt(i, now));
+                ammo.Add(WithRounds(world, weapon, WeaponMountQuery.MountEntity(world, unit, i)));
             }
         }
 
@@ -654,8 +736,18 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
             }
         }
 
+        // DD-040 D-2: the seat the player holds and how many seats he may go to - HROT's one seat rule (SeatSwitch), read into a reused list
+        byte seat = 0, seatCount = 0;
+        var vehicle = SeatSwitch.VehicleOf(world, unit);
+        if (!vehicle.IsNull)
+        {
+            SeatSwitch.SeatsFor(world, unit, _seats);
+            seatCount = _seats.Count >= 2 ? (byte)Math.Min(_seats.Count, 255) : (byte)0;
+            seat = unit == vehicle ? (byte)1 : SeatSwitch.StationOf(world, unit, out _, out _, out _) ? (byte)2 : (byte)0;
+        }
+
         return new PlayerUnitStatus(health, max, ammo, verb, useTarget, _mount, fireMode, useLabel, useSeq, outcome, reason, spread, radar, radarBearing, launch, missileBearing,
-            timeToImpact, seeker, verb == 0 ? HrotUseVerb.None : PivotEnum<HrotUseVerb>.Of((UseVerbKind)verb), useList);
+            timeToImpact, seeker, verb == 0 ? HrotUseVerb.None : PivotEnum<HrotUseVerb>.Of((UseVerbKind)verb), useList, seat, seatCount);
     }
 }
 

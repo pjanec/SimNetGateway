@@ -121,7 +121,15 @@ public readonly record struct PlayerOffer(int UnitId, string? Role, int Force, P
 /// <see cref="Max"/> 0 = none stated.
 /// </summary>
 public readonly record struct PlayerWeapon(
-    byte Mount, string Weapon, string AmmoName, long AmmoTypeId, int Rounds, int Max, int Magazine, int LoadedRounds, bool Busy, bool Overheated, int HeatPercent);
+    byte Mount, string Weapon, string AmmoName, long AmmoTypeId, int Rounds, int Max, int Magazine, int LoadedRounds, bool Busy, bool Overheated, int HeatPercent,
+    byte RoundCount = 0, byte LoadedIndex = 0, PlayerRound Round0 = default, PlayerRound Round1 = default, PlayerRound Round2 = default, PlayerRound Round3 = default)
+{
+    /// <summary>The weapon's rounds in the loadout's order (DD-040 D-3): up to 4, held as value fields so a steady frame compares and copies them with no allocation; <see cref="RoundCount"/> says how many are set.</summary>
+    public PlayerRound RoundAt(int index) => index switch { 0 => Round0, 1 => Round1, 2 => Round2, 3 => Round3, _ => default };
+}
+
+/// <summary>One round of a weapon's loadout (DD-040 D-3), in the loadout's order: its name (HROT's <c>HudWords.RoundName</c>, the rule <see cref="PlayerWeapon.AmmoName"/> uses), type id and rounds left.</summary>
+public readonly record struct PlayerRound(string Name, long AmmoTypeId, int Count);
 
 /// <summary>
 /// One entry of HROT's offered-verb list for the unit's use target (<c>OperatorUseActions.For</c>), in HROT's order (the first is the primary). <see cref="Verb"/> and
@@ -137,25 +145,29 @@ public readonly record struct PlayerUseAction(HrotUseVerb Verb, string Label, bo
 /// clockwise; <see cref="MissileTimeToImpactS"/> is the time left at the moment of reading.
 /// <see cref="UseVerbKind"/> is HROT's use verb (None = none), the same verb as the number <see cref="UseVerb"/> (DD-020 3.3).
 /// <see cref="Actions"/> is the whole offered-verb list for the use target in HROT's order (null / empty = none; DD-029 D-3).
+/// <see cref="Seat"/> (0 none, 1 driver or pilot, 2 gunner - the DPS <c>Seat</c> numbers) and <see cref="SeatCount"/> are HROT's seat rule (<c>SeatSwitch</c>) read for the unit (DD-040 D-2).
 /// </summary>
 public readonly record struct PlayerUnitStatus(
     double Health, double HealthMax, IReadOnlyList<PlayerWeapon> Ammo, byte UseVerb, int UseTarget, byte ActiveMount = 0, HrotFireMode FireMode = HrotFireMode.Sight, string UseLabel = "",
     byte UseSeq = 0, HrotUseOutcome UseOutcome = HrotUseOutcome.None, HrotUseReason UseReason = HrotUseReason.Unknown, float SpreadRad = 0f, HrotRadarWarningLevel RadarWarning = HrotRadarWarningLevel.None, float RadarBearingDeg = 0f, bool MissileLaunch = false,
-    float MissileBearingDeg = 0f, float MissileTimeToImpactS = 0f, HrotMissileSeeker MissileSeeker = HrotMissileSeeker.Unknown, HrotUseVerb UseVerbKind = HrotUseVerb.None, IReadOnlyList<PlayerUseAction>? Actions = null)
+    float MissileBearingDeg = 0f, float MissileTimeToImpactS = 0f, HrotMissileSeeker MissileSeeker = HrotMissileSeeker.Unknown, HrotUseVerb UseVerbKind = HrotUseVerb.None, IReadOnlyList<PlayerUseAction>? Actions = null,
+    byte Seat = 0, byte SeatCount = 0)
 {
     public static PlayerUnitStatus None { get; } = new(0.0, 0.0, Array.Empty<PlayerWeapon>(), 0, 0);
 }
 
 /// <summary>
 /// One control frame; the fields of the product's operator control frame. <see cref="Seq"/> grows (the newest wins); the press counters
-/// (<see cref="ShotSeq"/>, <see cref="CancelSeq"/>, <see cref="AmmoSeq"/>, <see cref="UseSeq"/>) are passed through unchanged. <see cref="Lean"/> is 0 none,
+/// (<see cref="ShotSeq"/>, <see cref="CancelSeq"/>, <see cref="AmmoSeq"/>, <see cref="UseSeq"/>) are passed through unchanged. DD-040: <see cref="SeatSeq"/> is the seat press counter (a change moves the seat to the vehicle's next seat; the station
+/// acts on it, it is not forwarded), <see cref="RoundPickSeq"/> / <see cref="RoundPickSlot"/> / <see cref="RoundPickIndex"/> the round pick (forwarded into HROT's operator frame). <see cref="Lean"/> is 0 none,
 /// 1 left, 2 right; <see cref="Stance"/> is the wanted stance + 1 (0 = no request).
 /// <see cref="Verb"/> is the use verb the client asked for as the pivot's enum (None = use the number <see cref="UseVerb"/>); the host maps it to HROT's verb by member name and answers NotOffered for one HROT has no such verb for (DD-020 3.3, T-081).
 /// </summary>
 public readonly record struct PlayerControl(
     uint Seq, float Forward, float Lateral, float Steer, float Yaw, float Vertical, byte Gait, bool Trigger, byte Mount, HrotVec3 AimPoint, byte Stance,
     byte ShotSeq, byte CancelSeq, byte AmmoSeq, int ShotTarget, byte UseSeq, byte UseVerb, int UseTarget, float Lean, bool Binoculars, HrotVec3 LookFrom,
-    HrotVec3 LookDir, byte FirePref, HrotUseVerb Verb = HrotUseVerb.None, int ViewedDevice = 0, IReadOnlyList<DevicePress>? DevicePresses = null);
+    HrotVec3 LookDir, byte FirePref, HrotUseVerb Verb = HrotUseVerb.None, int ViewedDevice = 0, IReadOnlyList<DevicePress>? DevicePresses = null,
+    byte SeatSeq = 0, byte RoundPickSeq = 0, byte RoundPickSlot = 0, byte RoundPickIndex = 0);
 
 /// <summary>
 /// One element of a device's HUD the client pressed (DD-037): <see cref="PressCount"/> is a wrapping COUNTER per (device, kind, element); the station presses the difference to the count it last applied. <see cref="DeviceId"/> is the

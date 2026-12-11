@@ -40,7 +40,7 @@ list comes from the mount's `AmmoLoadout`, read by the existing `OwnUnit` gather
 |---|---|
 | D-1 seat switch | `ControlFrame` appends **`SeatSeq`** (byte, press counter). On a bump the station asks `SeatSwitch.Next(world, unit)` (HROT, moved from `Hrot.Presentation` to `Hrot.Common` so HROT's G and the gateway share it - ruling 9) and possesses that seat; the slot's unit becomes it (`PlayerSlot.UnitId`), the HUD follows. Never a seat another station holds (`SeatsFor`); nothing when the vehicle has one seat. Back again with the next bump (it wraps) |
 | D-2 the seat on the HUD | `OwnUnit` appends **`Seat`** (enum: `SeatNone`, `SeatDriver`, `SeatGunner`) and **`SeatCount`** (byte, the seats he may go to, 0 when not in a vehicle) |
-| D-3 the round list | `AmmoEntry` appends **`Rounds`**: up to 4 `RoundEntry { Name (HROT HudWords.RoundName), AmmoTypeId, Count }` in the loadout's order, and **`LoadedIndex`** (byte). A weapon with no loadout sends its one loaded round |
+| D-3 the round list | `AmmoEntry` appends **`RoundList`**: up to 4 `RoundEntry { Name (HROT HudWords.RoundName), AmmoTypeId, Count }` in the loadout's order, and **`LoadedIndex`** (byte). A weapon with no loadout sends its one loaded round |
 | D-4 the pick | `ControlFrame` appends **`RoundPickSeq`** (byte, press counter) and **`RoundPick`** (`Slot` = the weapon, `Index` = the round in `Rounds`). HROT loads that round (one reload, as a switch); an empty or unknown round is ignored |
 | D-5 where the rules live | the seat order, who may take a seat, the reload cost and "an empty round cannot be picked" are HROT's; the gateway only relays (R-134) |
 
@@ -64,7 +64,7 @@ classDiagram
     }
     class AmmoEntry {
         +string AmmoType
-        +List~RoundEntry~ Rounds
+        +List~RoundEntry~ RoundList
         +byte LoadedIndex
     }
     class RoundEntry {
@@ -122,4 +122,24 @@ Approved as a whole: *"yes, build all three"* (R-167).
 
 ## 9. As-built notes
 
-(to fill)
+### T-094 as built (2026-12-11)
+
+HROT first (CE-11099, CE-11100; HROT `DESIGN_Entity_Control` §8e D-9, §8n): the seat rule moved to `Hrot.Common.Orders.SeatSwitch` (only the drawn-pose eye, `SeatEyes`, stayed in the presentation), and the control frame / operator input / NED payload carry `RoundPickSeq`, `RoundPickSlot`, `RoundPickIndex`.
+
+| piece | built |
+|---|---|
+| protocol (append-only) | `ControlFrame.SeatSeq`, `RoundPickSeq`, `RoundPick { Slot, Index }`; `OwnUnit.Seat` (enum `Seat`: `SeatNone`, `SeatDriver`, `SeatGunner`), `SeatCount`; `AmmoEntry.RoundList` (<= 4 `RoundEntry { Name, AmmoTypeId, Count }`), `LoadedIndex`; IDL regenerated |
+| seat switch | `HrotPlayerStation.SeatPress`: a new `SeatSeq` -> `SeatSwitch.Next(world, unit)` -> `EntityOrders.Possess(next, Fps)` (HROT's C-8 lets the unit he leaves go). **Reused the Drive hand-over's follow**: the flow's `UnitId` already follows the Fps unit the station holds (`SeatDrives.UnitOf` / `DriveHandOver.HeldHere`), so no second mechanism moves the slot; nothing is released here |
+| the seat on the HUD | `ReadUnit`: `SeatSwitch.VehicleOf` / `SeatsFor` (into a reused list: 0 B) / `StationOf`; `SeatCount` = the seats he may be in when there are 2 or more, else 0 |
+| the round list | `ReadUnit` -> `WithRounds`: the mount's `AmmoLoadout` (names `HudWords.RoundName`, the rule `AmmoType` uses); a mount whose loadout this node does not hold, or that has none, sends its one loaded round. Held as value fields on `PlayerWeapon` (no list: a steady frame compares and copies with no allocation) |
+| the pick | `PlayerControl` -> HROT's `OperatorControlFrameEvent.RoundPick*` -> HROT's brain orders it, its weapon task loads the named round after one reload |
+
+**Deviations**
+1. `AmmoEntry.Rounds` is already the existing round count (`int Rounds, Reserve`), so the list is **`AmmoEntry.RoundList`**.
+2. **The press counters are re-based on a seat switch** (not in the design): the gunner's brain counts presses from 0 while the client's counters keep climbing, so without it a shot or round pressed before the switch would replay on the gunner. The station forwards `client - base` after a switch (a rail pins it).
+3. The first frame of a seat only sets the `SeatSeq` baseline (a client whose counter is already 5 pressed nothing).
+4. A pick is applied only to the weapon it names (the weapon the action fires, `Mount` numbering); one for another weapon is dropped rather than carried to a weapon selected later (HROT D-9).
+5. The loadout is not replicated between nodes: a unit another node owns shows only its loaded round (`WeaponAmmo`) as a one-entry list. HROT's own HUD has the same limit.
+6. The enum is `Seat` / `SeatNone..SeatGunner` as the design says; the seam carries it as a byte (0, 1, 2) to avoid a pivot enum.
+
+Rails: `SeatSwitchTests` (HrotHost.Tests, on the HROT rig) - a press moves the slot to the gunner and back, a seat held by another station is skipped, a repeated counter is no press, the HUD seat and count, the re-base, the loadout list, a pick loads the named round after one reload (HROT's brain and weapon task); `DpsHudTests.Own_unit_carries_the_seat_and_the_round_list`; `DpsInboundTests` (relay, older-client zeros); `DpsTopicTests.T094_*` (append order, round trip).

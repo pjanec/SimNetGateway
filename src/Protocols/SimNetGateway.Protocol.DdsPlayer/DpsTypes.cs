@@ -142,6 +142,9 @@ public enum HeatPowerClass : byte { HeatPowerClassUnknown = 0, HeatPowerClassCar
 /// <summary>How the selected weapon's trigger works: Sight = each round goes where the crosshair points, Lock = a press holds the point.</summary>
 public enum FireMode : byte { FireModeSight = 0, FireModeLock }
 
+/// <summary>Which seat of a vehicle the player holds (DD-040 D-2): the driver (or pilot) seat is the vehicle itself, Gunner a man in an operating seat; None = not in a vehicle.</summary>
+public enum Seat : byte { SeatNone = 0, SeatDriver, SeatGunner }
+
 /// <summary>The brain's answer to the last use press; None = no answer yet.</summary>
 public enum UseOutcome : byte { UseOutcomeNone = 0, UseOutcomeRunning, UseOutcomeDone, UseOutcomeRefused }
 

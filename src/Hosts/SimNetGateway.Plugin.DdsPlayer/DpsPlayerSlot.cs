@@ -148,8 +148,12 @@ internal sealed class DpsPlayerSlot
                     Busy = a.Busy,
                     Overheated = a.Overheated,
                     HeatPercent = a.HeatPercent,
+                    RoundList = [.. Enumerable.Range(0, Math.Min((int)a.RoundCount, 4)).Select(k => new D.RoundEntry { Name = Cut(a.RoundAt(k).Name, 32), AmmoTypeId = a.RoundAt(k).AmmoTypeId, Count = a.RoundAt(k).Count })],
+                    LoadedIndex = a.LoadedIndex,
                 }),
             ],
+            Seat = (D.Seat)status.Seat,
+            SeatCount = status.SeatCount,
             Actions =
             [
                 .. status.Actions is null ? [] : status.Actions.Take(MaxActions).Select(a => new D.UseActionEntry
@@ -214,7 +218,7 @@ internal sealed class DpsPlayerSlot
         if (a.Health != b.Health || a.HealthMax != b.HealthMax || a.UseVerb != b.UseVerb || a.UseTarget != b.UseTarget || a.ActiveMount != b.ActiveMount || a.FireMode != b.FireMode
             || a.UseLabel != b.UseLabel || a.UseSeq != b.UseSeq || a.UseOutcome != b.UseOutcome || a.UseReason != b.UseReason || a.SpreadRad != b.SpreadRad || a.RadarWarning != b.RadarWarning
             || a.RadarBearingDeg != b.RadarBearingDeg || a.MissileLaunch != b.MissileLaunch || a.MissileBearingDeg != b.MissileBearingDeg || a.MissileSeeker != b.MissileSeeker
-            || a.UseVerbKind != b.UseVerbKind || MathF.Abs(a.MissileTimeToImpactS - b.MissileTimeToImpactS) >= MissileRefreshS)
+            || a.UseVerbKind != b.UseVerbKind || a.Seat != b.Seat || a.SeatCount != b.SeatCount || MathF.Abs(a.MissileTimeToImpactS - b.MissileTimeToImpactS) >= MissileRefreshS)
         {
             return false;
         }
@@ -260,6 +264,7 @@ internal sealed class DpsPlayerSlot
             && a.UseTargetId == b.UseTargetId && a.UseLabel == b.UseLabel && a.FireMode == b.FireMode && a.UseSeq == b.UseSeq && a.UseOutcome == b.UseOutcome
             && a.UseReason == b.UseReason && a.SpreadRad == b.SpreadRad && a.RadarWarning == b.RadarWarning && a.RadarBearingDeg == b.RadarBearingDeg
             && a.MissileLaunch == b.MissileLaunch && a.MissileBearingDeg == b.MissileBearingDeg && a.MissileSeeker == b.MissileSeeker
+            && a.Seat == b.Seat && a.SeatCount == b.SeatCount
             && MathF.Abs(a.MissileTimeToImpactS - b.MissileTimeToImpactS) < MissileRefreshS
             && a.Ammo.Count == b.Ammo.Count && a.Actions.Count == b.Actions.Count))
         {
@@ -281,7 +286,28 @@ internal sealed class DpsPlayerSlot
             var x = a.Ammo[i];
             var y = b.Ammo[i];
             if (x.Slot != y.Slot || x.Rounds != y.Rounds || x.AmmoType != y.AmmoType || x.Weapon != y.Weapon || x.AmmoTypeId != y.AmmoTypeId || x.Max != y.Max || x.Magazine != y.Magazine
-                || x.LoadedRounds != y.LoadedRounds || x.Busy != y.Busy || x.Overheated != y.Overheated || x.HeatPercent != y.HeatPercent)
+                || x.LoadedRounds != y.LoadedRounds || x.Busy != y.Busy || x.Overheated != y.Overheated || x.HeatPercent != y.HeatPercent || x.LoadedIndex != y.LoadedIndex
+                || !SameRounds(x.RoundList, y.RoundList))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>DD-040 D-3: two wire round lists name the same rounds with the same counts.</summary>
+    private static bool SameRounds(List<D.RoundEntry>? a, List<D.RoundEntry>? b)
+    {
+        int n = a?.Count ?? 0;
+        if (n != (b?.Count ?? 0))
+        {
+            return false;
+        }
+
+        for (int i = 0; i < n; i++)
+        {
+            if (a![i].Name != b![i].Name || a[i].AmmoTypeId != b[i].AmmoTypeId || a[i].Count != b[i].Count)
             {
                 return false;
             }

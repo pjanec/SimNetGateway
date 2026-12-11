@@ -1005,6 +1005,39 @@ public class DpsTopicTests
         Assert.Contains("float Fade", File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "DpsTopics.idl")));
     }
 
+    // ---- T-094: seat switch and round pick (DD-040) --------------------------------------------------------------------------------
+
+    /// <summary>
+    /// DD-040 (R-133 append-only): <c>ControlFrame</c> appends <c>SeatSeq</c>, <c>RoundPickSeq</c>, <c>RoundPick</c>; <c>OwnUnit</c> appends <c>Seat</c>, <c>SeatCount</c>; <c>AmmoEntry</c> appends <c>RoundList</c>, <c>LoadedIndex</c>;
+    /// the enum numbers do not move; the values round-trip, and an older writer's zeros mean "nothing asked".
+    /// </summary>
+    [Fact]
+    public void T094_the_seat_and_the_round_pick_are_appended_and_round_trip()
+    {
+        Assert.Equal(["SeatSeq", "RoundPickSeq", "RoundPick"], typeof(ControlFrame).GetFields().Select(f => f.Name).TakeLast(3).ToArray());
+        Assert.Equal(["Seat", "SeatCount"], typeof(OwnUnit).GetFields().Select(f => f.Name).TakeLast(2).ToArray());
+        Assert.Equal(["RoundList", "LoadedIndex"], typeof(AmmoEntry).GetFields().Select(f => f.Name).TakeLast(2).ToArray());
+        Assert.Equal(["Slot", "Index"], typeof(RoundPick).GetFields().Select(f => f.Name).ToArray());
+        Assert.Equal(((byte)0, (byte)1, (byte)2), ((byte)Seat.SeatNone, (byte)Seat.SeatDriver, (byte)Seat.SeatGunner));
+        string topics = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "DpsTopics.idl"));
+        Assert.Contains("RoundPickSeq", topics);
+        Assert.Contains("SeatCount", topics);
+        Assert.Contains("LoadedIndex", topics);
+
+        var frame = RoundTrip(new ControlFrame { Seq = 1, SeatSeq = 7, RoundPickSeq = 9, RoundPick = new RoundPick { Slot = 1, Index = 3 }, ClientId = 4UL }, "t94-frame");
+        Assert.Equal(((byte)7, (byte)9, (byte)1, (byte)3), (frame.SeatSeq, frame.RoundPickSeq, frame.RoundPick.Slot, frame.RoundPick.Index));
+        Assert.Equal(((byte)0, (byte)0, (byte)0), (RoundTrip(new ControlFrame { Seq = 1, ClientId = 4UL }, "t94-old").SeatSeq, (byte)0, (byte)0));
+
+        var own = RoundTrip(new OwnUnit
+        {
+            UnitId = 5, Seat = Seat.SeatGunner, SeatCount = 2,
+            Ammo = [new AmmoEntry { Slot = 0, Weapon = "CANNON", AmmoType = "HEAT", LoadedIndex = 1, RoundList = [new RoundEntry { Name = "APFSDS", AmmoTypeId = 1, Count = 20 }, new RoundEntry { Name = "HEAT", AmmoTypeId = 2, Count = 10 }] }],
+            Actions = [],
+        }, "t94-own");
+        Assert.Equal((Seat.SeatGunner, (byte)2, (byte)1), (own.Seat, own.SeatCount, own.Ammo[0].LoadedIndex));
+        Assert.Equal([("APFSDS", 1L, 20), ("HEAT", 2L, 10)], own.Ammo[0].RoundList.Select(r => (r.Name, r.AmmoTypeId, r.Count)));
+    }
+
     // ---- T-052: entity cards in GizmoFrame (DD-024) and Entity.IsUnit ---------------------------------------------------------------
 
     [Fact]
@@ -1117,8 +1150,8 @@ public class DpsDeviceTopicTests
     [Fact]
     public void ControlFrame_appends_ViewedDevice_and_the_press_counters_and_an_old_frame_stays_valid()
     {
-        Assert.Equal(["ViewedDevice", "DevicePresses"], typeof(ControlFrame).GetFields().Select(f => f.Name).TakeLast(2).ToArray());
-        Assert.Equal(["Verb"], typeof(ControlFrame).GetFields().Select(f => f.Name).SkipLast(2).TakeLast(1).ToArray());   // the last field before this round did not move
+        Assert.Equal(["ViewedDevice", "DevicePresses"], typeof(ControlFrame).GetFields().Select(f => f.Name).SkipLast(3).TakeLast(2).ToArray());   // DD-040 appended three after them
+        Assert.Equal(["Verb"], typeof(ControlFrame).GetFields().Select(f => f.Name).SkipLast(5).TakeLast(1).ToArray());   // the last field before the device round did not move   // the last field before this round did not move
 
         var old = RoundTrip(new ControlFrame { Seq = 1, Forward = 0.5f, ClientId = 9UL }, "t88-old");   // a client that knows nothing of devices: no list at all
         Assert.Equal((0, 0), (old.ViewedDevice, old.DevicePresses?.Count ?? 0));
