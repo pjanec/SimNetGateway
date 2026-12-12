@@ -300,6 +300,19 @@ public class PlayerStationDeployTests
         }
     }
 
+    /// <summary>The deployed pickup, G to the gunner, then he gets out (the station still holds him, with his rifle): the CE-11102 situation.</summary>
+    private static void SwitchAndGetOut(Deploy h)
+    {
+        h.Seat(1).Control(PickupFixtures.Frame(1, seat: 0));
+        h.Seat(1).Control(PickupFixtures.Frame(2, seat: 1));
+        h.Run(() => h.Seat(1).Slot.UnitId == PickupFixtures.GunnerId, "on the gunner");
+        h.RunSteps(3);
+        var man = h.Man(PickupFixtures.GunnerId);
+        h.World.AddComponent(man, new WeaponState { Ammo = 210, MaxAmmo = 210, MagazineSize = 30, MagazineRounds = 30, MuzzleVelocity = 900f });   // his rifle
+        h.World.AddComponent(man, new WeaponAmmo { Count = 1, Ammo0 = 210, Max0 = 210, Mag0 = 30, Load0 = 9100 });
+        Assert.True(Fdp.Toolkit.Behavior.Embarkation.Disembark(h.World, man));   // Get out: he leaves the vehicle, the station still holds him
+    }
+
     /// <summary>
     /// CE-11102 (found live: F on his own vehicle = HROT's primary verb Get out): deployed pickup -> G -> gunner -> the gunner gets out. The deploy server's slot names the deployed pickup, the man is no longer a seat of it but the
     /// station still holds HIM: the server's slot FOLLOWS him (Playing, the man on foot), the gateway's slot and HUD say so - seat None, his own weapons - and Esc, a new deploy and his death all end as today.
@@ -308,18 +321,6 @@ public class PlayerStationDeployTests
     [Fact]
     public void A_deploy_flow_seat_stays_playing_as_the_man_who_gets_out_and_still_ends_on_leave_new_deploy_and_death()
     {
-        void SwitchAndGetOut(Deploy h)
-        {
-            h.Seat(1).Control(PickupFixtures.Frame(1, seat: 0));
-            h.Seat(1).Control(PickupFixtures.Frame(2, seat: 1));
-            h.Run(() => h.Seat(1).Slot.UnitId == PickupFixtures.GunnerId, "on the gunner");
-            h.RunSteps(3);
-            var man = h.Man(PickupFixtures.GunnerId);
-            h.World.AddComponent(man, new WeaponState { Ammo = 210, MaxAmmo = 210, MagazineSize = 30, MagazineRounds = 30, MuzzleVelocity = 900f });   // his rifle
-            h.World.AddComponent(man, new WeaponAmmo { Count = 1, Ammo0 = 210, Max0 = 210, Mag0 = 30, Load0 = 9100 });
-            Assert.True(Fdp.Toolkit.Behavior.Embarkation.Disembark(h.World, man));   // Get out: he leaves the vehicle, the station still holds him
-        }
-
         using (var h = PickupStage())
         {
             int station = h.Seat(1).Station;
@@ -345,6 +346,45 @@ public class PlayerStationDeployTests
             h.World.GetComponentRW<Health>(h.Man(PickupFixtures.GunnerId)).Current = 0f;         // he dies on foot
             h.Run(() => h.Seat(1).Slot.State == PlayerSlotState.Dead, "his death is a death (Dead, then the respawn), as for any deployed man");
         }
+    }
+
+    /// <summary>
+    /// CE-11103 (HROT §8n MS-8; the Unreal rerun: after Get out, re-boarding never reached the gunner's seat): the man who got out stands beside the now EMPTY crew weapon; his use list for the pickup offers Man (after Drive / Board),
+    /// using it seats him in the gunner seat - the slot stays Playing on him, OwnUnit says Gunner with 2 seats (G reaches the vehicle) - and G (the seat switch) does reach the vehicle and back. 🔴 Mutation: the Man entries
+    /// dropped in HROT's offer list ⇒ the first row red. And CE-11104: the crew of a Playable vehicle is created Playable, so the man let go after the get-out is OFFERED again (the template's crew is created that way; here
+    /// the gunner carries the component a Playable vehicle's crew now gets at creation).
+    /// </summary>
+    [Fact]
+    public void A_man_who_got_out_can_man_the_empty_station_again_and_is_the_gunner_and_the_crew_is_offered()
+    {
+        using var h = PickupStage();
+        h.World.AddComponent(h.Man(PickupFixtures.GunnerId), new Playable { Side = ForceId.Friend, SlotName = new FixedString32("Technical — Gunner") });   // CE-11104: what a Playable vehicle's crew is created with
+        SwitchAndGetOut(h);
+        h.RunSteps(20);
+        var seat = h.Seat(1);
+        Assert.Equal((PlayerSlotState.Playing, PickupFixtures.GunnerId), (seat.Slot.State, seat.Slot.UnitId));
+        Assert.Equal(((byte)0, (byte)0), (seat.Unit.Seat, seat.Unit.SeatCount));                 // on foot
+
+        seat.Control(PickupFixtures.Frame(10, seat: 0) with { UseTarget = PickupFixtures.PickupId });   // the use target: the pickup
+        h.RunSteps(3);
+        var man = Assert.Single(seat.Unit.Actions!, a => a.Verb == HrotUseVerb.Man);
+        Assert.True(man.Available);
+        Assert.Equal(HrotUseVerb.Man, seat.Unit.Actions![^1].Verb);                                 // after Drive / Board
+
+        Assert.Equal(Fdp.Toolkit.Behavior.EmbarkResult.Applied, Fdp.Toolkit.Behavior.Embarkation.TryEmbark(h.World, h.Man(PickupFixtures.GunnerId), h.Man(PickupFixtures.PickupId), SeatRole.Gunner));   // what the brain does for the Man verb
+        h.RunSteps(20);
+        Assert.Equal((PlayerSlotState.Playing, PickupFixtures.GunnerId), (seat.Slot.State, seat.Slot.UnitId));
+        Assert.Equal(((byte)2, (byte)2), (seat.Unit.Seat, seat.Unit.SeatCount));                 // the gunner of a vehicle with 2 seats again
+
+        seat.Control(PickupFixtures.Frame(11, seat: 1));                                           // G: the vehicle
+        h.Run(() => seat.Slot.UnitId == PickupFixtures.PickupId, "G reaches the vehicle");
+        Assert.Equal(PlayerSlotState.Playing, seat.Slot.State);
+
+        seat.Control(PickupFixtures.Frame(12, seat: 1));
+        seat.Leave();                                                                               // let go: the crewman is offered again (Playable)
+        h.Run(() => seat.Slot.State != PlayerSlotState.Playing, "the seat left");
+        h.RunSteps(5);
+        h.Run(() => seat.Offers.Any(o => o.UnitId == PickupFixtures.GunnerId), "the crewman is offered after he was let go");
     }
 
     /// <summary>
