@@ -27,9 +27,12 @@ public class SeatSwitchTests
         private long _ms = 1_000;
         public Entity Pickup, Gunner, Gun;
 
-        public Stage()
+        private readonly bool _closed;
+
+        public Stage(bool closedGunnerSeat = false)
             : base(dis: true)
         {
+            _closed = closedGunnerSeat;
             Station.NowMs = () => _ms;
             Steps(3);
             Prepare();
@@ -37,7 +40,7 @@ public class SeatSwitchTests
 
         public HrotPlayerStation Station => System.PlayerStation;
 
-        private void Prepare() => PickupFixtures.Build(this, out Pickup, out Gunner, out Gun);
+        private void Prepare() => PickupFixtures.Build(this, out Pickup, out Gunner, out Gun, _closed);
 
         public void Hold(Entity e, int station = SeatStation, PossessionMode mode = PossessionMode.Fps)
         {
@@ -97,7 +100,7 @@ public class SeatSwitchTests
             Read<PossessRequestEvent>();
         }
 
-        public static PlayerControl Frame(uint seq, byte seat = 0, byte shot = 0, byte pick = 0, byte slot = 0, byte index = 0, byte ammo = 0) => PickupFixtures.Frame(seq, seat, shot, pick, slot, index, ammo);
+        public static PlayerControl Frame(uint seq, byte seat = 0, byte shot = 0, byte pick = 0, byte slot = 0, byte index = 0, byte ammo = 0, byte mount = 0) => PickupFixtures.Frame(seq, seat, shot, pick, slot, index, ammo, mount);
     }
 
     /// <summary>
@@ -284,6 +287,38 @@ public class SeatSwitchTests
         h.World.AddComponent(e, new WeaponChannel());
         return e;
     }
+
+    /// <summary>
+    /// DD-040 D-5 (CE-11107): the slots are HROT's ONE shared rule. An EXPOSED gunner (the M2 pickup's) lists his rifle (slot 0) AND the gun he controls (32); a CLOSED seat's gunner (an RWS operator) lists the gun only. The seat
+    /// starts on the gun (HROT's CE-1307): the client's Mount 0 (it has no idea) reaches the brain as 32; a Mount the client then PICKS (a different one) is honoured. 🔴 Mutations: the closed-seat rule dropped ⇒ the rifle
+    /// is listed; the default dropped ⇒ the brain gets 0 (his rifle) - the live RWS defect.
+    /// </summary>
+    [Theory]
+    [InlineData(false, new int[] { 0, 32 })]
+    [InlineData(true, new int[] { 32 })]
+    public void The_seated_gunners_slots_follow_the_shared_rule_and_the_seat_starts_on_the_gun(bool closed, int[] expectedSlots)
+    {
+        using var h = new Stage(closed);
+        h.PlayPickup();
+        h.Station.Control(Stage.Frame(1, seat: 0));
+        h.Station.Control(Stage.Frame(2, seat: 1));         // G: the gunner
+        h.Apply();
+        h.Steps(2);
+        Assert.Equal(GunnerId, h.Station.Slot.UnitId);
+        Assert.Equal((false, h.Gunner), (h.World.HasComponent<PossessedBy>(h.Pickup), Fdp.Toolkit.Combat.WeaponSystems.ControllerOf(h.World, h.Gun)));   // the seat's man controls the gun
+        Assert.Equal(expectedSlots, h.Station.Unit.Ammo.Select(a => (int)a.Mount).ToArray());
+        h.World.Bus.SwapBuffers();
+        h.Read<OperatorControlFrameEvent>();
+        h.Station.Control(Stage.Frame(3, seat: 1, mount: 0));   // the client knows nothing of slot 32 and sends 0
+        h.World.Bus.SwapBuffers();
+        Assert.Equal((byte)32, h.Read<OperatorControlFrameEvent>().Last(f => f.Unit == h.Gunner).Mount);
+        h.Station.Control(Stage.Frame(4, seat: 1, mount: 9));   // a pick of its own
+        h.World.Bus.SwapBuffers();
+        Assert.Equal((byte)9, h.Read<OperatorControlFrameEvent>().Last(f => f.Unit == h.Gunner).Mount);
+        h.Station.Control(Stage.Frame(5, seat: 1, mount: 0));   // and back to slot 0 on purpose: a pick, not the default any more
+        h.World.Bus.SwapBuffers();
+        Assert.Equal((byte)0, h.Read<OperatorControlFrameEvent>().Last(f => f.Unit == h.Gunner).Mount);
+    }
 }
 
 /// <summary>HROT's pickup (driver seat 0, gunner seat 1, a pintle station 2 operated by seat 1 holding an M2) with a man in the gunner seat, as HROT's own seat rails build it, in a harness world (DD-040 rails).</summary>
@@ -291,8 +326,8 @@ internal static class PickupFixtures
 {
     public const int PickupId = 2301, GunnerId = 2302, GunId = 2303;
 
-    public static PlayerControl Frame(uint seq, byte seat = 0, byte shot = 0, byte pick = 0, byte slot = 0, byte index = 0, byte ammo = 0)
-        => new(seq, 0f, 0f, 0f, 0f, 0f, 0, false, 0, default, 0, shot, 0, ammo, 0, 0, 0, 0, 0f, false, default, default, 0, SeatSeq: seat, RoundPickSeq: pick, RoundPickSlot: slot, RoundPickIndex: index);
+    public static PlayerControl Frame(uint seq, byte seat = 0, byte shot = 0, byte pick = 0, byte slot = 0, byte index = 0, byte ammo = 0, byte mount = 0)
+        => new(seq, 0f, 0f, 0f, 0f, 0f, 0, false, mount, default, 0, shot, 0, ammo, 0, 0, 0, 0, 0f, false, default, default, 0, SeatSeq: seat, RoundPickSeq: pick, RoundPickSlot: slot, RoundPickIndex: index);
 
     private static void Reg<T>(PackHarness h)
         where T : unmanaged
@@ -303,7 +338,7 @@ internal static class PickupFixtures
         }
     }
 
-    public static void Build(PackHarness h, out Entity pickup, out Entity gunner, out Entity gun)
+    public static void Build(PackHarness h, out Entity pickup, out Entity gunner, out Entity gun, bool closedGunnerSeat = false)
     {
         Reg<PassengerBuffer>(h); Reg<CarrierSeats>(h); Reg<CarrierStations>(h); Reg<OpenPassengerCabin>(h); Reg<PersonCarrier>(h); Reg<IsEmbarkedTag>(h); Reg<IsAssistingTag>(h); Reg<OperatorUseStatus>(h); Reg<PossessedBy>(h);
         Reg<ActorCapabilityState>(h); Reg<Mountable>(h); Reg<WeaponSystemParams>(h); Reg<Hrot.Common.Playable>(h); Reg<OperatorInput>(h); Reg<WeaponAmmo>(h); Reg<AmmoLoadout>(h); Reg<WeaponState>(h); Reg<OperatorWeaponOrders>(h); Reg<WeaponChannel>(h);
@@ -314,7 +349,7 @@ internal static class PickupFixtures
             Seats =
             {
                 new SeatDto { Role = SeatRole.Driver },
-                new SeatDto { Role = SeatRole.Gunner, X = -1.5f, Z = 1.4f, Pose = SeatPose.Stand },
+                new SeatDto { Role = SeatRole.Gunner, X = -1.5f, Z = 1.4f, Pose = SeatPose.Stand, Exposed = closedGunnerSeat ? false : null },
                 new SeatDto { Role = SeatRole.Station, Accepts = MountKinds.Pintle, OperatedBy = 1, NeedsGunner = true, X = -1.5f, Z = 1.4f },
             },
         });
@@ -340,6 +375,9 @@ internal static class PickupFixtures
         gun = Make(GunId, 322, gunType);
         h.World.AddComponent(gunner, new ActorCapabilityState { Capabilities = ActorCapabilities.CanMove | ActorCapabilities.CanShoot | ActorCapabilities.CanInteract });
         h.World.AddComponent(pickup, new Hrot.Common.Playable { Side = ForceId.Friend, SlotName = new FixedString32("Technical") });
+        // his own rifle (mount 0), as a rifleman has it
+        h.World.AddComponent(gunner, new WeaponState { Ammo = 30, MaxAmmo = 30, MagazineSize = 30, MagazineRounds = 30 });
+        h.World.AddComponent(gunner, new WeaponAmmo { Count = 1, Ammo0 = 30, Max0 = 30 });
         Assert.Equal(EmbarkResult.Applied, Embarkation.TryEmbark(h.World, gunner, pickup, SeatRole.Gunner));
         Assert.Equal(EmbarkResult.Applied, Embarkation.TryEmbark(h.World, gun, pickup));
     }

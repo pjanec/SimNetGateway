@@ -317,6 +317,30 @@ public class DeviceStationTests
 
     // ---- the view ---------------------------------------------------------------------------------------------------------
 
+    /// <summary>
+    /// DD-037 / CE-11109: a WEAPON-SIGHT view (an RWS console's) is sent at the weapon's sight head looking along the console's lay - HROT's one <c>DeviceViews.WeaponSightPose</c> - never the console's own pose in the cab.
+    /// 🔴 Mutation: <c>GatherView</c> without the WeaponSight branch ⇒ the device's own position ⇒ red.
+    /// </summary>
+    [Fact]
+    public void A_weapon_sight_view_is_sent_at_the_guns_sight_and_not_at_the_device()
+    {
+        using var h = Operated(out _, out var finder, out _);
+        var gun = h.AddHrotEntity(6001, new Vector3(5f, 5f, 2f), tkb: 0);
+        if (!h.World.IsComponentTypeRegistered<DeviceView>()) { h.World.RegisterComponent<DeviceView>(); }
+        h.World.AddComponent(finder, new DeviceView { Entity = gun, Mode = DeviceViewMode.WeaponSight });
+        if (!h.World.IsComponentTypeRegistered<FireControl>()) { h.World.RegisterComponent<FireControl>(); }
+        h.World.AddComponent(finder, new FireControl { LayDir = Vector3.Normalize(new Vector3(0.7f, 0.6f, 0.15f)) });
+        var state = h.Seat().Devices!;
+        h.Seat().Control(Ctl(1, viewed: Finder));
+        h.Steps(3);
+        Assert.True(DeviceViews.WeaponSightPose(h.World, finder, out var eye, out var dir));
+        Assert.True(DevicePoses.TryWorld(h.World, finder, out var at, out _));
+        Assert.NotEqual(at, eye);
+        Assert.Equal(new HrotVec3(eye.X, eye.Y, eye.Z), state.View.Position);
+        var look = Vector3.Transform(Vector3.UnitX, new System.Numerics.Quaternion((float)state.View.Orientation.X, (float)state.View.Orientation.Y, (float)state.View.Orientation.Z, (float)state.View.Orientation.W));
+        Assert.True(Vector3.Distance(look, dir) < 1e-3f, $"looks {look}, lay {dir}");
+    }
+
     [Fact]
     public void A_seat_that_binds_a_device_views_THAT_device_only_with_HROTs_field_of_view_and_sensor_and_dropping_it_returns_to_the_eye()
     {

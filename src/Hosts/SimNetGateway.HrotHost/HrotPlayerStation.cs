@@ -81,6 +81,10 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
     private PlayerUnitStatus _unit = PlayerUnitStatus.None;
     private int _useTarget;
     private byte _mount, _firePref;
+    // DD-040 D-5 (CE-11107): the slot a seat that works a weapon STARTS on (HROT's CE-1307 rule, OperatorSlots.SeatDefault) and the client's own Mount when it was taken: while the client keeps sending that
+    // one it has not chosen, so the default stands; a different Mount is its pick and is honoured
+    private int _seatDefault = -1, _clientMountAtDefault = -1;
+    private bool _substituting;
     private bool _detached;
     private readonly List<PlayerWeapon> _ammo = new();
     private readonly UseAction[] _actions = new UseAction[OperatorUseActions.MaxActions];
@@ -258,6 +262,8 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
         _devices.Reset();
         _useTarget = 0;
         _mount = 0;
+        _seatDefault = -1;
+        _substituting = false;
         _firePref = 0;
         ResetPress();
         _handOver.Reset();
@@ -347,9 +353,36 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
         _devices.Reset();
         _useTarget = 0;
         _mount = 0;
+        _seatDefault = -1;
+        _substituting = false;
         _firePref = 0;
         ResetPress();
         Refresh();
+    }
+
+    /// <summary>
+    /// DD-040 D-5 (CE-11107): the Mount the brain gets. A seat that works a weapon starts on its first controlled slot (<see cref="OperatorSlots.SeatDefault"/>, set by <see cref="ReadUnit"/>); the client's Mount is
+    /// honoured once it differs from the one it sent when the default was taken (its own pick).
+    /// </summary>
+    private byte ResolveMount(byte sent)
+    {
+        if (!_substituting || _seatDefault < 0)
+        {
+            return sent;
+        }
+
+        if (_clientMountAtDefault < 0)
+        {
+            _clientMountAtDefault = sent;
+        }
+
+        if (sent == _clientMountAtDefault)
+        {
+            return (byte)_seatDefault;
+        }
+
+        _substituting = false;   // the client chose: its Mount stands until the next seat default
+        return sent;
     }
 
     public void Control(in PlayerControl frame)
@@ -360,7 +393,7 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
         }
 
         _useTarget = frame.UseTarget;
-        _mount = frame.Mount;
+        _mount = ResolveMount(frame.Mount);
         _firePref = frame.FirePref;
         _devices.Control(in frame, _world);   // DD-037: the view's device, the look and the HUD presses
         byte useVerb = ResolveVerb(in frame);
@@ -377,7 +410,7 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
             Vertical = frame.Vertical,
             Gait = frame.Gait,
             Trigger = (byte)(frame.Trigger ? 1 : 0),
-            Mount = frame.Mount,
+            Mount = _mount,
             AimPoint = V(frame.AimPoint),
             Stance = frame.Stance,
             ShotSeq = unchecked((byte)(frame.ShotSeq - _baseShot)),
@@ -650,19 +683,46 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
         double now = SimClock.TotalTimeOf(world);
         var ammo = _ammo;   // reused: the consumer copies what it keeps (hot path: no allocation per frame)
         ammo.Clear();
-        if (world.IsComponentTypeRegistered<WeaponAmmo>() && world.HasComponent<WeaponAmmo>(unit))
+        // DD-040 D-5 (CE-11107): the slots are HROT's ONE shared rule (OperatorSlots.Slots) - his own mounts, then the weapons he controls as slot 32+k; a closed seat's station gunner is offered the latter only
+        Span<int> slots = stackalloc int[OperatorSlots.MaxSlots];
+        int slotCount = OperatorSlots.Slots(world, unit, slots);
+        for (int i = 0; i < slotCount; i++)
         {
-            var a = world.GetComponentRO<WeaponAmmo>(unit);
-            for (int i = 0; i < a.Count && i < WeaponAmmo.MaxMounts; i++)
+            var (slotHolder, slotLocal) = OperatorSlots.Resolve(world, unit, slots[i]);
+            if (slotHolder.IsNull || !world.IsAlive(slotHolder))
+            {
+                continue;
+            }
+
+            if (world.IsComponentTypeRegistered<WeaponAmmo>() && world.HasComponent<WeaponAmmo>(slotHolder) && slotLocal < world.GetComponentRO<WeaponAmmo>(slotHolder).Count && slotLocal < WeaponAmmo.MaxMounts)
             {
                 // the weapon line of HROT's HUD (Hud.WeaponLine), field by field
-                var dto = CombatTkb.MountOf(world, unit, i);
-                long loaded = a.LoadedOf(i) != 0 ? a.LoadedOf(i) : unchecked((long)(dto?.AmmoGuid ?? 0UL));
-                string kind = dto is { Hands: true } ? HudMounts.HandsKind : HudWords.KindOf(dto?.Category ?? WeaponCategory.Unknown);
-                var weapon = new PlayerWeapon((byte)i, kind, HudWords.RoundName(world, loaded) ?? string.Empty, loaded, a.AmmoOf(i), a.MaxOf(i), a.MagazineOf(i), a.LoadedRoundsOf(i),
-                    a.IsBusy(i), a.IsHot(i), a.HeatPercentAt(i, now));
-                ammo.Add(WithRounds(world, weapon, WeaponMountQuery.MountEntity(world, unit, i)));
+                var a = world.GetComponentRO<WeaponAmmo>(slotHolder);
+                var dto = CombatTkb.MountOf(world, slotHolder, slotLocal);
+                long loaded = a.LoadedOf(slotLocal) != 0 ? a.LoadedOf(slotLocal) : unchecked((long)(dto?.AmmoGuid ?? 0UL));
+                string kind = dto is { Hands: true } ? HudWords.HandsKind : HudWords.KindOf(dto?.Category ?? WeaponCategory.Unknown);
+                var weapon = new PlayerWeapon((byte)slots[i], kind, HudWords.RoundName(world, loaded) ?? string.Empty, loaded, a.AmmoOf(slotLocal), a.MaxOf(slotLocal), a.MagazineOf(slotLocal), a.LoadedRoundsOf(slotLocal),
+                    a.IsBusy(slotLocal), a.IsHot(slotLocal), a.HeatPercentAt(slotLocal, now));
+                ammo.Add(WithRounds(world, weapon, WeaponMountQuery.MountEntity(world, slotHolder, slotLocal)));
             }
+            else if (slotHolder != unit)
+            {
+                // a controlled weapon system that carries no WeaponAmmo: its WeaponState says what it holds
+                var state = world.IsComponentTypeRegistered<WeaponState>() && world.HasComponent<WeaponState>(slotHolder) ? world.GetComponentRO<WeaponState>(slotHolder) : default;
+                var dto = CombatTkb.MountOf(world, slotHolder, 0);
+                long loaded = unchecked((long)(dto?.AmmoGuid ?? 0UL));
+                string kind = HudWords.KindOf(dto?.Category ?? WeaponCategory.Unknown);
+                ammo.Add(WithRounds(world, new PlayerWeapon((byte)slots[i], kind, HudWords.RoundName(world, loaded) ?? string.Empty, loaded, state.Ammo, state.MaxAmmo, state.MagazineRounds, -1, false, false, 0),
+                    Entity.Null));
+            }
+        }
+
+        int seatDefault = OperatorSlots.SeatDefault(slots[..slotCount]);
+        if (seatDefault != _seatDefault)
+        {
+            _seatDefault = seatDefault;
+            _substituting = seatDefault >= 0;   // a new seat default: it stands until the client sends something other than what it sent when it was taken
+            _clientMountAtDefault = -1;
         }
 
         byte verb = 0;
@@ -700,7 +760,7 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
         }
 
         // the selected weapon: a controlled weapon system's mount 0 for a slot of 32 or more, else the unit's own mount
-        var (holder, local) = HudMounts.Resolve(world, unit, _mount);
+        var (holder, local) = OperatorSlots.Resolve(world, unit, _mount);
         var fireMode = HrotFireMode.Sight;
         float spread = 0f;
         if (!holder.IsNull && world.IsAlive(holder))

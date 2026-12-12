@@ -281,6 +281,13 @@ internal sealed class SeatDeviceStation
             return;
         }
 
+        // DD-037 / CE-11109: a WEAPON-SIGHT view (an RWS console) is HROT's own one function - the weapon's sight head (ShotOrigin.Eye on the roof) looking along the console's lay - never the console's pose in the cab
+        if (DeviceViews.WeaponSightPose(world, bound, out var sightEye, out var sightDir))
+        {
+            position = sightEye;
+            rotation = DeviceViews.LookRotation(sightDir);
+        }
+
         float fov = DeviceOptics.FovOf(world, bound);
         var sensor = DeviceSensors.TryViewOf(world, bound, out var mode) ? mode : ViewSensor.Eye;
         var now = new DeviceViewData(_boundId, new HrotVec3(position.X, position.Y, position.Z), new HrotQuat(rotation.X, rotation.Y, rotation.Z, rotation.W), fov,
