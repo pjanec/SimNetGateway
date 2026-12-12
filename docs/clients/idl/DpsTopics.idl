@@ -1399,6 +1399,14 @@ module SimNetGateway {
                 sequence<SimNetGateway::Protocol::DdsPlayer::HitMarkEntry, 24> Marks;
             };
 
+            @topic
+            @appendable
+            struct DoorState {
+                @key string<96> Key;
+                SimNetGateway::Protocol::DdsPlayer::DoorStateKind State;
+                double SimTime;
+            };
+
         };
     };
 };

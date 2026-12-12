@@ -330,3 +330,6 @@ public enum TrainingFlowState : byte
     TrainingFlowStateNone = 0, TrainingFlowStateIdle, TrainingFlowStateChoosing, TrainingFlowStateBriefing, TrainingFlowStateLoading, TrainingFlowStateWaitingLive, TrainingFlowStateSpawning, TrainingFlowStateRunning,
     TrainingFlowStateDebriefing, TrainingFlowStateSaving, TrainingFlowStateUnloading, TrainingFlowStateOnSite,
 }
+
+/// <summary>A door's state (DD-041). The producer's <c>TerrainDoorState</c>: Closed, Open, Locked (a closed door that will not open: draw it as Closed), Destroyed (breached: no leaf).</summary>
+public enum DoorStateKind : byte { DoorStateKindClosed = 0, DoorStateKindOpen, DoorStateKindLocked, DoorStateKindDestroyed }

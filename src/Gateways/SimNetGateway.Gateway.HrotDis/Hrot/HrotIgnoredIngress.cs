@@ -51,6 +51,7 @@ public sealed class HrotIgnoredIngress : IGatewayModule
         Ignored<HrotTargetHolesEnded>(),
         Ignored<HrotHitMarks>(),
         Ignored<HrotHitMarksEnded>(),
+        Ignored<HrotDoorState>(),   // doors are a client's (DD-041); DIS has no place for them
         Ignored<HrotMover>(),
         Ignored<HrotMoverRemoved>(),
         Ignored<HrotMoverTracks>(),

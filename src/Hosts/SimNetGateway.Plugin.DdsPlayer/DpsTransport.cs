@@ -326,6 +326,7 @@ public sealed class DpsTransport : IDisposable
             TargetState = Add(new DpsChannel<TargetState>(_participant, hold: Hold<TargetState>(DpsCountKind.Keyed, key: t => t.EntityId)));   // DD-039: state once on the world partition
             TargetHoles = Add(new DpsChannel<TargetHoles>(_participant, hold: Hold<TargetHoles>(DpsCountKind.Keyed, key: t => t.TargetId)));
             HitMarks = Add(new DpsChannel<HitMarks>(_participant, hold: Hold<HitMarks>(DpsCountKind.Keyed, key: h => h.EntityId)));
+            DoorState = Add(new DpsChannel<DoorState>(_participant, hold: Hold<DoorState>(DpsCountKind.Keyed, key: d => KeyHash(d.Key))));   // DD-041: state once on the world partition, keyed by the terrain's door key
             Mover = Add(new DpsChannel<Mover>(_participant, hold: Hold<Mover>(DpsCountKind.Keyed, key: m => m.MoverId)));
             MoverTracks = Add(new DpsChannel<MoverTracks>(_participant, hold: Hold<MoverTracks>(DpsCountKind.Event, 16)));
             TrafficLights = Add(new DpsChannel<TrafficLights>(_participant, hold: Hold<TrafficLights>(DpsCountKind.Keyed, key: t => t.SignalId)));
@@ -375,6 +376,21 @@ public sealed class DpsTransport : IDisposable
             Dispose();
             throw;
         }
+    }
+
+    /// <summary>The 64-bit FNV-1a hash of a string key (DD-041): the barrier's per-instance index is keyed by a long, a door's key is a string.</summary>
+    internal static long KeyHash(string? key)
+    {
+        ulong h = 14695981039346656037UL;
+        if (key is not null)
+        {
+            foreach (char c in key)
+            {
+                h = (h ^ c) * 1099511628211UL;
+            }
+        }
+
+        return (long)h;
     }
 
     private DpsHold<T>? Hold<T>(DpsCountKind kind, int depth = 0, Func<T, long>? key = null)
@@ -475,6 +491,7 @@ public sealed class DpsTransport : IDisposable
     internal DpsChannel<TargetState> TargetState { get; } = null!;
     internal DpsChannel<TargetHoles> TargetHoles { get; } = null!;
     internal DpsChannel<HitMarks> HitMarks { get; } = null!;
+    internal DpsChannel<DoorState> DoorState { get; } = null!;
 
     internal DpsChannel<Mover> Mover { get; } = null!;
 

@@ -2248,3 +2248,24 @@ public partial struct HitMarks
 }
 
 #endregion
+
+#region Doors (DD-041)
+
+/// <summary>
+/// The state of one door of the terrain's buildings (DD-041, R-169), keyed by the terrain's door key <c>&lt;terrain&gt;/&lt;building&gt;/&lt;doorId&gt;</c> (the key the client builds the door from). Sent ONLY for a door whose state differs from what the terrain
+/// says it starts in, and once more when it returns to that start state; a client that joins gets every changed door. A door never sent is in its terrain's initial state. Never disposed while the world lives. <see cref="DoorStateKind.DoorStateKindOpen"/>
+/// = the leaf swung open (the client picks the side and the angle), Locked = drawn as Closed, Destroyed = no leaf (a breach).
+/// </summary>
+[DpsRate(DpsRateClass.Discrete)]
+[DdsTopic(DpsProtocol.DoorState)]
+[DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.TransientLocal, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1)]
+[DdsManaged]
+public partial struct DoorState
+{
+    [DdsKey, MaxLength(96)] public string Key;
+    public DoorStateKind State;
+    /// <summary>The simulation time the gateway saw the state change.</summary>
+    public double SimTime;
+}
+
+#endregion

@@ -915,3 +915,9 @@ public readonly record struct HrotHitMarks(int Id, int NextSeq, IReadOnlyList<Hr
 
 /// <summary>The entity has no marks any more or is gone (DD-039): the side disposes them.</summary>
 public readonly record struct HrotHitMarksEnded(int Id) : IHrotToGatewayMessage;
+
+/// <summary>
+/// A terrain door's state (DD-041, T-096): <paramref name="Key"/> is the terrain's door key <c>&lt;terrain&gt;/&lt;building&gt;/&lt;doorId&gt;</c>; sent only when the live state differs from what was last sent (the terrain's initial state at the start of a world),
+/// so a door still in its initial state is never sent. <paramref name="SimTime"/> is the simulation time the change was seen.
+/// </summary>
+public readonly record struct HrotDoorState(string Key, HrotDoorStateKind State, double SimTime) : IHrotToGatewayMessage;

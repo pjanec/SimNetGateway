@@ -99,4 +99,13 @@ P-1 .. P-4 approved as proposed: *"door proposal accepted"* (R-169).
 
 ## 9. As-built notes
 
-(to fill)
+T-096 built DD-041 P-1 .. P-4 as designed (`review`). The class and sequence diagrams hold; where the build differs in a detail:
+
+| | as built |
+|---|---|
+| Topic | `DoorState { [key, 96] Key, DoorStateKind State, double SimTime }` in `DpsTopics.cs` (region "Doors (DD-041)"), appended last in `AllTopics` (R-133); QoS Reliable + TransientLocal keep-last 1, managed. The enum follows the file's naming convention: `DoorStateKindClosed = 0, Open, Locked, Destroyed` (the design wrote the short member names). The IDL snapshots are regenerated; DPS protocol 1.0 stays (an append). |
+| Pivot | `HrotDoorState(Key, HrotDoorStateKind, SimTime)` in the HROT contract (`HrotMessages.cs`, `HrotEnums.cs`); DIS ignores it (`HrotIgnoredIngress`). The enum is mapped by member NAME from HROT's `TerrainDoorState` through `PivotEnum` (a pair in `PivotEnumTests`). |
+| Gather | `DoorGather` (HrotHost), called from `EcsHrotAdapter.GatherEntities` after the building gather, cleared by `Reset`. Seam to the terrain: `world.GetSingletonManaged<TerrainWorld>().Doors` (the singleton `BuildingDamageGather` reads). Key to index map and the `byte[] sent` (initialised to `Initial`) are built when the world or the `TerrainWorld` instance changes. The query is `With<DoorState>().WithManaged<TerrainObjectKey>()`. To keep a steady gather free of string work, the door entity is cached per door (by entity index, checked by entity incl. generation); the key is read from the entity only when it is first seen or its slot was reused. A key the terrain does not list is ignored. 0 B per steady gather (rail). |
+| Plugin | `DpsDoorOutbound` (a new small module, R-003), port `dps.DoorState`, channel with a keyed hold. The barrier's per-instance index is keyed by a `long`, so the string key is hashed (64-bit FNV-1a, `DpsTransport.KeyHash`) for the hold only; the DDS key is the string. An empty key is not written; a key over 96 characters is cut. |
+| Deviation | none of substance. A door whose entity is gone sends nothing (it keeps its last state on the client): the design does not ask for a disposal (P-2 "never disposed while the world lives"). |
+

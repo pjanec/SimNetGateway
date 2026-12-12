@@ -505,6 +505,19 @@ HROT's marksmanship training (its design `docs/designs/training/DESIGN_Marksmans
 
 **Cluster.** `HitMarks` reach the brain node, where the gateway runs, today. `TargetHoles` and `TargetState` read HROT's `AimedShot` records and `TargetMechanism`, which the muscle node makes and writes: on a cluster (CGF + SimHost) they appear when HROT's CE-3519 and CE-11088 land; on the editor (all-in-one) they work now.
 
+## Doors (DD-041, T-096)
+
+The terrain's buildings carry doors; the client builds each door's opening and leaf from the same terrain export and knows each door by the terrain's key `<terrain>/<building>/<doorId>`. HROT keeps the live state of every door; the gateway sends it as state, on change.
+
+| Topic | Partition | What | When written |
+| --- | --- | --- | --- |
+| `DoorState` (key `Key`, a string of at most 96) | the world's | `State` (`DoorStateKindClosed`, `Open`, `Locked`, `Destroyed`) and `SimTime` (the sim second the gateway saw it change) | only when a door's state differs from what the gateway last sent; never disposed while the world lives |
+
+- **A door never sent is in its terrain's initial state** (the state the terrain export names for it): draw it as the terrain says. There are no door entities and no per-join flood of thousands of doors.
+- **A door that returns to its initial state is written once** with that state, so the client knows it is back. A late joiner gets every door that is not in its initial state (TransientLocal, keep-last 1 per key).
+- **A new world** (a scenario or terrain reload; the writer starts new instances) starts again from the terrain: forget the door states you held, then apply what arrives.
+- **Look (the client's, R-146):** `Open` = the leaf swung open (you pick the side, the angle and the animation), `Locked` = drawn as Closed (it will not open), `Destroyed` = no leaf (a breach). A key you do not know is ignored.
+
 ## Ambient traffic (SUMO cars and pedestrians)
 
 Unreal receives traffic as world-space movers: positions with altitude, headings, a short smooth track per mover. There is no road network and no SUMO code involved. The design is [DD-018 §3.6b](https://github.com/pjanec/SimNetGateway/blob/main/docs/design/DD-018-Dps-Round-2.md), built; the reference client's MoverPlayback is a working example of the delayed playback.
@@ -631,7 +644,7 @@ Every topic belongs to one rate class, stated on its C# type by the `[DpsRate]` 
 | Class | Changes | Topics | What a client does |
 | --- | --- | --- | --- |
 | Fixed | once per instance or type | `Entity`, `Appearance`, `TkbType`, `MunitionLook`, `Mover`, `ThermalModel`, `ThermalType` | Cache; never expect a re-send unless the thing itself changed |
-| Discrete | on events | `Session`, `EntityStatus`, `PersonState`, `VehicleLook`, `Animal`, `Round`, `Status`, `Exercise`, `BuildingDamage`, `GroundDamage`, `Carried`, `Cloud`, `Deck`, `Obstacle`, `FireSpots`, `GroundMarks`, `ThermalForcing`, `HeatDrivers`, `TargetState`, `TargetHoles`, `HitMarks`, `OwnUnit`, `PlayerSlot`, `TrafficLights`, `View`, `JoinRequest`, `Leave`, `GizmoView` | No continuous field: a value that moves over time is a start time + target + duration; animate it yourself |
+| Discrete | on events | `Session`, `EntityStatus`, `PersonState`, `VehicleLook`, `Animal`, `Round`, `Status`, `Exercise`, `BuildingDamage`, `GroundDamage`, `Carried`, `Cloud`, `Deck`, `Obstacle`, `DoorState`, `FireSpots`, `GroundMarks`, `ThermalForcing`, `HeatDrivers`, `TargetState`, `TargetHoles`, `HitMarks`, `OwnUnit`, `PlayerSlot`, `TrafficLights`, `View`, `JoinRequest`, `Leave`, `GizmoView` | No continuous field: a value that moves over time is a start time + target + duration; animate it yourself |
 | Continuous | by threshold plus a heartbeat | `EntityState`, `Articulation`, `PersonAim`, `MoverTracks`, `FlameJet`, `ControlFrame`, `GizmoFrame` | Small samples; extrapolate between them |
 | Event | as they happen | `Fire`, `Detonation`, `Effect`, `Impact`, `ManDowned`, `PlayerMessage` | A reader keeps up to 1024 samples |
 

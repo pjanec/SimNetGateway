@@ -44,6 +44,7 @@ internal sealed class DpsPorts
         TargetState = b.RequireOutbound<DpsItem<TargetState>>("dps.TargetState");
         TargetHoles = b.RequireOutbound<DpsItem<TargetHoles>>("dps.TargetHoles");
         HitMarks = b.RequireOutbound<DpsItem<HitMarks>>("dps.HitMarks");
+        DoorState = b.RequireOutbound<DpsItem<DoorState>>("dps.DoorState");
         Mover = b.RequireOutbound<DpsItem<Mover>>("dps.Mover");
         MoverTracks = b.RequireOutbound<DpsItem<MoverTracks>>("dps.MoverTracks");
         TrafficLights = b.RequireOutbound<DpsItem<TrafficLights>>("dps.TrafficLights");
@@ -118,6 +119,7 @@ internal sealed class DpsPorts
     public IOutboundChannel<DpsItem<TargetState>> TargetState { get; }
     public IOutboundChannel<DpsItem<TargetHoles>> TargetHoles { get; }
     public IOutboundChannel<DpsItem<HitMarks>> HitMarks { get; }
+    public IOutboundChannel<DpsItem<DoorState>> DoorState { get; }
 
     public IOutboundChannel<DpsItem<Mover>> Mover { get; }
 
@@ -193,6 +195,7 @@ internal sealed class DpsPorts
         b.BindOutbound<DpsItem<TargetState>>("dps.TargetState", t.TargetState);
         b.BindOutbound<DpsItem<TargetHoles>>("dps.TargetHoles", t.TargetHoles);
         b.BindOutbound<DpsItem<HitMarks>>("dps.HitMarks", t.HitMarks);
+        b.BindOutbound<DpsItem<DoorState>>("dps.DoorState", t.DoorState);
         b.BindOutbound<DpsItem<Mover>>("dps.Mover", t.Mover);
         b.BindOutbound<DpsItem<MoverTracks>>("dps.MoverTracks", t.MoverTracks);
         b.BindOutbound<DpsItem<TrafficLights>>("dps.TrafficLights", t.TrafficLights);

@@ -51,6 +51,7 @@ public class PivotEnumTests
         (typeof(Hrot.Look.Devices.SourceGlyph), typeof(HrotSourceGlyph)),
         (typeof(Fdp.Toolkit.Diagnostics.Gizmos.PanelButtonState), typeof(HrotPanelButtonState)),
         (typeof(Fdp.Toolkit.Physics.BodyParts.HitMarkKind), typeof(HrotHitMarkKind)),
+        (typeof(Fdp.Toolkit.Terrain.TerrainDoorState), typeof(HrotDoorStateKind)),
         (typeof(Hrot.Training.Station.TrainingFlowState), typeof(HrotTrainingFlowState)),
     ];
 

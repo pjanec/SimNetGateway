@@ -100,7 +100,7 @@ public class SeatSwitchTests
             Read<PossessRequestEvent>();
         }
 
-        public static PlayerControl Frame(uint seq, byte seat = 0, byte shot = 0, byte pick = 0, byte slot = 0, byte index = 0, byte ammo = 0, byte mount = 0) => PickupFixtures.Frame(seq, seat, shot, pick, slot, index, ammo, mount);
+        public static new PlayerControl Frame(uint seq, byte seat = 0, byte shot = 0, byte pick = 0, byte slot = 0, byte index = 0, byte ammo = 0, byte mount = 0) => PickupFixtures.Frame(seq, seat, shot, pick, slot, index, ammo, mount);
     }
 
     /// <summary>

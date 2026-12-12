@@ -328,7 +328,7 @@ public class PlayerStationDeployTests
             h.RunSteps(60);
             Assert.Equal((PlayerSlotState.Playing, PickupFixtures.GunnerId, station), (h.Seat(1).Slot.State, h.Seat(1).Slot.UnitId, h.Holder(PickupFixtures.GunnerId)));
             Assert.Equal(((byte)0, (byte)0), (h.Seat(1).Unit.Seat, h.Seat(1).Unit.SeatCount));   // on foot: in no vehicle
-            Assert.Equal(1, h.Seat(1).Unit.Ammo.Count);                                          // his own weapons, not the vehicle's
+            Assert.Single(h.Seat(1).Unit.Ammo);                                       // his own weapons, not the vehicle's
             h.Seat(1).Leave();                                                                    // Esc ends it
             h.Run(() => h.Seat(1).Slot.State != PlayerSlotState.Playing, "the seat left");
             h.RunSteps(10);

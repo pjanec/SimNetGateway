@@ -77,6 +77,7 @@ public static class DpsProtocol
     public const string TargetState = "DPS_TargetState";
     public const string TargetHoles = "DPS_TargetHoles";
     public const string HitMarks = "DPS_HitMarks";
+    public const string DoorState = "DPS_DoorState";
 
     /// <summary>Every topic name, in the order of DD-017 section 4.</summary>
     public static readonly IReadOnlyList<string> AllTopics =
@@ -90,7 +91,7 @@ public static class DpsProtocol
         Utterance, Report, Order, Ambience, Weather, GroundDamage, Carried, Cloud, Deck, Obstacle,
         DeviceList, DeviceView, DeviceHud, Laser,
         ThermalModel, ThermalType, ThermalForcing, HeatDrivers,
-        TargetState, TargetHoles, HitMarks,
+        TargetState, TargetHoles, HitMarks, DoorState,
     ];
 }
 

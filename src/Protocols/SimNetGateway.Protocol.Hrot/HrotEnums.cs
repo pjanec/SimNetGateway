@@ -279,6 +279,12 @@ public enum HrotTargetDownReason : byte
     None = 0, Hit, Timeout,
 }
 
+/// <summary>Mirrors the DPS <c>DoorStateKind</c> (T-096, DD-041): HROT's <c>TerrainDoorState</c>.</summary>
+public enum HrotDoorStateKind : byte
+{
+    Closed = 0, Open, Locked, Destroyed,
+}
+
 /// <summary>Mirrors the DPS <c>HitMarkKind</c> (T-091): HROT's <c>HitMarkKind</c>.</summary>
 public enum HrotHitMarkKind : byte
 {
