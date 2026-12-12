@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | in review (P-1 .. P-4) |
+| **Status** | approved (R-169, 2026-12-12) |
 | **Tasks** | T-096 |
 | **Rulings honoured** | R-133 (append-only), R-134 (HROT's rules live in HROT), R-146 (the client owns the look) |
 | **Date** | 2026-12-12 |
@@ -95,7 +95,7 @@ initial state is written once; a steady gather allocates 0 B and writes nothing;
 
 ## 8. Proposals
 
-P-1 .. P-4 above, awaiting approval.
+P-1 .. P-4 approved as proposed: *"door proposal accepted"* (R-169).
 
 ## 9. As-built notes
 
