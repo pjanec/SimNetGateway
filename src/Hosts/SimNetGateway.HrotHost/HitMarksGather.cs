@@ -45,7 +45,9 @@ internal sealed class HitMarksGather
         {
             if (ring.TryGet(seq, out byte part, out var local, out byte face, out var kind))
             {
-                marks[written++] = new HrotHitMark(seq, HudGather.BodyPartOf(part), local.X, local.Y, local.Z, face, PivotEnum<HrotHitMarkKind>.Of(kind));
+                var place = HitMarkPlace.Of(world, e, part, local, ring.BoxOf(seq));   // HROT's ONE rule: the plan the part belongs to, its frame and the point in metres there (CE-11113)
+                marks[written++] = new HrotHitMark(seq, PartOf(in place), local.X, local.Y, local.Z, face, PivotEnum<HrotHitMarkKind>.Of(kind),
+                    PivotEnum<HrotMarkFrame>.Of(place.Frame), place.Metres.X, place.Metres.Y, place.Metres.Z);
             }
         }
 
@@ -56,6 +58,31 @@ internal sealed class HitMarksGather
 
         inbound.Enqueue(new HrotHitMarks(id, ring.NextSeq, marks));
     }
+
+    /// <summary>The contract's part by the struck body's PLAN (T-099): a person's table only for a person; a part the plan does not have is Unknown, never a person name.</summary>
+    internal static HrotBodyPart PartOf(in HitMarkPlacement p) => p.Plan switch
+    {
+        BodyPlan.Person => HudGather.BodyPartOf(p.Part),
+        BodyPlan.TrackedVehicle or BodyPlan.WheeledVehicle => p.Part switch
+        {
+            VehiclePart.Hull => HrotBodyPart.VehicleHull, VehiclePart.Turret => HrotBodyPart.VehicleTurret, VehiclePart.Gun => HrotBodyPart.VehicleGun,
+            VehiclePart.RunningGearL => HrotBodyPart.VehicleRunningGearL, VehiclePart.RunningGearR => HrotBodyPart.VehicleRunningGearR, VehiclePart.Engine => HrotBodyPart.VehicleEngine,
+            _ => HrotBodyPart.Unknown,
+        },
+        BodyPlan.WeaponSystem => p.Part switch
+        {
+            WeaponPart.Mount => HrotBodyPart.WeaponMount, WeaponPart.Traverse => HrotBodyPart.WeaponTraverse, WeaponPart.Weapon => HrotBodyPart.WeaponWeapon,
+            _ => HrotBodyPart.Unknown,
+        },
+        BodyPlan.Rotorcraft or BodyPlan.FixedWing => p.Part switch
+        {
+            AircraftPart.Fuselage => HrotBodyPart.AircraftFuselage, AircraftPart.Cockpit => HrotBodyPart.AircraftCockpit, AircraftPart.Wing => HrotBodyPart.AircraftWing,
+            AircraftPart.Engine => HrotBodyPart.AircraftEngine, AircraftPart.Tail => HrotBodyPart.AircraftTail, AircraftPart.Turret => HrotBodyPart.AircraftTurret,
+            AircraftPart.Gun => HrotBodyPart.AircraftGun, AircraftPart.Stores => HrotBodyPart.AircraftStores,
+            _ => HrotBodyPart.Unknown,
+        },
+        _ => HrotBodyPart.Unknown,
+    };
 
     /// <summary>Entities not seen this frame are ended once.</summary>
     public void End(InMemoryInbound inbound) => _sent.End(inbound, Ended);

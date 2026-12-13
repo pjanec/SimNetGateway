@@ -7,6 +7,16 @@ namespace SimNetGateway.Protocol.Hrot;
 public enum HrotBodyPart : byte
 {
     Unknown = 0, Head, Torso, UpperArmL, ForearmL, UpperArmR, ForearmR, ThighL, ShinL, ThighR, ShinR,
+    // T-099 (DD-039 section 10): the parts of a ground vehicle, a weapon system and an aircraft, appended (the person parts above never move)
+    VehicleHull, VehicleTurret, VehicleGun, VehicleRunningGearL, VehicleRunningGearR, VehicleEngine,
+    WeaponMount, WeaponTraverse, WeaponWeapon,
+    AircraftFuselage, AircraftCockpit, AircraftWing, AircraftEngine, AircraftTail, AircraftTurret, AircraftGun, AircraftStores,
+}
+
+/// <summary>Mirrors the DPS <c>MarkFrame</c> (T-099): HROT's <c>MarkFrame</c>, the frame a mark's metre point is in.</summary>
+public enum HrotMarkFrame : byte
+{
+    Unknown = 0, Body, Turret, Gun,
 }
 
 /// <summary>Mirrors the DPS <c>MessageAddress</c> (T-080).</summary>

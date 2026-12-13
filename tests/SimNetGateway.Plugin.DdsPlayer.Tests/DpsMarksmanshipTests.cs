@@ -72,12 +72,39 @@ public class DpsMarksmanshipTests
         rig.Send(new HrotHitMarksEnded(3003));
     }
 
+    /// <summary>
+    /// T-099 (DD-039 section 10), over real DDS: a vehicle's marks arrive with the vehicle part names, the frame and the metre point (a turret mark in the Turret frame), a person's with Frame Unknown and 0; a reader that joins
+    /// AFTER the write gets the whole ring with the new fields (transient-local). 🔴 Mutations: the frame or the metres not copied.
+    /// </summary>
+    [Fact]
+    public void A_vehicles_marks_arrive_with_their_part_frame_and_metres_a_persons_do_not_and_a_late_joiner_gets_them_all()
+    {
+        uint domain = Watch.NewDomain();
+        using var rig = new Rig(domain);
+        rig.Send(new HrotHitMarks(3004, 3, [
+            new HrotHitMark(0, HrotBodyPart.VehicleTurret, 0.1f, -0.2f, 0.3f, 1, HrotHitMarkKind.Bullet, HrotMarkFrame.Turret, 0.5f, -1.25f, 0.75f),
+            new HrotHitMark(1, HrotBodyPart.VehicleEngine, 0f, 0.4f, 0f, 3, HrotHitMarkKind.Bullet, HrotMarkFrame.Body, -2.5f, 0.2f, 1.5f),
+            new HrotHitMark(2, HrotBodyPart.AircraftTail, 0f, 0f, 0f, 3, HrotHitMarkKind.Bullet, HrotMarkFrame.Body, -4f, 0f, 2f)]));
+        rig.Send(new HrotHitMarks(3005, 1, [new HrotHitMark(0, HrotBodyPart.Torso, 0.1f, 0.1f, 0.1f, 1, HrotHitMarkKind.Bullet)]));
+        using var late = new Watch.Watch<D.HitMarks>(domain, "station-1", h => h.EntityId.ToString());   // joins after the write
+        Assert.True(late.Until(w => w.Alive.ContainsKey("3004") && w.Alive.ContainsKey("3005")));
+        var v = late.Alive["3004"].Marks;
+        Assert.Equal(3, v.Count);
+        Assert.Equal((D.BodyPart.BodyPartVehicleTurret, D.MarkFrame.MarkFrameTurret, 0.5f, -1.25f, 0.75f), (v[0].Part, v[0].Frame, v[0].BodyX, v[0].BodyY, v[0].BodyZ));
+        Assert.Equal((D.BodyPart.BodyPartVehicleEngine, D.MarkFrame.MarkFrameBody, -2.5f), (v[1].Part, v[1].Frame, v[1].BodyX));
+        Assert.Equal((D.BodyPart.BodyPartAircraftTail, D.MarkFrame.MarkFrameBody), (v[2].Part, v[2].Frame));
+        var p = Assert.Single(late.Alive["3005"].Marks);
+        Assert.Equal((D.BodyPart.BodyPartTorso, D.MarkFrame.MarkFrameUnknown, 0f, 0f, 0f), (p.Part, p.Frame, p.BodyX, p.BodyY, p.BodyZ));
+    }
+
     [Fact]
     public void The_pivot_marksmanship_enums_mirror_the_contracts_member_for_member()
     {
         Assert.Equal(Enum.GetNames<HrotTargetKind>().Select(n => "TargetKind" + n), Enum.GetNames<D.TargetKind>());
         Assert.Equal(Enum.GetNames<HrotTargetDownReason>().Select(n => "TargetDownReason" + n), Enum.GetNames<D.TargetDownReason>());
         Assert.Equal(Enum.GetNames<HrotHitMarkKind>().Select(n => "HitMarkKind" + n), Enum.GetNames<D.HitMarkKind>());
+        Assert.Equal(Enum.GetNames<HrotBodyPart>().Select(n => "BodyPart" + n), Enum.GetNames<D.BodyPart>());
+        Assert.Equal(Enum.GetNames<HrotMarkFrame>().Select(n => "MarkFrame" + n), Enum.GetNames<D.MarkFrame>());
         Assert.Equal(Enum.GetNames<HrotTrainingFlowState>().Select(n => "TrainingFlowState" + n), Enum.GetNames<D.TrainingFlowState>());
     }
 

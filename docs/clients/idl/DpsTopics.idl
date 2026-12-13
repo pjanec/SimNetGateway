@@ -1389,6 +1389,10 @@ module SimNetGateway {
                 float Z;
                 octet Face;
                 SimNetGateway::Protocol::DdsPlayer::HitMarkKind Kind;
+                SimNetGateway::Protocol::DdsPlayer::MarkFrame Frame;
+                float BodyX;
+                float BodyY;
+                float BodyZ;
             };
 
             @topic

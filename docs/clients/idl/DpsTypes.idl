@@ -639,7 +639,32 @@ module SimNetGateway {
                 BodyPartThighL,
                 BodyPartShinL,
                 BodyPartThighR,
-                BodyPartShinR
+                BodyPartShinR,
+                BodyPartVehicleHull,
+                BodyPartVehicleTurret,
+                BodyPartVehicleGun,
+                BodyPartVehicleRunningGearL,
+                BodyPartVehicleRunningGearR,
+                BodyPartVehicleEngine,
+                BodyPartWeaponMount,
+                BodyPartWeaponTraverse,
+                BodyPartWeaponWeapon,
+                BodyPartAircraftFuselage,
+                BodyPartAircraftCockpit,
+                BodyPartAircraftWing,
+                BodyPartAircraftEngine,
+                BodyPartAircraftTail,
+                BodyPartAircraftTurret,
+                BodyPartAircraftGun,
+                BodyPartAircraftStores
+            };
+
+            @bit_bound(8)
+            enum MarkFrame {
+                MarkFrameUnknown,
+                MarkFrameBody,
+                MarkFrameTurret,
+                MarkFrameGun
             };
 
             @bit_bound(8)

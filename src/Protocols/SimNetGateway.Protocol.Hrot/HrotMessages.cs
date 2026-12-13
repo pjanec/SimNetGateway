@@ -907,8 +907,8 @@ public readonly record struct HrotTargetHoles(int Id, IReadOnlyList<HrotTargetHo
 /// <summary>The target has no holes any more (the records are gone) or left the world (DD-039): the side disposes its holes.</summary>
 public readonly record struct HrotTargetHolesEnded(int Id) : IHrotToGatewayMessage;
 
-/// <summary>One mark on a body (DD-039): HROT's ring entry with the point already un-quantised (-0.5 .. 0.5).</summary>
-public readonly record struct HrotHitMark(int Seq, HrotBodyPart Part, float X, float Y, float Z, byte Face, HrotHitMarkKind Kind);
+/// <summary>One mark on a body (DD-039): HROT's ring entry with the point already un-quantised (-0.5 .. 0.5). T-099: <paramref name="Part"/> is named by the struck body's plan (a person's, a vehicle's, a weapon system's, an aircraft's) and <paramref name="Frame"/> / <paramref name="BodyX"/>.. is the point in METRES in the frame the part moves with (HROT's <c>HitMarkPlace</c>); a person has Frame Unknown and 0.</summary>
+public readonly record struct HrotHitMark(int Seq, HrotBodyPart Part, float X, float Y, float Z, byte Face, HrotHitMarkKind Kind, HrotMarkFrame Frame = HrotMarkFrame.Unknown, float BodyX = 0f, float BodyY = 0f, float BodyZ = 0f);
 
 /// <summary>The marks on a body (DD-039): HROT's <c>HitMarks</c> ring, oldest first. Sent when its <c>NextSeq</c> changes and once when the entity is first seen.</summary>
 public readonly record struct HrotHitMarks(int Id, int NextSeq, IReadOnlyList<HrotHitMark> Marks) : IHrotToGatewayMessage;

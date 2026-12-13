@@ -47,6 +47,7 @@ public class MarksmanshipGatherTests
         Reg<AimedShot>(h);
         Reg<ScoringTarget>(h);
         Reg<HitMarks>(h);
+        Reg<global::CarKinem.Core.VehicleParams>(h);
         return h;
     }
 
@@ -420,12 +421,102 @@ public class MarksmanshipGatherTests
 
     // ---- HitMarks ------------------------------------------------------------------------------------------------------------
 
+    /// <summary>A real person for HROT's plan rule: a pedestrian (the class <c>PhysicsColliderReaders.IsPerson</c> reads).</summary>
+    private static Entity Man(Stage h, int id)
+    {
+        var e = h.AddHrotEntity(id, Vector3.Zero, tkb: 300);
+        h.World.AddComponent(e, new global::CarKinem.Core.VehicleParams { Class = global::CarKinem.Core.VehicleClass.Pedestrian });
+        return e;
+    }
+
+    private static HrotHitMarks MarksOf(Stage h, Entity e, int id)
+    {
+        var gather = new HitMarksGather();
+        var inbound = new InMemoryInbound(new SourceId(96), "test");
+        gather.Begin();
+        gather.Gather(h.World, e, id, inbound);
+        var sink = new Capture();
+        inbound.Drain(sink, int.MaxValue);
+        return Assert.Single(sink.Of<HrotHitMarks>());
+    }
+
+    private static readonly HashSet<HrotBodyPart> PersonParts = [HrotBodyPart.Head, HrotBodyPart.Torso, HrotBodyPart.UpperArmL, HrotBodyPart.ForearmL, HrotBodyPart.UpperArmR, HrotBodyPart.ForearmR, HrotBodyPart.ThighL, HrotBodyPart.ShinL, HrotBodyPart.ThighR, HrotBodyPart.ShinR];
+
+    /// <summary>
+    /// DD-039 section 10 (T-099, P-8; HROT CE-11113): over HROT's REAL rules on the real M1 tank and the real UH-60 - rounds fired through the real ray test and recorded in the ring - every mark of a vehicle is named by the
+    /// VEHICLE table (never a person's), carries the frame and the metre point HROT's <c>HitMarkPlace</c> gives, a turret mark is in the Turret frame; an aircraft's marks name aircraft parts; a person's marks are the person table with
+    /// Frame Unknown and 0 metres; a part the plan does not have is Unknown with Frame Unknown. 🔴 Mutations: the person table used for a vehicle (a hull is a thigh); the frame not forwarded; the metres not filled.
+    /// </summary>
+    [Fact]
+    public void A_vehicles_and_an_aircrafts_marks_are_named_by_their_plan_with_the_frame_and_the_metres_and_a_persons_are_unchanged()
+    {
+        using var h = Range();
+        var tkb = Hrot.Map.Common.HrotEnvironment.CreateTkb();
+        h.World.SetSingletonManaged<Fdp.Interfaces.ITkbDatabase>(tkb);
+        Reg<Fdp.Toolkit.Combat.Components.TurretPose>(h);
+        Reg<PartMetadata>(h);
+        foreach (var (id, type, expectTurret) in new[] { (3801, 100L, true), (3802, 400L, false) })
+        {
+            var e = h.AddHrotEntity(id, new Vector3(200, 80, 0), tkb: type);
+            h.World.SetComponent(e, new SimTransform { Position = new Vector3(200, 80, 0), Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 0.7f) });
+            var turret = TurretParts.Ensure(h.World, e, 0);
+            h.World.SetComponent(turret, new Fdp.Toolkit.Combat.Components.TurretPose { Azimuth = (Fdp.Core.Angle)1.0f, Elevation = default });
+            var shape = VehicleBody.Of(h.World, e)!;
+            var tf = h.World.GetComponentRO<SimTransform>(e);
+            var scratch = new BodyBox[VehicleBody.MaxBoxes];
+            var kinds = new HashSet<int>();
+            for (int az = 0; az < 360; az += 5)
+                for (float z = 0.3f; z < 4f; z += 0.5f)
+                {
+                    float a = az * MathF.PI / 180f;
+                    var from = tf.Position + new Vector3(MathF.Cos(a), MathF.Sin(a), 0f) * 25f + new Vector3(0, 0, z);
+                    if (BodyPartRay.TryHit(h.World, e, from, tf.Position + new Vector3(0, 0, z * 0.8f), scratch, out var hit, out _) && kinds.Add(hit.Part * 256 + hit.Box))   // one mark per part AND box: several boxes of a part are all struck
+                        HitMarksWriter.Mark(h.World, e, hit.Part, hit.LocalPoint, (byte)hit.Face, HitMarkKind.Bullet, hit.Box);
+                }
+
+            var sent = MarksOf(h, e, id);
+            Assert.NotEmpty(sent.Marks);
+            var ring = h.World.GetComponentRO<HitMarks>(e);
+            foreach (var m in sent.Marks)
+            {
+                Assert.True(ring.TryGet(m.Seq, out byte part, out var local, out _, out _));
+                var place = HitMarkPlace.Of(h.World, e, part, local, ring.BoxOf(m.Seq));   // the box the round entered, as the ring records it (CE-11113)
+                Assert.DoesNotContain(m.Part, PersonParts);                                                       // never a person's name on a vehicle or an aircraft
+                Assert.Equal(HitMarksGather.PartOf(in place), m.Part);
+                Assert.NotEqual(HrotBodyPart.Unknown, m.Part);
+                Assert.Equal((place.Frame == MarkFrame.Unknown ? HrotMarkFrame.Unknown : PivotEnum<HrotMarkFrame>.Of(place.Frame)), m.Frame);
+                Assert.Equal((place.Metres.X, place.Metres.Y, place.Metres.Z), (m.BodyX, m.BodyY, m.BodyZ));
+                Assert.NotEqual(HrotMarkFrame.Unknown, m.Frame);
+                if (part == VehiclePart.Turret && expectTurret) Assert.Equal(HrotMarkFrame.Turret, m.Frame);
+            }
+
+            if (expectTurret)
+            {
+                Assert.Contains(sent.Marks, m => m.Part == HrotBodyPart.VehicleHull);
+                Assert.Contains(sent.Marks, m => m.Part == HrotBodyPart.VehicleTurret);
+                Assert.Contains(sent.Marks, m => m.Part == HrotBodyPart.VehicleRunningGearL || m.Part == HrotBodyPart.VehicleRunningGearR);
+            }
+            else Assert.All(sent.Marks, m => Assert.StartsWith("Aircraft", m.Part.ToString(), StringComparison.Ordinal));
+
+            // a mark whose part id the plan does not have: Unknown, never a person's
+            HitMarksWriter.Mark(h.World, e, 9, new Vector3(0.1f, 0.1f, 0.1f), 1, HitMarkKind.Bullet);
+            var odd = MarksOf(h, e, id).Marks[^1];
+            Assert.Equal((HrotBodyPart.Unknown, HrotMarkFrame.Unknown, 0f), (odd.Part, odd.Frame, odd.BodyX));
+        }
+
+        var man = Man(h, 3803);
+        HitMarksWriter.Mark(h.World, man, PersonPart.Head, new Vector3(0.1f, -0.2f, 0.3f), 2, HitMarkKind.Bullet);
+        var person = Assert.Single(MarksOf(h, man, 3803).Marks);
+        Assert.Equal((HrotBodyPart.Head, HrotMarkFrame.Unknown, 0f, 0f, 0f), (person.Part, person.Frame, person.BodyX, person.BodyY, person.BodyZ));
+        Assert.Equal(0.1f, person.X, 3); Assert.Equal(-0.2f, person.Y, 3); Assert.Equal(0.3f, person.Z, 3);   // HROT's own quantised point, as before
+    }
+
     [Fact]
     public void The_marks_sent_equal_HROTs_ring_after_every_step_of_a_seeded_walk_and_a_steady_frame_allocates_nothing()
     {
         using var h = Range();
         var rnd = new Random(9103);
-        var bodies = new[] { (Id: 3601, E: h.AddHrotEntity(3601, Vector3.Zero, tkb: 300)), (Id: 3602, E: h.AddHrotEntity(3602, Vector3.Zero, tkb: 300)) };
+        var bodies = new[] { (Id: 3601, E: Man(h, 3601)), (Id: 3602, E: Man(h, 3602)) };
         var gather = new HitMarksGather();
         var inbound = new InMemoryInbound(new SourceId(97), "test");
         var held = new Dictionary<int, HrotHitMarks>();
@@ -516,7 +607,7 @@ public class MarksmanshipGatherTests
         using var h = Range();
         var t = Target(h, 3701);
         h.World.AddComponent(t, Mech(TargetMechanism.PopUp, true, 3.0, 1, TargetMechanism.NoReason, true));
-        var man = h.AddHrotEntity(3702, Vector3.Zero, tkb: 300);
+        var man = Man(h, 3702);
         Shot(h, t, man, 1.0, AimedShotOutcome.Hit, 10, 20, 0, 10);
         HitMarksWriter.Mark(h.World, man, PersonPart.Torso, new Vector3(0.1f, 0.2f, -0.3f), 1, HitMarkKind.Bullet);
 

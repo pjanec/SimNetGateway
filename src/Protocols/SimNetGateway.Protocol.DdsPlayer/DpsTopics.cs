@@ -2217,7 +2217,7 @@ public partial struct TargetHoles
     [DdsBound(64)] public List<TargetHole> Holes;
 }
 
-/// <summary>One mark on a body (DD-039): the part, the point inside the part's box, the face it entered by and what made it.</summary>
+/// <summary>One mark on a body (DD-039): the part, the point inside the part's box, the face it entered by and what made it. T-099: the part is named by the struck body's kind (a person's, a vehicle's, a weapon system's, an aircraft's) and the point is also given in metres in the frame the part moves with.</summary>
 [DdsStruct]
 [DdsManaged]
 public partial struct HitMarkEntry
@@ -2230,6 +2230,10 @@ public partial struct HitMarkEntry
     /// <summary>The face of the part the round entered by (the producer's face number).</summary>
     public byte Face;
     public HitMarkKind Kind;
+    /// <summary>T-099: the frame <see cref="BodyX"/> .. is in (Unknown for a man, whose marks follow his parts by <see cref="X"/>).</summary>
+    public MarkFrame Frame;
+    /// <summary>T-099: the point in METRES in <see cref="Frame"/>: put the hole there on your mesh in that frame (a turret's hole turns with the turret).</summary>
+    public float BodyX, BodyY, BodyZ;
 }
 
 /// <summary>

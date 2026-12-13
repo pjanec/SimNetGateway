@@ -82,7 +82,8 @@ public sealed class DpsMarksmanshipOutbound : IGatewayModule
         for (int i = 0; i < n; i++)
         {
             var k = m.Marks[i];
-            marks.Add(new D.HitMarkEntry { Seq = k.Seq, Part = (D.BodyPart)(byte)k.Part, X = k.X, Y = k.Y, Z = k.Z, Face = k.Face, Kind = (D.HitMarkKind)(byte)k.Kind });
+            marks.Add(new D.HitMarkEntry { Seq = k.Seq, Part = (D.BodyPart)(byte)k.Part, X = k.X, Y = k.Y, Z = k.Z, Face = k.Face, Kind = (D.HitMarkKind)(byte)k.Kind,
+                Frame = (D.MarkFrame)(byte)k.Frame, BodyX = k.BodyX, BodyY = k.BodyY, BodyZ = k.BodyZ });
         }
 
         _ports.HitMarks.Send(new DpsItem<D.HitMarks>(new D.HitMarks { EntityId = m.Id, NextSeq = m.NextSeq, Marks = marks }));

@@ -237,12 +237,20 @@ public enum UseVerb : byte
     UseVerbDrive, UseVerbPilot, UseVerbBoard, UseVerbMan, UseVerbGetOut, UseVerbTake, UseVerbPickUpRound, UseVerbDrop,
 }
 
-/// <summary>The part of a man's body a hit landed on; Unknown = not stated or a part this contract does not name.</summary>
+/// <summary>The part of a body a hit landed on (a man's, and from T-099 a vehicle's, weapon system's or aircraft's); Unknown = not stated or a part this contract does not name.</summary>
 public enum BodyPart : byte
 {
     BodyPartUnknown = 0, BodyPartHead, BodyPartTorso, BodyPartUpperArmL, BodyPartForearmL, BodyPartUpperArmR, BodyPartForearmR,
     BodyPartThighL, BodyPartShinL, BodyPartThighR, BodyPartShinR,
+    // T-099 (DD-039 section 10): a vehicle's, weapon system's and aircraft's parts, appended; the struck body's kind says which table a part is from
+    BodyPartVehicleHull, BodyPartVehicleTurret, BodyPartVehicleGun, BodyPartVehicleRunningGearL, BodyPartVehicleRunningGearR, BodyPartVehicleEngine,
+    BodyPartWeaponMount, BodyPartWeaponTraverse, BodyPartWeaponWeapon,
+    BodyPartAircraftFuselage, BodyPartAircraftCockpit, BodyPartAircraftWing, BodyPartAircraftEngine, BodyPartAircraftTail, BodyPartAircraftTurret, BodyPartAircraftGun, BodyPartAircraftStores,
 }
+
+/// <summary>The frame a hit mark's metre point (<c>BodyX/Y/Z</c>) is in (T-099): Unknown = no metre point (a person's marks, or a part the plan does not have); Body = the body's own frame (x forward, y left, z up, origin at its position);
+/// Turret = the turret's frame at zero traverse (the body's axes, origin on the turret's pivot); Gun = the gun's frame at zero traverse and elevation (the body's axes, origin on its trunnion).</summary>
+public enum MarkFrame : byte { MarkFrameUnknown = 0, MarkFrameBody, MarkFrameTurret, MarkFrameGun }
 
 /// <summary>How fast a walking unit moves on the forward axis: Walk = at most the unit's walking speed, Run = up to its top speed; Unknown = not stated.</summary>
 public enum Gait : byte { GaitUnknown = 0, GaitWalk, GaitRun }
