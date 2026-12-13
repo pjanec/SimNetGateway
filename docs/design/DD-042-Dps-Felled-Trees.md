@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | in review (P-1 .. P-6; rev 2 2026-12-13: the fall's time and direction from HROT, the stump) |
+| **Status** | ⏸ DEFERRED (user 2026-12-13: "keep it as tracked items for later please") - in review, not approved (P-1 .. P-6; rev 2 2026-12-13: the fall's time and direction from HROT, the stump) |
 | **Tasks** | T-098 |
 | **Rulings honoured** | R-133 (append-only), R-134 (HROT's rules live in HROT), R-146 (the client owns the look), R-157 (one HROT rule per derived fact) |
 | **Date** | 2026-12-13 |
