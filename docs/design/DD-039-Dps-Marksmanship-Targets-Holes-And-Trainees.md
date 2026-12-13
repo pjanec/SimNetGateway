@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | built (T-091, in review; as-built in §9); approved R-165; P-7 revised by the user: the brain node is required (§6a); HROT prerequisites with backend (CE-3519, CE-11088), and a third one found in the build: the editor must hand its `TrainingSeats` to a node extension (§9, item 6) |
-| **Tasks** | T-091 |
+| **Tasks** | T-091; T-099 (section 10, vehicle and aircraft marks) |
 | **Rulings honoured** | R-133 (append-only), R-128 (BCL-only `Hrot*` messages), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact), R-164 (holes are state), R-165 (approved; the brain node and the editor both) |
 | **Related** | HROT `docs/designs/training/DESIGN_Marksmanship_Training.md` — §15 the scoring face (B-2, types 2023–2027), §16 the per-shot record `AimedShot` (B-3), §17 pop-up targets `TargetMechanism` (B-4), §5b / §5d HROT's own drawing of faces and holes · HROT `DESIGN_Training_Stations_And_Equipment.md` §10–§11 (check-in, the trainee's deploy request), §19 (TST-7 / TST-8) · HROT `DESIGN_Trainee_Training_And_Assessment.md` §19a.6 (the non-UI station core) · HROT `docs/designs/hit-location/DESIGN_Body_Parts_And_Hit_Location.md` HL-8 (`HitMarks`) · DD-017 / DD-023 (seats, the deploy flow) · DD-018 3.2 (`TkbType`) · DD-037 (devices: the rifle device's sight) |
 | **Date** | 2026-12-03 |
@@ -284,4 +284,47 @@ flowchart LR
 | 6 | ⛔ **HROT prerequisite found: the editor's `TrainingSeats` cannot be reached from a node extension** | measured (HROT `644bff496`): `HrotNodeContext` has no training member, `NodeExtensionContext` neither; the editor builds its `TrainingStationCore` inside `EditorSubsystem` (internal property `TrainingCore`, public `TrainingSeats` on the subsystem, not on the context) and only `CgfSubsystem` offers it (`IProvidesTrainingStation`, found by the cluster runner). No precedent for the gateway to copy. The gateway side is built behind `HrotServices.TrainingSeats` and `GatewayCapability` looks for a world managed singleton of `TrainingSeats`, which HROT does not register yet: **one line in `EditorSubsystem` (after `BuildTrainingCore`: `world.SetSingletonManaged(TrainingCore.Seats)`), or a `TrainingSeats` provider on `HrotNodeContext`**, and a trainee seat works on the editor; on a CGF node `IProvidesTrainingStation` would be the route. Until then a configured trainee seat stays Waiting with the reason "this node has no training seats". The flow itself is proven against HROT's REAL `TrainingComposition`, `TrainingSeats`, `TrainingFlow`, `DeployProcessorSystem` + `TrainingGate` and `PossessionSystem` over a NAS seeded from HROT's `training/` (see 7). No second training flow was written |
 | 7 | tests | `MarksmanshipGatherTests` (seeded walks, brute-force holes, HROT's ring, 0 B, epoch, adapter wiring, the type records), `TraineeStationTests` (real HROT training composition: station `seat + 1` bound to the desk, a check-in at the desk leads to a deploy request with `TraineeOf` (trainee, check-in) and a Playing slot naming him, a seat without a desk unchanged, no seats says so, a boundary closes HROT's station), plugin and contract tests (`DpsMarksmanshipTests`, `DpsMarksmanshipTopicTests`, profile / contract lists, `PivotEnumTests` rows). Not run here: the client-side reference check of section 7 and the acceptance with Unreal (`mk-popup`, `mk-grouping-25`), which need the client and the muscle node |
 | 8 | **pin bump** (`644bff496`) | two things fixed, both in tests: `DeployProcessorSystem.RoleSpawner` gained `int preAllocatedNetId = 0` (the test spawner in `PlayerStationDeployTests` takes it and uses it, as the editor's creation path does); a device HUD run now contains a `SpatialAnchor` (a meta primitive that is never drawn): `DeviceStationTests.AssertHudIsTheRun` accepts HROT's own `PrimitiveKind.IsMeta` shapes as "nothing dropped". No product code changed for either |
+
+## 10. Marks on vehicles and aircraft (T-099, P-8, R-171, 2026-12-13)
+
+**Why.** Unreal wants bullet holes on cars that survive a late join and a replay jump. Measured: HROT already writes `HitMarks` for every struck body that has parts: persons, ground vehicles (`VehiclePart`: Hull, Turret, Gun, RunningGearL/R, Engine), weapon systems (`WeaponPart`) and aircraft (`AircraftPart`) - `RaycastSolverSystem.cs:278-289` sets the part, `HitResolutionSystem.cs:201` writes the mark. The gateway sends the ring (`HitMarksGather`) but names every part through the PERSON table (`HudGather.BodyPartOf`), so a hull hit (vehicle part 0) goes out as ThighL and an engine hit (5) as Head. The DD-039 statement "the producer draws marks on persons only" was about HROT's drawing, not its ring.
+
+```mermaid
+flowchart LR
+    RS["RaycastSolverSystem (part per body plan)"] --> HR["HitResolutionSystem"] --> HM["HitMarks ring (part, point in part box)"]
+    HM --> HMG["HitMarksGather"]
+    BP["HROT rule: HitMarkPlace (plan + part -> BodyPart name, frame, metres)"] --> HMG
+    HMG --> MO["DpsMarksmanshipOutbound"] --> T["HitMarks topic: + plan-correct Part, Frame, BodyX/Y/Z"]
+```
+
+*What the picture shows that the prose cannot: the naming and the metres come from ONE HROT rule beside the parts' own geometry, not from a gateway table (R-157).*
+
+```mermaid
+classDiagram
+    class HitMarkEntry {
+      <<DPS struct, appended>>
+      int Seq
+      BodyPart Part
+      float X, Y, Z
+      byte Face
+      HitMarkKind Kind
+      MarkFrame Frame
+      float BodyX, BodyY, BodyZ
+    }
+    class MarkFrame { <<enum, new>> Unknown, Body, Turret, Gun }
+    class BodyPart { <<enum, appended>> ...ShinR, VehicleHull, VehicleTurret, VehicleGun, VehicleRunningGearL, VehicleRunningGearR, VehicleEngine, WeaponMount, WeaponTraverse, WeaponWeapon, AircraftFuselage, AircraftCockpit, AircraftWing, AircraftEngine, AircraftTail, AircraftTurret, AircraftGun, AircraftStores }
+    HitMarkEntry --> MarkFrame
+    HitMarkEntry --> BodyPart
+```
+
+| # | Decision | Rejected (one line each) |
+|---|---|---|
+| P-8a | `BodyPart` gets the vehicle, weapon-system and aircraft parts APPENDED (R-133); the part is named by the struck entity's body plan, from a HROT rule (one place that knows plan + part id -> name) | numbering parts per plan with one shared byte: the client cannot tell a hull from a thigh |
+| P-8b | each mark ALSO carries the point in metres, `BodyX/Y/Z`, in the frame the part moves with (`Frame`: Body = the vehicle's own frame, x forward, y left, z up, origin at its position; Turret / Gun = that part's frame at zero traverse and elevation, so the hole turns with the turret), from HROT's own part geometry (`VehicleBody` / the aircraft and weapon kits) | the part-box point only: the client would need HROT's kit boxes, which are not on the wire, and its own mesh differs anyway |
+| P-8c | a person keeps `Frame` Unknown and `BodyX/Y/Z` 0 - his marks follow his animated parts by the part-box point, as built | a body-frame point for a person: wrong as soon as he moves a limb |
+| P-8d | no new topic and no new rate: the same `HitMarks` state topic, the same last-24 ring, the same "sent on change, once for a late joiner, disposed with the entity" | a separate VehicleHoles topic: two topics for one concept |
+
+**Edge cases.** A mark whose part id is out of range for its plan: `Part` Unknown, `Frame` Unknown (never a person name). A vehicle whose type has no kit (no `VehicleBody`): its ring is empty in HROT already (no part is hit), so nothing changes. An embarked weapon system is not hit by part (HROT) - unchanged. A turret mark uses the frame at zero traverse so a client that rotates its turret mesh keeps the hole on it.
+
+**Tests (T-099).** Over HROT's real rules: a hull, an engine, a turret and a running-gear hit on a real vehicle type each arrive with the vehicle part name, `Frame` and a metre point inside that part's box (as HROT's geometry places it) - and never as a person part; a person's mark is unchanged (`Frame` Unknown); an aircraft hit names an aircraft part; a late joiner gets the ring; topic, contract, IDL and pivot-enum rows. Mutations: the person table used for a vehicle; the turret frame ignored; the metre point not filled.
 
