@@ -144,6 +144,10 @@ public class ProfileTests
             new HrotHitMarks(1, 1, [new HrotHitMark(0, HrotBodyPart.Torso, 0.1f, 0f, -0.2f, 1, HrotHitMarkKind.Bullet)]),
             new HrotHitMarksEnded(1),
             new HrotDoorState("range/H1/d1", HrotDoorStateKind.Open, 2.5),
+            new HrotTerrainPart("g/0", HrotTerrainPartKind.Wall, [new HrotVec3(0, 0, 0), new HrotVec3(5, 0, 0)], false, 1f, 0.6f, 0f, 0, "sandbags", "", "", 0f, 0f, 0f, ""),
+            new HrotTerrainPartRemoved("g/0"),
+            new HrotHeightPatch("g/1#0", 0, 0, 1f, 1, 1, [0f], [255]),
+            new HrotHeightPatchRemoved("g/1#0"),
             new HrotMover(1, HrotMoverKind.Car, 8851, 0xFF, 0, 4f, 2f, HrotMoverSource.Sumo),
             new HrotMoverRemoved(1),
             new HrotMoverTracks(1.0, []),
@@ -218,6 +222,10 @@ public class ProfileTests
                 case HrotHitMarks m: h.HrotStep(m); break;
                 case HrotHitMarksEnded m: h.HrotStep(m); break;
                 case HrotDoorState m: h.HrotStep(m); break;
+                case HrotTerrainPart m: h.HrotStep(m); break;
+                case HrotTerrainPartRemoved m: h.HrotStep(m); break;
+                case HrotHeightPatch m: h.HrotStep(m); break;
+                case HrotHeightPatchRemoved m: h.HrotStep(m); break;
                 case HrotObstacle m: h.HrotStep(m); break;
                 case HrotObstacleEnded m: h.HrotStep(m); break;
                 case HrotMover m: h.HrotStep(m); break;

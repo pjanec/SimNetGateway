@@ -921,3 +921,19 @@ public readonly record struct HrotHitMarksEnded(int Id) : IHrotToGatewayMessage;
 /// so a door still in its initial state is never sent. <paramref name="SimTime"/> is the simulation time the change was seen.
 /// </summary>
 public readonly record struct HrotDoorState(string Key, HrotDoorStateKind State, double SimTime) : IHrotToGatewayMessage;
+
+/// <summary>
+/// One part of a scenario's own terrain (DD-036, T-087): HROT's <c>ScenarioTerrain.PartsOf</c>, field for field. <paramref name="Points"/> are a line's vertices, a ring, a slab's corners (Z = above the ground when
+/// <paramref name="GroundRelative"/>) or a tree's point, in the simulation frame. Sent when it first appears and when it changes; <see cref="HrotTerrainPartRemoved"/> when it goes.
+/// </summary>
+public readonly record struct HrotTerrainPart(string Label, HrotTerrainPartKind Kind, IReadOnlyList<HrotVec3> Points, bool GroundRelative, float Height, float Thickness, float BaseZ, int Floors, string Material,
+    string Template, string Structure, float Density, float Canopy, float WaterLevel, string Target) : IHrotToGatewayMessage;
+
+/// <summary>A scenario part is gone (the editor deleted or moved its feature, DD-036): the side disposes it.</summary>
+public readonly record struct HrotTerrainPartRemoved(string Label) : IHrotToGatewayMessage;
+
+/// <summary>One tile of the scenario's reshaped ground (DD-036, T-087): HROT's <c>ScenarioTerrain.HeightPatches</c> - the merged grid's heights and the dug soil (0 .. 255) per sample, row by row.</summary>
+public readonly record struct HrotHeightPatch(string PatchId, double OriginX, double OriginY, float Cell, int Columns, int Rows, IReadOnlyList<float> Heights, IReadOnlyList<byte> Soil) : IHrotToGatewayMessage;
+
+/// <summary>A height patch is gone (its shape was edited away, DD-036): the side disposes it.</summary>
+public readonly record struct HrotHeightPatchRemoved(string PatchId) : IHrotToGatewayMessage;

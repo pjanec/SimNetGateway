@@ -333,3 +333,11 @@ public enum TrainingFlowState : byte
 
 /// <summary>A door's state (DD-041). The producer's <c>TerrainDoorState</c>: Closed, Open, Locked (a closed door that will not open: draw it as Closed), Destroyed (breached: no leaf).</summary>
 public enum DoorStateKind : byte { DoorStateKindClosed = 0, DoorStateKindOpen, DoorStateKindLocked, DoorStateKindDestroyed }
+
+/// <summary>What a scenario terrain part is (DD-036, T-087): the world file's feature kinds, expanded. Appendable.</summary>
+public enum TerrainPartKind : byte
+{
+    TerrainPartKindUnknown = 0, TerrainPartKindWall, TerrainPartKindFence, TerrainPartKindWater, TerrainPartKindForest, TerrainPartKindScrub, TerrainPartKindOpen,
+    TerrainPartKindSlab, TerrainPartKindRamp, TerrainPartKindBuilding, TerrainPartKindTree, TerrainPartKindRemovedBuilding,
+}
+

@@ -79,6 +79,7 @@ public sealed class EcsHrotAdapter
     private readonly TargetHolesGather _targetHoles = new();
     private readonly HitMarksGather _hitMarks = new();
     private readonly DoorGather _doors = new();
+    private readonly TerrainPartGather _terrainParts = new();
     private readonly TrafficGather _traffic = new();
     private readonly TkbGather _types = new();
     private readonly AnimalGather _animals = new();
@@ -341,6 +342,7 @@ public sealed class EcsHrotAdapter
         _lasers.Gather(world, inbound, now);   // DD-037: the lasers that are on, with HROT's per-sensor intensities
         _lasers.End(inbound);
         _buildings.Gather(world, inbound);
+        _terrainParts.Gather(world, inbound);   // DD-036: the scenario's own terrain, sent once per world and again when the overlay changed
         _doors.Gather(world, inbound, simTime);   // DD-041: a terrain door whose state differs from what was sent (its initial one at the start of a world)
         _craters.Gather(world, inbound);
         _traffic.Gather(world, inbound, simTime, _types);
@@ -992,6 +994,7 @@ public sealed class EcsHrotAdapter
         _targetHoles.Clear();
         _hitMarks.Clear();
         _doors.Clear();   // a new world starts again from the terrain (DD-041)
+        _terrainParts.Clear();   // … and sends its scenario's parts again (DD-036)
         _thermalModel.Clear();
         _traffic.Clear();
         _types.Clear();

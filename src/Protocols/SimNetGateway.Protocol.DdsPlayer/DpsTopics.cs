@@ -2269,3 +2269,54 @@ public partial struct DoorState
 }
 
 #endregion
+
+#region A scenario's own terrain (DD-036)
+
+/// <summary>
+/// One PART of the scenario's own terrain (DD-036, T-087, R-170), the world file's feature typed: a wall or fence line, a water / forest / scrub / open area, a bridge's slab or ramp, a house, a tree, a clutter
+/// prism, or the removal of a BASE building - keyed by its stable <see cref="Label"/> (<c>&lt;entity guid&gt;/&lt;i&gt;</c>, the key a <see cref="BuildingDamage"/> breach names). X and Y are the simulation frame; Z is
+/// absolute, or the height above the ground under that point when <see cref="GroundRelative"/> (a deck, DD-035). <see cref="WaterLevel"/> is the simulation's level (the lowest ground round the water's edge, a little below
+/// the bank): draw the flat surface there; water never lowers the ground. Written once per world and again when the part changes; disposed when the part goes (an editor moved or deleted its feature). Only the
+/// SCENARIO's parts are sent, never the base terrain's. A line or ring longer than 256 points arrives as consecutive instances <c>&lt;label&gt;#k</c> (a line overlapping by one vertex): join them by the stem.
+/// </summary>
+[DpsRate(DpsRateClass.Discrete)]
+[DdsTopic(DpsProtocol.TerrainPart)]
+[DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.TransientLocal, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1)]
+[DdsManaged]
+public partial struct TerrainPart
+{
+    [DdsKey, MaxLength(96)] public string Label;
+    public TerrainPartKind Kind;
+    public bool GroundRelative;
+    [DdsBound(256)] public List<Vec3d> Points;
+    public float Height, Thickness, BaseZ;
+    public int Floors;
+    [MaxLength(32)] public string Material;
+    [MaxLength(64)] public string Template;
+    [MaxLength(96)] public string Structure;
+    public float Density, Canopy, WaterLevel;
+    [MaxLength(96)] public string Target;
+}
+
+/// <summary>
+/// One tile of the ground the scenario RESHAPED (DD-036 P-5, P-9), as the simulation resolves it: <see cref="Heights"/> are the merged ground's heights (m) on the terrain's own grid, row by row from the south-west sample
+/// (<see cref="Columns"/> x <see cref="Rows"/>, at most 64 x 64, <see cref="Cell"/> m apart starting at <see cref="OriginX"/>, <see cref="OriginY"/>); lay them over the base heights. <see cref="Soil"/> is how bare the
+/// ground is at each sample, 0 (untouched) .. 255 (dug soil): a trench's or foxhole's footprint and spoil, a lowered area's cut, a crater's bowl and rim - blend the ground colour to soil by it (the simulation's own map does).
+/// A crater of <see cref="GroundDamage"/> is ALWAYS dug soil (its bowl and rim), whether or not a patch covers it. Written once per world and again when the shape is edited; disposed when it goes.
+/// </summary>
+[DpsRate(DpsRateClass.Discrete)]
+[DdsTopic(DpsProtocol.HeightPatch)]
+[DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.TransientLocal, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1)]
+[DdsManaged]
+public partial struct HeightPatch
+{
+    [DdsKey, MaxLength(96)] public string PatchId;
+    public double OriginX, OriginY;
+    public float Cell;
+    public int Columns, Rows;
+    [DdsBound(4096)] public List<float> Heights;
+    [DdsBound(4096)] public List<byte> Soil;
+}
+
+#endregion
+

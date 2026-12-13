@@ -862,6 +862,22 @@ module SimNetGateway {
                 DoorStateKindDestroyed
             };
 
+            @bit_bound(8)
+            enum TerrainPartKind {
+                TerrainPartKindUnknown,
+                TerrainPartKindWall,
+                TerrainPartKindFence,
+                TerrainPartKindWater,
+                TerrainPartKindForest,
+                TerrainPartKindScrub,
+                TerrainPartKindOpen,
+                TerrainPartKindSlab,
+                TerrainPartKindRamp,
+                TerrainPartKindBuilding,
+                TerrainPartKindTree,
+                TerrainPartKindRemovedBuilding
+            };
+
         };
     };
 };

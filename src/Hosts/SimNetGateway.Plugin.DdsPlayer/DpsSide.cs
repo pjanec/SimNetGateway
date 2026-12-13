@@ -98,6 +98,7 @@ public sealed class DpsSide : IProtocolSide
         c.Builder.AddModule(new DpsThermalOutbound(ports));
         c.Builder.AddModule(new DpsMarksmanshipOutbound(ports));
         c.Builder.AddModule(new DpsDoorOutbound(ports));
+        c.Builder.AddModule(new DpsTerrainOutbound(ports));
         c.Builder.AddModule(new DpsTrafficOutbound(ports));
         c.Builder.AddModule(new DpsViewOutbound((DpsSettings)settings, ports));
         c.Builder.AddModule(new DpsStatusOutbound(ports));

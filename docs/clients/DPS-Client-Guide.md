@@ -505,6 +505,22 @@ HROT's marksmanship training (its design `docs/designs/training/DESIGN_Marksmans
 
 **Cluster.** `HitMarks` reach the brain node, where the gateway runs, today. `TargetHoles` and `TargetState` read HROT's `AimedShot` records and `TargetMechanism`, which the muscle node makes and writes: on a cluster (CGF + SimHost) they appear when HROT's CE-3519 and CE-11088 land; on the editor (all-in-one) they work now.
 
+## A scenario's own terrain: parts, reshaped ground and dug soil (DD-036, T-087)
+
+The terrain you build your level from is the BASE terrain. A scenario can add terrain of its own - walls, fences, hedges, water, woods, a bridge, houses, trees, clutter, the removal of a base building, and reshaped ground (a ditch, a foxhole, a lowered area, a hill). The simulation expands these into PARTS and a resolved HEIGHT GRID; the gateway sends what the scenario ADDS, never the base's, and never the feature the author drew: you draw the parts, you do not re-expand anything.
+
+| Topic | Partition | What | When written |
+| --- | --- | --- | --- |
+| `TerrainPart` (key `Label`, at most 96) | the world's | one part: `Kind` (`TerrainPartKindWall`, `Fence`, `Water`, `Forest`, `Scrub`, `Open`, `Slab`, `Ramp`, `Building`, `Tree`, `RemovedBuilding`), `Points`, `GroundRelative`, `Height`, `Thickness`, `BaseZ`, `Floors`, `Material`, `Template`, `Structure`, `Density`, `Canopy`, `WaterLevel`, `Target` | once per world, again when the part changes (the editor moved it); disposed when it goes |
+| `HeightPatch` (key `PatchId`, at most 96) | the world's | one tile of reshaped ground: `OriginX`, `OriginY`, `Cell`, `Columns` x `Rows` (at most 64 x 64), `Heights` (m, row by row from the south-west), `Soil` (0 .. 255 per sample) | as above |
+
+- **Parts.** `Points` are the simulation frame (X east, Y north); Z is absolute, or the height ABOVE THE GROUND under that point when `GroundRelative` (a bridge's slab and ramps, as `Deck`). A line (`Wall`, `Fence`, `Tree` = one point) is its vertices; an area is its ring (the closing vertex is not repeated). `Height` and `Thickness` are a wall's; `Material` is the producer's word (`sandbags`, `concrete`, `hedge`, ...) - the look is yours (R-146). A `Building` with a `Template` is a house (its footprint is `Points`, `BaseZ`, `Floors`); with no template it is an extruded footprint of `Height` and `Material` (a clutter prism). `RemovedBuilding`: hide the BASE building named by `Target`; its `Points` are its footprint. `Structure` names the parts of one bridge. Only the scenario's parts arrive: a base part is never sent. A line or ring of more than 256 points arrives as consecutive instances `<label>#k` (a line overlapping by one vertex): join them by the stem.
+- **Water.** `WaterLevel` is the simulation's own: the lowest ground height round the water's edge, a little below the bank. Draw the flat surface at that Z. Water does NOT lower the ground; the simulation cuts the ground out under it.
+- **A breach of a wall** still arrives as `BuildingDamage` keyed `wall:<label>` (DD-034): place the gap by its `Centre`, `Normal` and `From`/`To`, not by the breach's panel rank. Keep a breach for a part you have not drawn yet until the part arrives.
+- **Height patches** are the RESOLVED ground (the shapes, their skirts, draw order and the roads they re-level are already applied): lay `Heights` over your base heights at the same grid (sample `i` is at `OriginX + col * Cell`). Never the shapes themselves.
+- **Dug soil (`Soil`).** 0 = untouched ground, 255 = bare dug soil: a trench's or foxhole's footprint and spoil, a lowered area's cut, a crater's bowl and rim. Blend your ground colour towards soil (a brown) by it per sample - the simulation's own map does exactly that, from the same rule. ⭐ **A crater is ALWAYS dug soil** - a `GroundDamage` crater's bowl (inside its `Radius`) is full soil and its rim fades to none at 1.4 x `Radius`, whether or not a height patch covers it: colour it the same way.
+- **A new world** starts again: forget what you held, then apply what arrives. A part or patch not sent is not in the scenario.
+
 ## Doors (DD-041, T-096)
 
 The terrain's buildings carry doors; the client builds each door's opening and leaf from the same terrain export and knows each door by the terrain's key `<terrain>/<building>/<doorId>`. HROT keeps the live state of every door; the gateway sends it as state, on change.

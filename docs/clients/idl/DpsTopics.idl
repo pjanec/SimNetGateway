@@ -1407,6 +1407,39 @@ module SimNetGateway {
                 double SimTime;
             };
 
+            @topic
+            @appendable
+            struct TerrainPart {
+                @key string<96> Label;
+                SimNetGateway::Protocol::DdsPlayer::TerrainPartKind Kind;
+                boolean GroundRelative;
+                sequence<SimNetGateway::Protocol::DdsPlayer::Vec3d, 256> Points;
+                float Height;
+                float Thickness;
+                float BaseZ;
+                int32 Floors;
+                string<32> Material;
+                string<64> Template;
+                string<96> Structure;
+                float Density;
+                float Canopy;
+                float WaterLevel;
+                string<96> Target;
+            };
+
+            @topic
+            @appendable
+            struct HeightPatch {
+                @key string<96> PatchId;
+                double OriginX;
+                double OriginY;
+                float Cell;
+                int32 Columns;
+                int32 Rows;
+                sequence<float, 4096> Heights;
+                sequence<octet, 4096> Soil;
+            };
+
         };
     };
 };

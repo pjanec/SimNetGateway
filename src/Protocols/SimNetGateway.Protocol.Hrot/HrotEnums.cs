@@ -296,3 +296,9 @@ public enum HrotTrainingFlowState : byte
 {
     None = 0, Idle, Choosing, Briefing, Loading, WaitingLive, Spawning, Running, Debriefing, Saving, Unloading, OnSite,
 }
+
+/// <summary>Mirrors the DPS <c>TerrainPartKind</c> (T-087, DD-036): HROT's <c>ScenarioPartKind</c>.</summary>
+public enum HrotTerrainPartKind : byte
+{
+    Unknown = 0, Wall, Fence, Water, Forest, Scrub, Open, Slab, Ramp, Building, Tree, RemovedBuilding,
+}
