@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | draft — P-1 … P-8 await the user's approval (§8) |
+| **Status** | approved (R-170, 2026-12-13) — P-1 … P-8 as proposed, plus P-9 dug soil |
 | **Tasks** | T-087 (gateway); HROT CE-11074 (its half: the rules the gateway calls) |
 | **Rulings honoured** | R-133 (append-only), R-128 (BCL-only `Hrot*` messages), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact); HROT R-11022 (a wall is breached in part) |
 | **Related** | Unreal's ask: HROT `docs/blueprints/batches/NOTE_UnrealIg_To_UiIntegration_Scenario_Terrain_Features.md` · HROT `docs/designs/engineering/DESIGN_Breachable_Obstacle_Walls.md` §9 S5 / §8 V-5 · HROT `docs/DESIGN_Terrain_Authoring.md` §18 (features, the overlay) · DD-034 (a breach's `Centre`, `Normal`, `From`/`To`) · DD-035 (`Deck`: ground-relative deck parts) |
@@ -78,7 +78,7 @@ what HROT itself has.
 
 **3.4 Reshaped ground as height patches** (P-5). A ground shape changes the height grid, so the client gets the RESOLVED heights
 (`ScenarioTerrain.HeightPatches`: the merged grid over each shape's rectangle plus its skirt), in tiles of at most 64 × 64 samples at the grid's own
-spacing (`HeightPatch { PatchId, OriginX, OriginY, Cell, Columns, Rows, Heights[] }`). ⛔ Not the shapes: their skirt, draw order and pad rules would
+spacing (`HeightPatch { PatchId, OriginX, OriginY, Cell, Columns, Rows, Heights[], Soil[] }` — `Soil` P-9). ⛔ Not the shapes: their skirt, draw order and pad rules would
 be a second implementation.
 
 **3.5 Lifecycle.** State topics, keyed, reliable, transient-local, keep last 1. Each sample is written once per world epoch and again only when its
@@ -200,7 +200,7 @@ sequenceDiagram
 - **Acceptance with Unreal:** `bl-placed-bridge` (the river at its level, the deck over it); `stechovice-battle` (the authored bridge, the removed house);
   `va-dozer-breach-wall` (HROT CE-11072: the sandbag wall drawn, then cut where HROT cut it).
 
-## 8. Proposals awaiting approval
+## 8. Proposals — approved (R-170): *"option A please"* (P-1 … P-8 as proposed, with P-9 dug soil)
 
 | | proposal | lean |
 |---|---|---|
@@ -212,6 +212,7 @@ sequenceDiagram
 | P-6 | breaches unchanged; the client places a gap by `Centre` / `Normal` / `From`–`To` | ⭐ yes |
 | P-7 | v1 covers walls, fences, hedges, water, forest, scrub, open, bridges, houses, trees, removals and ground; clutter after a measurement of what it expands to | ⭐ yes |
 | P-8 | an `Enterable` / `Door` building edit (kind 16, BE-3) is not sent in v1 (it changes no outside look) | ⭐ yes |
+| P-9 *(added 2026-12-13, user: "for trenches the ground stays green but it should become soil-colored (brown or something) where dug")* | **dug soil**: `HeightPatch` appends **`Soil`** — one byte per sample on the patch's grid (0 = untouched ground … 255 = bare dug soil), from ONE HROT rule (`GroundPatches.SoilOf`: a ditch's / foxhole's footprint and spoil, a `Lower` ground area's cut, HROT CE-11111) that HROT's own 3-D map draws with too. A **crater** is always dug soil (its bowl and rim, DD-030 `GroundDamage`): stated in the client guide, no new field | ⭐ yes — the client colours exactly where HROT does (R-157) |
 
 ## 9. As-built notes
 
