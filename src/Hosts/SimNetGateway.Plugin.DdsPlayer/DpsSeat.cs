@@ -56,7 +56,7 @@ internal sealed class DpsSeat : IDisposable
             _devices = new DpsDevices(index, station, DeviceList, DeviceView, DeviceHud);
             if (service is not null)
             {
-                _clientWorlds = new DpsClientWorldInbound(_participant, settings, service.Worlds);
+                _clientWorlds = new DpsClientWorldInbound(_participant, settings, service.Worlds, index, log);
             }
 
             _echo = new DpsClockEcho(_participant, stationTicks ?? DpsClockEcho.DefaultClock.Ticks, log);

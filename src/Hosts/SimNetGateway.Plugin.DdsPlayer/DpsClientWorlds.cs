@@ -9,23 +9,32 @@ namespace SimNetGateway.Plugin.DdsPlayer;
 /// </summary>
 internal sealed class DpsClientWorlds
 {
-    internal readonly record struct Entry(ulong ClientId, uint WorldEpoch, D.ClientWorldState State, string Step, string Reason, bool WaitForMe);
+    /// <param name="Seat">The seat whose reader heard it last (T-097).</param>
+    /// <param name="HeardMs">When it was last heard (the table's clock, T-097): the oldest entry of a seat with too few live writers goes first.</param>
+    internal readonly record struct Entry(ulong ClientId, uint WorldEpoch, D.ClientWorldState State, string Step, string Reason, bool WaitForMe, int Seat = 0, long HeardMs = 0);
+
+    /// <summary>How long a seat must show MORE clients than live writers before the surplus is dropped (a client's first sample can beat its liveliness event by a moment).</summary>
+    internal const long SurplusMs = 1000;
 
     private readonly List<Entry> _clients = new();
     private readonly Dictionary<long, ulong> _byWriter = new();
+    private readonly Dictionary<int, long> _surplusSince = new();
+    private readonly Func<long> _now;
+
+    public DpsClientWorlds(Func<long>? now = null) => _now = now ?? (() => Environment.TickCount64);
 
     /// <summary>The clients now, in order of first appearance.</summary>
     internal IReadOnlyList<Entry> Clients => _clients;
 
     /// <summary>A sample of a client: it replaces that client's earlier one. <paramref name="writer"/> is the publication handle that wrote it (liveliness is per writer).</summary>
-    public void Update(in D.ClientWorld sample, long writer)
+    public void Update(in D.ClientWorld sample, long writer, int seat = 0)
     {
         if (sample.ClientId == 0)
         {
             return;   // a client puts a nonzero id on every player sample
         }
 
-        var entry = new Entry(sample.ClientId, sample.WorldEpoch, sample.State, sample.Step ?? string.Empty, sample.Reason ?? string.Empty, sample.WaitForMe);
+        var entry = new Entry(sample.ClientId, sample.WorldEpoch, sample.State, sample.Step ?? string.Empty, sample.Reason ?? string.Empty, sample.WaitForMe, seat, _now());
         _byWriter[writer] = sample.ClientId;
         int i = _clients.FindIndex(c => c.ClientId == entry.ClientId);
         if (i >= 0)
@@ -49,6 +58,50 @@ internal sealed class DpsClientWorlds
                 _clients.RemoveAll(c => c.ClientId == client);
             }
         }
+    }
+
+    /// <summary>
+    /// T-097 - the backstop for a lost event, LEVEL-triggered: <paramref name="alive"/> is the number of writers the seat's reader sees alive NOW (its liveliness status, not an event). When the seat holds more
+    /// clients than that for <see cref="SurplusMs"/> the surplus - the clients heard longest ago - is dropped: a client whose writer died while no reader existed (a world boundary rebuilt the runtime), or
+    /// whose loss event never reached us, is not waited for; a new client on the seat does not inherit its predecessor's Ready. Returns the ids dropped.
+    /// </summary>
+    public IReadOnlyList<ulong> Reconcile(int seat, int alive)
+    {
+        int held = 0;
+        foreach (var c in _clients)
+        {
+            if (c.Seat == seat)
+            {
+                held++;
+            }
+        }
+
+        if (held <= alive)
+        {
+            _surplusSince.Remove(seat);
+            return Array.Empty<ulong>();
+        }
+
+        long now = _now();
+        if (!_surplusSince.TryGetValue(seat, out long since))
+        {
+            _surplusSince[seat] = now;
+            return Array.Empty<ulong>();
+        }
+
+        if (now - since < SurplusMs)
+        {
+            return Array.Empty<ulong>();
+        }
+
+        var dropped = _clients.Where(c => c.Seat == seat).OrderBy(c => c.HeardMs).Take(held - alive).Select(c => c.ClientId).ToList();
+        foreach (ulong id in dropped)
+        {
+            Remove(id);
+        }
+
+        _surplusSince.Remove(seat);
+        return dropped;
     }
 
     /// <summary>The instance of a client was disposed.</summary>

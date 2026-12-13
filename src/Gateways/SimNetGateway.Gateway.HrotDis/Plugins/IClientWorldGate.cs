@@ -19,4 +19,10 @@ public interface IClientWorldGate
     /// <paramref name="failure"/> is the reason of the first client that reports Failed for the newest published epoch, <paramref name="step"/> the step of the first client still Loading it.
     /// </summary>
     bool IsWorldReady(Guid loadId, out string? failure, out string? step);
+
+    /// <summary>
+    /// T-097: does any connected client ask to be waited for (a <c>ClientWorld</c> with <c>WaitForMe</c> is in the table)? <see cref="IsWorldReady"/> is true by design when none does; this lets the host's log say
+    /// "no client is connected" instead of "ready". Default true (a gate that cannot tell).
+    /// </summary>
+    bool HasClientToWaitFor => true;
 }

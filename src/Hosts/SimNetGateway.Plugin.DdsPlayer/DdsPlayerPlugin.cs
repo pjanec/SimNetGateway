@@ -194,6 +194,9 @@ public sealed class DpsHostService : IHostService, IClientWorldGate, IRenderGate
         }
     }
 
+    /// <inheritdoc />
+    public bool HasClientToWaitFor => Worlds.Clients.Any(c => c.WaitForMe);
+
     public bool IsWorldReady(Guid loadId, out string? failure, out string? step)
     {
         failure = null;

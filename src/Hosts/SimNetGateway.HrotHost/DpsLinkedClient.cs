@@ -43,6 +43,9 @@ public sealed class DpsLinkedClient : ILinkedClient
     }
 
     /// <inheritdoc />
+    public bool WaitsForAnyone => _world()?.HasClientToWaitFor ?? false;   // T-097: no client connected (or no dps side) = nobody to wait for, and the load's log says so
+
+    /// <inheritdoc />
     public bool CanFilm => _render()?.CanFilm ?? false;
 
     /// <inheritdoc />
