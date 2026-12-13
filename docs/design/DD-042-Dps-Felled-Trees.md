@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | in review (P-1 .. P-5) |
+| **Status** | in review (P-1 .. P-6; rev 2 2026-12-13: the fall's time and direction from HROT, the stump) |
 | **Tasks** | T-098 |
 | **Rulings honoured** | R-133 (append-only), R-134 (HROT's rules live in HROT), R-146 (the client owns the look), R-157 (one HROT rule per derived fact) |
 | **Date** | 2026-12-13 |
@@ -35,15 +35,16 @@ world lives (a trunk is never stood up again), so a change is "the count grew".
 
 | | rule |
 |---|---|
-| P-1 the topic | a keyed state topic **`FelledTrees { Cell (string<32>, "<cellX>,<cellY>" - HROT's cell numbers, as `GroundDamage`), Trees (≤ 16 `FelledTree { X, Y (int, centimetres, the trunk centre - HROT's key), FirstSeen (double, sim s) }`) }`**, keyed by `Cell`, reliable, TransientLocal keep-last 1, on the world partition (every seat) |
+| P-1 the topic | a keyed state topic **`FelledTrees { Cell (string<32>, "<cellX>,<cellY>" - HROT's cell numbers, as `GroundDamage`), Trees (≤ 16 `FelledTree { X, Y (int, centimetres, the trunk centre - HROT's key), FelledAt (double, sim s), FallYaw (float, radians, ENU: the direction the crown fell, counter-clockwise from east), HasFall (bool: FelledAt / FallYaw come from HROT) }`) }`**, keyed by `Cell`, reliable, TransientLocal keep-last 1, on the world partition (every seat) |
 | P-2 the key | the trunk's **centre in centimetres**, exactly HROT's key: the client matches its tree instance whose trunk centre is within **0.25 m** of it (the same terrain export places both). A key with no tree near it is ignored |
 | P-3 the state | **felled only** - what HROT records. "Damaged" is not sent (HROT has no such state); if HROT adds one, it is an appended field |
-| P-4 time and direction | `FirstSeen` = the sim time the gateway first saw the trunk in a record (a late joiner gets the times as first seen, so it can lay an old tree down at once and animate only a fresh one). **No fall direction**: HROT does not record it, and the felling event is local to the deciding node. The client picks it (lean: away from the nearest vehicle moving at that moment, else a direction hashed from the key, so every client agrees) |
+| P-4 time and direction *(rev 2, user `2026-12-13`: "if falling direction and timing can be added - dependent on where from came the tree fall impulse - vehicle hit or a shell explosion - lets add it to the design and send a requirement to backend as i would like the trees to be at lest rendered fallen in unreal (not necessarily blocking anything)")* | ⭐ **HROT records them** (requirement to backend: `HANDOFF_UiIntegration_To_Backend_Tree_Fall_Direction.md`): each felled trunk gets the sim time it fell and the direction its crown fell, from the impulse that felled it - a **blast**: away from the burst centre (`AreaEffectSystem.FellTrees`); a **hull** (a vehicle driving over it, `ContactBreach`; a dozer blade, `BladeCut.FellTree`): the vehicle's direction of travel at the contact (from the hull's centre to the trunk when it stands). Recorded and replicated with the trunk, so every node and a late joiner have it. The gateway copies them (`HasFall` true). **Until HROT has them** the gateway sends `FelledAt` = the time it first saw the trunk, `HasFall` false, and the client picks a direction hashed from the key (every client agrees) |
 | P-5 the cost | a cell → last-sent-count map; one count compare per `TreeDamage` entity per gather (a few dozen at most), 0 B steady; a new world starts empty |
+| P-6 the look *(user `2026-12-13`: "or we should keep showing at least the stump")* | the client **replaces the standing tree by a STUMP** at the trunk's place, always, and **lays the fallen trunk** along `FallYaw` from the stump (animated over ~1-2 s for a fresh `FelledAt`, at once for an old one / a late joiner). The lying trunk is only drawn: it blocks nothing in HROT (the user: "not necessarily blocking anything"); HROT keeps skipping a felled trunk in sight, fire and movement as today |
 
-Rejected: one sample per tree keyed by its position - more instances for the same facts, and it splits HROT's one record. · Fall direction from `TreeFellEvent` -
-LOCAL to the deciding node, absent on the brain in a cluster; adding a replicated direction is an HROT change for a look the client can choose. · Sending trees
-as entities - the T-073 lesson.
+Rejected: one sample per tree keyed by its position - more instances for the same facts, and it splits HROT's one record. · The gateway catching `TreeFellEvent`
+for the direction - the event is LOCAL to the deciding node (a SimHost in a cluster), absent on the brain; the direction must be RECORDED with the trunk (rev 2). ·
+Sending trees as entities - the T-073 lesson. · Removing the tree with no stump - the user wants the place to stay readable.
 
 ## 4. Class diagram
 
@@ -56,7 +57,9 @@ classDiagram
     class FelledTree {
         +int X
         +int Y
-        +double FirstSeen
+        +double FelledAt
+        +float FallYaw
+        +bool HasFall
     }
     class FelledTreeGather {
         -Dictionary lastCount
@@ -77,8 +80,8 @@ sequenceDiagram
     participant C as Client
     H->>H: TreeDamage of cell 12,7 gets 2 trunk keys
     G->>G: gather: count 2 is more than sent 0
-    G->>C: FelledTrees(12,7: two trunks, FirstSeen t)
-    C->>C: hides the two tree instances, drops two fallen trunks
+    G->>C: FelledTrees(12,7: two trunks, FelledAt, FallYaw from the hull's travel)
+    C->>C: two stumps, two trunks falling along FallYaw
     Note over C: a late joiner gets cell 12,7 from TransientLocal and lays them down at once
 ```
 
@@ -97,7 +100,7 @@ sample of each cell equals its record. Mutation checks per R-065.
 
 ## 8. Proposals
 
-P-1 .. P-5 above, awaiting approval.
+P-1 .. P-6 above, awaiting approval. The HROT part (time and direction recorded per trunk) is a requirement to backend; the gateway part does not wait for it (P-4's fallback).
 
 ## 9. As-built notes
 
