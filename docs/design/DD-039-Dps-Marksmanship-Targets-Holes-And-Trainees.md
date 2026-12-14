@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | built (T-091, in review; as-built in §9); approved R-165; P-7 revised by the user: the brain node is required (§6a); HROT prerequisites with backend (CE-3519, CE-11088), and a third one found in the build: the editor must hand its `TrainingSeats` to a node extension (§9, item 6) |
-| **Tasks** | T-091; T-099 (section 10, vehicle and aircraft marks) |
+| **Tasks** | T-091; T-099 (section 10, vehicle and aircraft marks); T-100 (section 11, holes on the surface) |
 | **Rulings honoured** | R-133 (append-only), R-128 (BCL-only `Hrot*` messages), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact), R-164 (holes are state), R-165 (approved; the brain node and the editor both) |
 | **Related** | HROT `docs/designs/training/DESIGN_Marksmanship_Training.md` — §15 the scoring face (B-2, types 2023–2027), §16 the per-shot record `AimedShot` (B-3), §17 pop-up targets `TargetMechanism` (B-4), §5b / §5d HROT's own drawing of faces and holes · HROT `DESIGN_Training_Stations_And_Equipment.md` §10–§11 (check-in, the trainee's deploy request), §19 (TST-7 / TST-8) · HROT `DESIGN_Trainee_Training_And_Assessment.md` §19a.6 (the non-UI station core) · HROT `docs/designs/hit-location/DESIGN_Body_Parts_And_Hit_Location.md` HL-8 (`HitMarks`) · DD-017 / DD-023 (seats, the deploy flow) · DD-018 3.2 (`TkbType`) · DD-037 (devices: the rifle device's sight) |
 | **Date** | 2026-12-03 |
@@ -336,4 +336,44 @@ classDiagram
 - **Edge cases as built**: a part id the plan lacks, an entity with no plan (not a person, no `VehicleBody`), and a part with no kit box give Part Unknown / Frame Unknown - never a person name. A person: Frame Unknown, metres 0, `X/Y/Z` as before.
 - **Deviation**: the person test is HROT's (`VehicleClass.Pedestrian`); an entity that is neither a pedestrian nor a vehicle-kit type has Unknown parts where the gateway used to name person parts blindly (the gateway rail's fixtures now give their men the pedestrian class).
 - **Rails**: HROT `HitMarkPlaceTests` (real rounds through `BodyPartRay.TryHit` on the M1 and the UH-60: the placed point IS the struck point, a turret turned to 60 degrees included); gateway `MarksmanshipGatherTests.A_vehicles_and_an_aircrafts_marks_...`, `DpsMarksmanshipTests` (real DDS, late joiner), topic / contract / IDL / pivot-enum rows.
+
+## 11. Holes on the surface: the parked car's shape and the round's direction (T-100, P-9, R-172, 2026-12-14)
+
+**Why.** The user, watching Unreal: *"the bullet holes in Unreal are placed on an invisible bounding box around the parked car, and it doesn't look good. The bullet hole must be on the surface of the car, not floating in the air."* Measured: a parked car is ONE box in HROT's terrain (`TerrainObstacles.PrismOf`), so a round's `Impact` lies on that box; a mark (`HitMarks`, CE-11117) lies on HROT's kit boxes; and neither carries the round's direction, so a client cannot project onto its own mesh.
+
+```mermaid
+flowchart LR
+    OB["HROT: a parked car with a kit bakes as its KIT boxes (CE-11119)"] --> BAL["ballistics: rounds meet the car shape"]
+    BAL --> HM["HitMarks ring: + the round's direction, in the part's frame"]
+    BAL --> IMP["Impact: + ObstacleId (the parked car)"]
+    HM --> HMG["HitMarksGather"] --> T1["DPS HitMarks: + DirX/Y/Z"]
+    IMP --> T2["DPS Impact: + TargetId"]
+    T1 --> U["client: cast from point - 0.5 m x dir along dir onto its own mesh"]
+    T2 --> U
+```
+
+*What the picture shows that the prose cannot: the direction travels with the LASTING mark (so a late joiner and a replay jump can still project it), and the one-off impact names the car, so both land on the client's real mesh.*
+
+```mermaid
+classDiagram
+    class HitMarkEntry {
+      <<DPS struct, appended again>>
+      ... Frame, BodyX, BodyY, BodyZ
+      float DirX, DirY, DirZ
+    }
+    class Impact {
+      <<DPS topic, appended>>
+      ... Material
+      int TargetId
+    }
+```
+
+| # | Decision | Rejected (one line each) |
+|---|---|---|
+| P-9a | HROT (CE-11119): a static obstacle whose type has a vehicle kit is baked as its kit's boxes, not one bounding box - rounds, sight and impact points meet the car's outline; a kit-less obstacle keeps its box; still terrain (R-243) | the box kept: every impact floats on the box's faces |
+| P-9b | each `HitMarkEntry` carries the round's travel direction `DirX/Y/Z` (unit, in the mark's `Frame`; all 0 = unknown, e.g. a mark recorded before this or a fragment) - HROT keeps it in its ring | the direction only on `Detonation`: lost for a late joiner and after a replay jump, and a parked car has no `Detonation` |
+| P-9c | `Impact` carries `TargetId` = the parked car (obstacle) entity it struck, 0 for the static world | a separate impact topic for obstacles: two topics for one concept |
+| P-9d | the client guide states the projection: start 0.5 m before the point against the direction, cast along it up to 1 m, put the hole where it meets the entity's own mesh; no hit = draw at the point | the client guessing a direction from the face or the normal: a corner hit goes wrong |
+
+**Tests (T-100).** Over HROT's real rules: a round into a real parked car meets its kit boxes (over the hood passes; into the door meets the door); its mark carries the direction in the right frame (a turret mark in the turret frame); an `Impact` on a parked car carries its id; a static-world impact carries 0; late joiner gets the directions; topic, contract, IDL and pivot rows. Mutations: the box kept; the direction dropped; the direction in the wrong frame; the obstacle id dropped.
 
