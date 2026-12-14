@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | ⏸ DEFERRED (user 2026-12-13: "keep it as tracked items for later please") - in review, not approved (P-1 .. P-6; rev 2 2026-12-13: the fall's time and direction from HROT, the stump) |
+| **Status** | ⏸ DEFERRED (user 2026-12-13: "keep it as tracked items for later please") - in review, not approved (P-1 .. P-6; rev 2 2026-12-13: the fall's time and direction from HROT, the stump); 2026-12-14: HROT [DESIGN_Solid_Building_Collapse](https://github.com/pjanec/HROT/blob/unreal-ig/docs/designs/structure-damage/DESIGN_Solid_Building_Collapse.md) P-6 proposes un-deferring the STATE half, widened to collapsed solid buildings (garages, sheds) recorded in the same `TreeDamage` - awaiting approval |
 | **Tasks** | T-098 |
 | **Rulings honoured** | R-133 (append-only), R-134 (HROT's rules live in HROT), R-146 (the client owns the look), R-157 (one HROT rule per derived fact) |
 | **Date** | 2026-12-13 |
