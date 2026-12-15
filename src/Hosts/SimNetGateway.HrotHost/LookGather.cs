@@ -116,7 +116,7 @@ internal sealed class EffectGather
         var at = (Vector3)world.GetComponentRO<SimTransform>(e).Position;
         types?.Reference(cause.Ammo);
         inbound.Enqueue(new HrotImpact(bornAt, new HrotVec3(at.X, at.Y, at.Z), new HrotVec3(cause.Normal.X, cause.Normal.Y, cause.Normal.Z), PivotEnum<HrotEffectSurface>.Of((EffectSurface)cause.Surface), PivotEnum<HrotImpactKind>.Of((ImpactKind)(cause.Impact - 1)), cause.Ammo,
-            LookIds.NetworkIdOf(world, cause.Shooter), MaterialOf(cause.Material)));
+            LookIds.NetworkIdOf(world, cause.Shooter), MaterialOf(cause.Material), LookIds.NetworkIdOf(world, cause.Target)));   // T-100 (CE-11119): the obstacle the round marked, 0 = the static world
     }
 
     /// <summary>The name of HROT's impact material ("" for Unknown and for a value HROT does not define).</summary>

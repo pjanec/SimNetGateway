@@ -821,6 +821,8 @@ public partial struct Impact
     public int ShooterId;
     /// <summary>The impact material (a class such as Concrete or Soil), a name from the producer's vocabulary; empty when the simulation does not say.</summary>
     [MaxLength(32)] public string Material;
+    /// <summary>T-100: the entity the round marked (a parked car), 0 = the static world. Project the mark onto THAT entity's own mesh, in its current pose.</summary>
+    public int TargetId;
 }
 
 #endregion
@@ -2234,6 +2236,8 @@ public partial struct HitMarkEntry
     public MarkFrame Frame;
     /// <summary>T-099: the point in METRES in <see cref="Frame"/>: put the hole there on your mesh in that frame (a turret's hole turns with the turret).</summary>
     public float BodyX, BodyY, BodyZ;
+    /// <summary>T-100: the round's travel as a unit vector in <see cref="Frame"/> (0,0,0 = unknown, an older sender): start 0.5 m before the point against it, cast along it up to 1 m, put the hole where the ray meets the entity's own mesh; no hit = draw at the point.</summary>
+    public float DirX, DirY, DirZ;
 }
 
 /// <summary>

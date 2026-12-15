@@ -55,6 +55,25 @@ public class DpsMarksmanshipTests
         rig.Send(new HrotTargetHolesEnded(3002));
     }
 
+    /// <summary>T-100 (DD-039 section 11), over real DDS: a mark carries the round's direction in its frame; a mark with no direction (an older sender, a fragment) arrives 0,0,0; a non-finite one is sent as unknown.
+    /// 🔴 Mutation: the direction not copied.</summary>
+    [Fact]
+    public void A_mark_carries_the_rounds_direction_in_its_frame_and_an_unknown_one_is_zero()
+    {
+        uint domain = Watch.NewDomain();
+        using var rig = new Rig(domain);
+        rig.Send(new HrotHitMarks(3006, 2, [
+            new HrotHitMark(0, HrotBodyPart.VehicleTurret, 0.1f, -0.2f, 0.3f, 1, HrotHitMarkKind.Bullet, HrotMarkFrame.Turret, 0.5f, -1.25f, 0.75f, 0f, 0.6f, -0.8f),
+            new HrotHitMark(1, HrotBodyPart.VehicleEngine, 0f, 0.4f, 0f, 3, HrotHitMarkKind.Bullet, HrotMarkFrame.Body, -2.5f, 0.2f, 1.5f),
+            new HrotHitMark(2, HrotBodyPart.VehicleEngine, 0f, 0.4f, 0f, 3, HrotHitMarkKind.Bullet, HrotMarkFrame.Body, -2.5f, 0.2f, 1.5f, float.NaN, 1f, 0f)]));
+        using var late = new Watch.Watch<D.HitMarks>(domain, "station-1", h => h.EntityId.ToString());
+        Assert.True(late.Until(w => w.Alive.ContainsKey("3006")));
+        var v = late.Alive["3006"].Marks;
+        Assert.Equal((0f, 0.6f, -0.8f), (v[0].DirX, v[0].DirY, v[0].DirZ));
+        Assert.Equal((0f, 0f, 0f), (v[1].DirX, v[1].DirY, v[1].DirZ));
+        Assert.Equal((0f, 1f, 0f), (v[2].DirX, v[2].DirY, v[2].DirZ));
+    }
+
     [Fact]
     public void The_marks_of_a_body_are_copied_with_their_sequence_part_point_face_and_kind_and_the_end_disposes_them()
     {

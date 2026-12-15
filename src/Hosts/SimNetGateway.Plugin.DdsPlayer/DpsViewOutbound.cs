@@ -228,6 +228,7 @@ public sealed class DpsViewOutbound : IGatewayModule
             MunitionTypeId = m.MunitionTkb,
             ShooterId = m.ShooterId,
             Material = m.Material is { Length: > 32 } material ? material[..32] : m.Material ?? string.Empty,
+            TargetId = m.TargetId,
         }));
     }
 

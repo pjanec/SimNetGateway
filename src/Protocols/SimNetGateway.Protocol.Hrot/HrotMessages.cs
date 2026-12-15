@@ -724,10 +724,10 @@ public readonly record struct HrotView(
 /// <summary>
 /// A round marked a surface of the static world (HROT's round-impact event). <paramref name="Kind"/> is HROT's impact kind (Entry, Exit, Stop);
 /// <paramref name="Surface"/> is HROT's effect surface by its own impact rule ("" when HROT draws no effect for the round); <paramref name="Normal"/> all 0
-/// = unknown; <paramref name="Material"/> is the name of HROT's impact material ("" = Unknown). Ids are HROT network ids (0 = unknown).
+/// = unknown; <paramref name="Material"/> is the name of HROT's impact material ("" = Unknown). Ids are HROT network ids (0 = unknown). T-100: <paramref name="TargetId"/> is the network id of the obstacle entity the round marked (a parked car), 0 = the static world.
 /// </summary>
 public readonly record struct HrotImpact(
-    double SimTime, HrotVec3 Position, HrotVec3 Normal, HrotEffectSurface Surface, HrotImpactKind Kind, long MunitionTkb, int ShooterId, string Material) : IHrotToGatewayMessage;
+    double SimTime, HrotVec3 Position, HrotVec3 Normal, HrotEffectSurface Surface, HrotImpactKind Kind, long MunitionTkb, int ShooterId, string Material, int TargetId = 0) : IHrotToGatewayMessage;
 
 // ---- DPS: the status a client draws its entity cards from (DD-025) ----------------------------------------------------------------
 
@@ -907,8 +907,8 @@ public readonly record struct HrotTargetHoles(int Id, IReadOnlyList<HrotTargetHo
 /// <summary>The target has no holes any more (the records are gone) or left the world (DD-039): the side disposes its holes.</summary>
 public readonly record struct HrotTargetHolesEnded(int Id) : IHrotToGatewayMessage;
 
-/// <summary>One mark on a body (DD-039): HROT's ring entry with the point already un-quantised (-0.5 .. 0.5). T-099: <paramref name="Part"/> is named by the struck body's plan (a person's, a vehicle's, a weapon system's, an aircraft's) and <paramref name="Frame"/> / <paramref name="BodyX"/>.. is the point in METRES in the frame the part moves with (HROT's <c>HitMarkPlace</c>); a person has Frame Unknown and 0.</summary>
-public readonly record struct HrotHitMark(int Seq, HrotBodyPart Part, float X, float Y, float Z, byte Face, HrotHitMarkKind Kind, HrotMarkFrame Frame = HrotMarkFrame.Unknown, float BodyX = 0f, float BodyY = 0f, float BodyZ = 0f);
+/// <summary>One mark on a body (DD-039): HROT's ring entry with the point already un-quantised (-0.5 .. 0.5). T-099: <paramref name="Part"/> is named by the struck body's plan (a person's, a vehicle's, a weapon system's, an aircraft's) and <paramref name="Frame"/> / <paramref name="BodyX"/>.. is the point in METRES in the frame the part moves with (HROT's <c>HitMarkPlace</c>); a person has Frame Unknown and 0. T-100: <paramref name="DirX"/>.. is the round's travel as a unit vector in that same frame (0,0,0 = unknown).</summary>
+public readonly record struct HrotHitMark(int Seq, HrotBodyPart Part, float X, float Y, float Z, byte Face, HrotHitMarkKind Kind, HrotMarkFrame Frame = HrotMarkFrame.Unknown, float BodyX = 0f, float BodyY = 0f, float BodyZ = 0f, float DirX = 0f, float DirY = 0f, float DirZ = 0f);
 
 /// <summary>The marks on a body (DD-039): HROT's <c>HitMarks</c> ring, oldest first. Sent when its <c>NextSeq</c> changes and once when the entity is first seen.</summary>
 public readonly record struct HrotHitMarks(int Id, int NextSeq, IReadOnlyList<HrotHitMark> Marks) : IHrotToGatewayMessage;

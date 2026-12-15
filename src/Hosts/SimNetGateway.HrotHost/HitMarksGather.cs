@@ -45,9 +45,9 @@ internal sealed class HitMarksGather
         {
             if (ring.TryGet(seq, out byte part, out var local, out byte face, out var kind))
             {
-                var place = HitMarkPlace.Of(world, e, part, local, ring.BoxOf(seq));   // HROT's ONE rule: the plan the part belongs to, its frame and the point in metres there (CE-11113)
+                var place = HitMarkPlace.Of(world, e, part, local, ring.BoxOf(seq), ring.DirOf(seq));   // HROT's ONE rule: the plan the part belongs to, its frame and the point in metres there (CE-11113)
                 marks[written++] = new HrotHitMark(seq, PartOf(in place), local.X, local.Y, local.Z, face, PivotEnum<HrotHitMarkKind>.Of(kind),
-                    PivotEnum<HrotMarkFrame>.Of(place.Frame), place.Metres.X, place.Metres.Y, place.Metres.Z);
+                    PivotEnum<HrotMarkFrame>.Of(place.Frame), place.Metres.X, place.Metres.Y, place.Metres.Z, place.Dir.X, place.Dir.Y, place.Dir.Z);   // T-100 (CE-11119): the round's travel in the mark's frame
             }
         }
 

@@ -443,6 +443,64 @@ public class MarksmanshipGatherTests
     private static readonly HashSet<HrotBodyPart> PersonParts = [HrotBodyPart.Head, HrotBodyPart.Torso, HrotBodyPart.UpperArmL, HrotBodyPart.ForearmL, HrotBodyPart.UpperArmR, HrotBodyPart.ForearmR, HrotBodyPart.ThighL, HrotBodyPart.ShinL, HrotBodyPart.ThighR, HrotBodyPart.ShinR];
 
     /// <summary>
+    /// T-100 (DD-039 section 11; HROT CE-11119): a mark on a REAL parked car (<c>Obstacle_Car</c>, its kit boxes) carries the round's direction in the Body frame - the travel turned by the car's heading, the same unit vector the
+    /// round flew, within 2 degrees - and a ring written without a direction (a mark from before) is sent as 0,0,0. 🔴 Mutations: the direction not forwarded; the direction left in the world frame.
+    /// </summary>
+    [Fact]
+    public void A_parked_cars_marks_carry_the_rounds_direction_in_the_cars_frame_and_an_old_mark_is_unknown()
+    {
+        using var h = Range();
+        var tkb = Hrot.Map.Common.HrotEnvironment.CreateTkb();
+        h.World.SetSingletonManaged<Fdp.Interfaces.ITkbDatabase>(tkb);
+        var car = h.AddHrotEntity(3811, new Vector3(200, 80, 0), tkb: Hrot.Map.Common.TkbEntityTypes.Obstacle_Car);
+        float yaw = 0.7f;
+        h.World.SetComponent(car, new SimTransform { Position = new Vector3(200, 80, 0), Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, yaw) });
+        var tf = h.World.GetComponentRO<SimTransform>(car);
+        Assert.NotNull(VehicleBody.Of(h.World, car));
+        var scratch = new BodyBox[VehicleBody.MaxBoxes];
+        var inv = Quaternion.Inverse(tf.Rotation);
+        int written = 0;
+        for (int az = 0; az < 360; az += 15)
+        {
+            float a = az * MathF.PI / 180f;
+            var from = tf.Position + new Vector3(MathF.Cos(a), MathF.Sin(a), 0f) * 10f + new Vector3(0, 0, 0.8f);
+            var to = tf.Position + new Vector3(0, 0, 0.7f);
+            if (!BodyPartRay.TryHit(h.World, car, from, to, scratch, out var hit, out _)) continue;
+            HitMarksWriter.Mark(h.World, car, hit.Part, hit.LocalPoint, (byte)hit.Face, HitMarkKind.Bullet, hit.Box, hit.Dir);
+            written++;
+        }
+
+        Assert.True(written > 10);
+        var sent = MarksOf(h, car, 3811);
+        Assert.Equal(written, sent.Marks.Count);
+        foreach (var m in sent.Marks)
+        {
+            Assert.Equal(HrotMarkFrame.Body, m.Frame);
+            var dir = new Vector3(m.DirX, m.DirY, m.DirZ);
+            Assert.InRange(dir.Length(), 0.98f, 1.02f);
+        }
+
+        // the direction must equal the travel of the ray that made the mark, in the car's body frame: re-cast and compare (azimuth 0 .. 345)
+        int k = 0;
+        for (int az = 0; az < 360; az += 15)
+        {
+            float a = az * MathF.PI / 180f;
+            var from = tf.Position + new Vector3(MathF.Cos(a), MathF.Sin(a), 0f) * 10f + new Vector3(0, 0, 0.8f);
+            var to = tf.Position + new Vector3(0, 0, 0.7f);
+            if (!BodyPartRay.TryHit(h.World, car, from, to, scratch, out _, out _)) continue;
+            var want = Vector3.Normalize(Vector3.Transform(to - from, inv));
+            var got = new Vector3(sent.Marks[k].DirX, sent.Marks[k].DirY, sent.Marks[k].DirZ);
+            Assert.True(MathF.Acos(Math.Clamp(Vector3.Dot(want, got), -1f, 1f)) < 2f * MathF.PI / 180f, $"mark {k}: direction {got} vs travel in the body frame {want}");
+            k++;
+        }
+
+        // a mark with no direction (before this change) is sent as unknown
+        HitMarksWriter.Mark(h.World, car, 0, new Vector3(0.1f, 0.1f, 0.1f), 1, HitMarkKind.Bullet);
+        var old = MarksOf(h, car, 3811).Marks[^1];
+        Assert.Equal((0f, 0f, 0f), (old.DirX, old.DirY, old.DirZ));
+    }
+
+    /// <summary>
     /// DD-039 section 10 (T-099, P-8; HROT CE-11113): over HROT's REAL rules on the real M1 tank and the real UH-60 - rounds fired through the real ray test and recorded in the ring - every mark of a vehicle is named by the
     /// VEHICLE table (never a person's), carries the frame and the metre point HROT's <c>HitMarkPlace</c> gives, a turret mark is in the Turret frame; an aircraft's marks name aircraft parts; a person's marks are the person table with
     /// Frame Unknown and 0 metres; a part the plan does not have is Unknown with Frame Unknown. 🔴 Mutations: the person table used for a vehicle (a hull is a thigh); the frame not forwarded; the metres not filled.
@@ -471,7 +529,7 @@ public class MarksmanshipGatherTests
                     float a = az * MathF.PI / 180f;
                     var from = tf.Position + new Vector3(MathF.Cos(a), MathF.Sin(a), 0f) * 25f + new Vector3(0, 0, z);
                     if (BodyPartRay.TryHit(h.World, e, from, tf.Position + new Vector3(0, 0, z * 0.8f), scratch, out var hit, out _) && kinds.Add(hit.Part * 256 + hit.Box))   // one mark per part AND box: several boxes of a part are all struck
-                        HitMarksWriter.Mark(h.World, e, hit.Part, hit.LocalPoint, (byte)hit.Face, HitMarkKind.Bullet, hit.Box);
+                        HitMarksWriter.Mark(h.World, e, hit.Part, hit.LocalPoint, (byte)hit.Face, HitMarkKind.Bullet, hit.Box, hit.Dir);   // T-100: the round's direction rides in the ring
                 }
 
             var sent = MarksOf(h, e, id);
@@ -480,13 +538,15 @@ public class MarksmanshipGatherTests
             foreach (var m in sent.Marks)
             {
                 Assert.True(ring.TryGet(m.Seq, out byte part, out var local, out _, out _));
-                var place = HitMarkPlace.Of(h.World, e, part, local, ring.BoxOf(m.Seq));   // the box the round entered, as the ring records it (CE-11113)
+                var place = HitMarkPlace.Of(h.World, e, part, local, ring.BoxOf(m.Seq), ring.DirOf(m.Seq));   // the box the round entered, as the ring records it (CE-11113), and its direction (CE-11119)
                 Assert.DoesNotContain(m.Part, PersonParts);                                                       // never a person's name on a vehicle or an aircraft
                 Assert.Equal(HitMarksGather.PartOf(in place), m.Part);
                 Assert.NotEqual(HrotBodyPart.Unknown, m.Part);
                 Assert.Equal((place.Frame == MarkFrame.Unknown ? HrotMarkFrame.Unknown : PivotEnum<HrotMarkFrame>.Of(place.Frame)), m.Frame);
                 Assert.Equal((place.Metres.X, place.Metres.Y, place.Metres.Z), (m.BodyX, m.BodyY, m.BodyZ));
                 Assert.NotEqual(HrotMarkFrame.Unknown, m.Frame);
+                Assert.Equal((place.Dir.X, place.Dir.Y, place.Dir.Z), (m.DirX, m.DirY, m.DirZ));   // T-100: the direction in the mark's frame, as HitMarkPlace gives it
+                Assert.InRange(MathF.Sqrt(m.DirX * m.DirX + m.DirY * m.DirY + m.DirZ * m.DirZ), 0.98f, 1.02f);   // a unit vector, never unknown for a ray that hit
                 if (part == VehiclePart.Turret && expectTurret) Assert.Equal(HrotMarkFrame.Turret, m.Frame);
             }
 
@@ -508,6 +568,9 @@ public class MarksmanshipGatherTests
         HitMarksWriter.Mark(h.World, man, PersonPart.Head, new Vector3(0.1f, -0.2f, 0.3f), 2, HitMarkKind.Bullet);
         var person = Assert.Single(MarksOf(h, man, 3803).Marks);
         Assert.Equal((HrotBodyPart.Head, HrotMarkFrame.Unknown, 0f, 0f, 0f), (person.Part, person.Frame, person.BodyX, person.BodyY, person.BodyZ));
+        Assert.Equal((0f, 0f, 0f), (person.DirX, person.DirY, person.DirZ));   // T-100: a person's marks have no direction
+        var old = MarksOf(h, man, 3803);   // a mark written before this change (no direction) reads 0,0,0
+        Assert.Equal((0f, 0f, 0f), (old.Marks[0].DirX, old.Marks[0].DirY, old.Marks[0].DirZ));
         Assert.Equal(0.1f, person.X, 3); Assert.Equal(-0.2f, person.Y, 3); Assert.Equal(0.3f, person.Z, 3);   // HROT's own quantised point, as before
     }
 

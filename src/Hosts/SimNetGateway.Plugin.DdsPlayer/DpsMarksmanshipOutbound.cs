@@ -83,11 +83,13 @@ public sealed class DpsMarksmanshipOutbound : IGatewayModule
         {
             var k = m.Marks[i];
             marks.Add(new D.HitMarkEntry { Seq = k.Seq, Part = (D.BodyPart)(byte)k.Part, X = k.X, Y = k.Y, Z = k.Z, Face = k.Face, Kind = (D.HitMarkKind)(byte)k.Kind,
-                Frame = (D.MarkFrame)(byte)k.Frame, BodyX = k.BodyX, BodyY = k.BodyY, BodyZ = k.BodyZ });
+                Frame = (D.MarkFrame)(byte)k.Frame, BodyX = k.BodyX, BodyY = k.BodyY, BodyZ = k.BodyZ, DirX = Fin(k.DirX), DirY = Fin(k.DirY), DirZ = Fin(k.DirZ) });
         }
 
         _ports.HitMarks.Send(new DpsItem<D.HitMarks>(new D.HitMarks { EntityId = m.Id, NextSeq = m.NextSeq, Marks = marks }));
     }
+
+    private static float Fin(float v) => float.IsFinite(v) ? v : 0f;
 
     private void OnMarksEnded(in HrotHitMarksEnded m, IngressContext ctx)
     {

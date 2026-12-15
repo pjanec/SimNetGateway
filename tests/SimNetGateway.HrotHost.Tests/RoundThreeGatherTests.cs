@@ -158,8 +158,8 @@ public class RoundThreeGatherTests
 
     // ---- impacts (3.2) ----------------------------------------------------------------------------------------------------------------------
 
-    private static RoundImpactNotification Hit(Entity shooter, long ammo, ImpactKind kind, float x = 5, float y = 6, float z = 0.1f, ImpactMaterial material = ImpactMaterial.Unknown) =>
-        new() { Shooter = shooter, X = x, Y = y, Z = z, NormalZ = 1f, Ammo = ammo, Kind = (byte)kind, Material = (byte)material };
+    private static RoundImpactNotification Hit(Entity shooter, long ammo, ImpactKind kind, float x = 5, float y = 6, float z = 0.1f, ImpactMaterial material = ImpactMaterial.Unknown, Entity obstacle = default) =>
+        new() { Obstacle = obstacle, Shooter = shooter, X = x, Y = y, Z = z, NormalZ = 1f, Ammo = ammo, Kind = (byte)kind, Material = (byte)material };
 
     /// <summary>
     /// T-051 (HROT R-11007, CE-11024): an impact is read from the EFFECT ENTITY HROT's spawner made of it - one <c>Impact</c> per entity with a non-zero <c>EffectCause.Impact</c>, kind = Impact - 1, the effect's own position and
@@ -173,7 +173,8 @@ public class RoundThreeGatherTests
         long ammo = h.MunitionWithEffects();
         h.GatherEffects(10.0);   // the baseline
         var stop = Hit(shooter, ammo, ImpactKind.Stop);
-        var entry = Hit(shooter, ammo, ImpactKind.Entry, 7, 8, 5f, ImpactMaterial.Concrete);
+        var car = h.AddHrotEntity(3901, new Vector3(7, 8, 0), tkb: ShooterTkb);   // T-100: a parked car the round marked (HROT CE-11119)
+        var entry = Hit(shooter, ammo, ImpactKind.Entry, 7, 8, 5f, ImpactMaterial.Concrete, car);
         var exit = Hit(Entity.Null, ammo, ImpactKind.Exit, 9, 8, 5f);
         foreach (var hit in new[] { stop, entry, exit })
         {
@@ -190,6 +191,7 @@ public class RoundThreeGatherTests
         Assert.Equal((HrotEffectSurface.Ground, 2001, ammo, new HrotVec3(5, 6, 0.1), 10.1), (byKind[HrotImpactKind.Stopped].Surface, byKind[HrotImpactKind.Stopped].ShooterId, byKind[HrotImpactKind.Stopped].MunitionTkb, byKind[HrotImpactKind.Stopped].Position with { Z = 0.1 }, byKind[HrotImpactKind.Stopped].SimTime));   // the puff, just off the face; HROT stamps ONLY the puff, the mark carries Impact 0 (CE-11030)
         Assert.Equal((HrotEffectSurface.Building, "Concrete"), (byKind[HrotImpactKind.Entered].Surface, byKind[HrotImpactKind.Entered].Material));
         Assert.Equal(string.Empty, byKind[HrotImpactKind.Stopped].Material);
+        Assert.Equal((3901, 0, 0), (byKind[HrotImpactKind.Entered].TargetId, byKind[HrotImpactKind.Stopped].TargetId, byKind[HrotImpactKind.Left].TargetId));   // T-100: the obstacle's network id; the static world is 0
         Assert.Equal((0, new HrotVec3(0, 0, 1)), (byKind[HrotImpactKind.Left].ShooterId, byKind[HrotImpactKind.Left].Normal));   // no shooter; the normal is the notification's, through the cause (T-057)
         bool mark = false;
         foreach (var e in h.World.Query().With<Hrot.Map.Common.Components.EffectCause>().Build())

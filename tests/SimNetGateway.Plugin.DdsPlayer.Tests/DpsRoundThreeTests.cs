@@ -119,7 +119,7 @@ public class DpsRoundThreeTests(ITestOutputHelper output)
         using var impacts = new Watch.Watch<D.Impact>(domain, "station-1", i => "impact");
         using var rig = new Rig(domain);
 
-        rig.Send(new HrotImpact(5.5, new HrotVec3(1, 2, 3), new HrotVec3(0, 0, 1), HrotEffectSurface.Building, HrotImpactKind.Stopped, 6_000_000_001L, 2001, "Brick"));
+        rig.Send(new HrotImpact(5.5, new HrotVec3(1, 2, 3), new HrotVec3(0, 0, 1), HrotEffectSurface.Building, HrotImpactKind.Stopped, 6_000_000_001L, 2001, "Brick", 4242));
         rig.Send(new HrotImpact(5.6, new HrotVec3(1, 2, 3), HrotVec3.Zero, HrotEffectSurface.Unknown, HrotImpactKind.Left, 6_000_000_001L, 0, new string('m', 50)));
         rig.Send(new HrotImpact(5.7, new HrotVec3(1, 2, 3), HrotVec3.Zero, HrotEffectSurface.Ground, HrotImpactKind.Entered, 7, 0, string.Empty));
         rig.Send(new HrotImpact(5.8, new HrotVec3(double.NaN, 2, 3), HrotVec3.Zero, HrotEffectSurface.Ground, HrotImpactKind.Entered, 7, 0, string.Empty));   // not finite: dropped
@@ -128,6 +128,7 @@ public class DpsRoundThreeTests(ITestOutputHelper output)
         var stop = impacts.Events[0];
         Assert.Equal((5.5, D.EffectSurface.EffectSurfaceBuilding, D.ImpactKind.ImpactKindStopped, 6_000_000_001L, 2001, "Brick", 1f),
             (stop.SimTime, stop.Surface, stop.Kind, stop.MunitionTypeId, stop.ShooterId, stop.Material, stop.Normal.Z));
+        Assert.Equal((4242, 0), (stop.TargetId, impacts.Events[1].TargetId));   // T-100: the parked car it marked; the static world is 0
         Assert.Equal((D.EffectSurface.EffectSurfaceUnknown, D.ImpactKind.ImpactKindLeft, 32), (impacts.Events[1].Surface, impacts.Events[1].Kind, impacts.Events[1].Material.Length));
         Assert.Equal((D.EffectSurface.EffectSurfaceGround, D.ImpactKind.ImpactKindEntered), (impacts.Events[2].Surface, impacts.Events[2].Kind));
     }
