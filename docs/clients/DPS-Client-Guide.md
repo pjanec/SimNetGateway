@@ -611,6 +611,17 @@ Buildings in HROT are destructible, and the damage is replicated state like the 
 - **`Breach.Centre`** is the hole's middle in the world and **`Breach.Normal`** the wall's horizontal unit normal pointing away from the building (a free wall: its left-hand side). `WindowDamage.Centre` / `Normal` are the same for the opening. A client with its own building geometry (not HROT's panels) places the hole from these and ignores `Panel` / `From` / `To`.
 - **`BuildingDamage.CollapseCause`, `CollapseBlast`, `CollapseKg`**: what collapsed the building, its blast point and the charge's kg; `Unknown` / zero while it stands, and a zero blast point when it collapsed in a loaded save.
 
+**Solid buildings (garages, sheds, huts) - `SolidCollapse` (DD-043, T-101).** A building with no inside has no `BuildingDamage` (no panels, no building index), yet HROT can flatten it under an HE burst or a tank / bulldozer ram. The topic `SolidCollapse` (key `Key`, a string of at most 256) sends it:
+
+| field | meaning |
+| --- | --- |
+| `Key` | **`<terrain>/<label>` of the building's BODY - the same key `BuildingDamage.Building` uses for a house** (e.g. `demo-city-green/bldg_garage_1`, `Stechovice/w114708271`). Look it up in your damage index like any building. A pitched solid also has a `<label>-roof` cap in the terrain: it goes with the body and never names a key |
+| `CollapsedAt` | the simulation second it collapsed at |
+| `CollapseCause`, `CollapseBlast` | what did it (`BreachCause`) and the blast point in world metres (all 0 = none, e.g. a ram) - the dust's source, as for a house |
+| `RubbleHeight` | the height in metres of the rubble heap above the building's base: **use it, do not compute the fraction yourself** (HROT's rule and its terrain-specific table decide it) |
+
+State, not an event: partition = the world's, reliable, transient-local, keep-last 1, written when HROT records the collapse. **A client that joins gets every collapsed solid. A disposed instance means "the building stands again" (a seek back before the collapse): restore it** (put the building back into its tile, remove the rubble). At a new world epoch every instance ends. A building never sent stands.
+
 **Other terrain changes** that HROT replicates and DPS does not carry yet: felled and damaged trees ([TreeDamage.cs](https://github.com/pjanec/HROT/blob/unreal-ig/FDP/Toolkits/Fdp.Toolkits/Terrain/TreeDamage.cs)), ground patches such as road blockage (craters are carried, `GroundDamage`) ([DESIGN\_Ground\_Patches\_And\_Road\_Blockage.md](https://github.com/pjanec/HROT/blob/unreal-ig/docs/DESIGN_Ground_Patches_And_Road_Blockage.md)), and door open or closed states (doors are filtered out of the gateway, T-073; a door's state comes with its house, HROT CE-11043). HROT's own outsider view of its wire is [NED\_DDS\_Protocol.md](https://github.com/pjanec/HROT/blob/unreal-ig/docs/reference/NED_DDS_Protocol.md); it is the place to look for what other state exists.
 
 ## Glass windows: cracks and shattering
@@ -668,7 +679,7 @@ Every topic belongs to one rate class, stated on its C# type by the `[DpsRate]` 
 | Class | Changes | Topics | What a client does |
 | --- | --- | --- | --- |
 | Fixed | once per instance or type | `Entity`, `Appearance`, `TkbType`, `MunitionLook`, `Mover`, `ThermalModel`, `ThermalType` | Cache; never expect a re-send unless the thing itself changed |
-| Discrete | on events | `Session`, `EntityStatus`, `PersonState`, `VehicleLook`, `Animal`, `Round`, `Status`, `Exercise`, `BuildingDamage`, `GroundDamage`, `Carried`, `Cloud`, `Deck`, `Obstacle`, `DoorState`, `FireSpots`, `GroundMarks`, `ThermalForcing`, `HeatDrivers`, `TargetState`, `TargetHoles`, `HitMarks`, `OwnUnit`, `PlayerSlot`, `TrafficLights`, `View`, `JoinRequest`, `Leave`, `GizmoView` | No continuous field: a value that moves over time is a start time + target + duration; animate it yourself |
+| Discrete | on events | `Session`, `EntityStatus`, `PersonState`, `VehicleLook`, `Animal`, `Round`, `Status`, `Exercise`, `BuildingDamage`, `GroundDamage`, `Carried`, `Cloud`, `Deck`, `Obstacle`, `DoorState`, `SolidCollapse`, `FireSpots`, `GroundMarks`, `ThermalForcing`, `HeatDrivers`, `TargetState`, `TargetHoles`, `HitMarks`, `OwnUnit`, `PlayerSlot`, `TrafficLights`, `View`, `JoinRequest`, `Leave`, `GizmoView` | No continuous field: a value that moves over time is a start time + target + duration; animate it yourself |
 | Continuous | by threshold plus a heartbeat | `EntityState`, `Articulation`, `PersonAim`, `MoverTracks`, `FlameJet`, `ControlFrame`, `GizmoFrame` | Small samples; extrapolate between them |
 | Event | as they happen | `Fire`, `Detonation`, `Effect`, `Impact`, `ManDowned`, `PlayerMessage` | A reader keeps up to 1024 samples |
 

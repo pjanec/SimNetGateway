@@ -2276,6 +2276,27 @@ public partial struct DoorState
     public double SimTime;
 }
 
+/// <summary>
+/// A SOLID building the simulation collapsed (DD-043, R-173): a garage, a shed, a hut - the buildings with no inside - flattened by a burst or a ram. Keyed by <see cref="Key"/> = <c>&lt;terrain&gt;/&lt;label&gt;</c>, the SAME key <see cref="BuildingDamage.Building"/> uses
+/// (the building's terrain label, never its roof cap's): cut it out of its tile and put rubble of <see cref="RubbleHeight"/> metres there, dust from <see cref="CollapseBlast"/>. State: a client that joins gets every collapsed solid; the instance is DISPOSED when the
+/// building stands again (a seek back before the collapse) - restore it - and at a new world epoch every instance ends.
+/// </summary>
+[DpsRate(DpsRateClass.Discrete)]
+[DdsTopic(DpsProtocol.SolidCollapse)]
+[DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.TransientLocal, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1)]
+[DdsManaged]
+public partial struct SolidCollapse
+{
+    [DdsKey, MaxLength(256)] public string Key;
+    /// <summary>The simulation second the building collapsed at.</summary>
+    public double CollapsedAt;
+    public BreachCause CollapseCause;
+    /// <summary>The blast point in world metres; all 0 = none (a ram).</summary>
+    public Vec3d CollapseBlast;
+    /// <summary>The height in metres of the rubble heap above the building's base (the simulation's own rule: the client does not compute it).</summary>
+    public float RubbleHeight;
+}
+
 #endregion
 
 #region A scenario's own terrain (DD-036)

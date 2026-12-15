@@ -920,6 +920,16 @@ public readonly record struct HrotHitMarksEnded(int Id) : IHrotToGatewayMessage;
 /// A terrain door's state (DD-041, T-096): <paramref name="Key"/> is the terrain's door key <c>&lt;terrain&gt;/&lt;building&gt;/&lt;doorId&gt;</c>; sent only when the live state differs from what was last sent (the terrain's initial state at the start of a world),
 /// so a door still in its initial state is never sent. <paramref name="SimTime"/> is the simulation time the change was seen.
 /// </summary>
+/// <summary>
+/// A SOLID building (a garage, a shed) HROT collapsed into rubble (DD-043, T-101). <paramref name="Key"/> is the client's key <c>&lt;terrain&gt;/&lt;body label&gt;</c> (HROT's <c>SolidBuildings.LabelKeyOf</c>, the form of <c>BuildingDamages.KeyOf</c>;
+/// never the roof cap's label), <paramref name="CollapsedAt"/> the simulation second HROT recorded, <paramref name="Cause"/> what did it, <paramref name="Blast"/> the blast point (all 0 = none), <paramref name="RubbleHeight"/> the height in metres of the heap
+/// HROT leaves above the solid's base (its own rubble rule; the client does not compute it).
+/// </summary>
+public readonly record struct HrotSolidCollapse(string Key, double CollapsedAt, HrotBreachCause Cause, HrotVec3 Blast, float RubbleHeight) : IHrotToGatewayMessage;
+
+/// <summary>The solid <paramref name="Key"/> is no longer collapsed (a seek back before it, DD-043): the client restores the building.</summary>
+public readonly record struct HrotSolidCollapseEnded(string Key) : IHrotToGatewayMessage;
+
 public readonly record struct HrotDoorState(string Key, HrotDoorStateKind State, double SimTime) : IHrotToGatewayMessage;
 
 /// <summary>

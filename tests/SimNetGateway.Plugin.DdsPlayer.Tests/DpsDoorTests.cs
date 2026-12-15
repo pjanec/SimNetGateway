@@ -50,3 +50,31 @@ public class DpsDoorTests
         Assert.Equal(Enum.GetValues<HrotDoorStateKind>().Select(v => (int)v), Enum.GetValues<D.DoorStateKind>().Select(v => (int)v));
     }
 }
+
+/// <summary>DD-043 (T-101) in the plugin, over real DDS: the host's <c>HrotSolidCollapse</c> becomes a keyed state instance on the world partition (key, time, cause, blast and heap height copied), a late joiner gets every collapsed solid
+/// (transient-local), <c>HrotSolidCollapseEnded</c> disposes only that instance. 🔴 Mutations: the dispose dropped; the heap height not copied.</summary>
+public class DpsSolidCollapseTests
+{
+    [Fact]
+    public void A_solid_collapse_is_copied_a_late_joiner_gets_it_and_the_end_disposes_only_that_instance()
+    {
+        uint domain = Watch.NewDomain();
+        using var rig = new Rig(domain);
+        rig.Send(new HrotSolidCollapse("solid-yard/Garage 1", 12.5, HrotBreachCause.Detonation, new HrotVec3(103, 39.75, 1.5), 0.468f));
+        rig.Send(new HrotSolidCollapse("solid-yard/Shed 1", 13.0, HrotBreachCause.Ram, new HrotVec3(0, 0, 0), 0.414f));
+        using var late = new Watch.Watch<D.SolidCollapse>(domain, "station-1", c => c.Key);   // joins AFTER the writes
+        Assert.True(late.Until(w => w.Alive.ContainsKey("solid-yard/Garage 1") && w.Alive.ContainsKey("solid-yard/Shed 1")));
+        var g = late.Alive["solid-yard/Garage 1"];
+        Assert.Equal((12.5, D.BreachCause.BreachCauseDetonation, 103.0, 39.75, 1.5, 0.468f), (g.CollapsedAt, g.CollapseCause, g.CollapseBlast.X, g.CollapseBlast.Y, g.CollapseBlast.Z, g.RubbleHeight));
+        Assert.Equal((D.BreachCause.BreachCauseRam, 0.414f), (late.Alive["solid-yard/Shed 1"].CollapseCause, late.Alive["solid-yard/Shed 1"].RubbleHeight));
+
+        rig.Send(new HrotSolidCollapseEnded("solid-yard/Garage 1"));   // a seek back before the garage fell
+        Assert.True(late.Until(w => !w.Alive.ContainsKey("solid-yard/Garage 1")));
+        Assert.True(late.Alive.ContainsKey("solid-yard/Shed 1"));
+        rig.Send(new HrotSolidCollapseEnded("solid-yard/Garage 1"));   // twice: nothing happens
+        rig.Send(new HrotSolidCollapse(string.Empty, 1.0, HrotBreachCause.Ram, default, 0f));   // no key: not written
+        rig.Send(new HrotSolidCollapse("solid-yard/" + new string('x', 300), 1.0, HrotBreachCause.Ram, default, 0f));
+        Assert.True(late.Until(w => w.Alive.Count == 2));
+        Assert.Contains(late.Alive.Keys, k => k.Length == DpsSolidCollapseOutbound.MaxKey);
+    }
+}

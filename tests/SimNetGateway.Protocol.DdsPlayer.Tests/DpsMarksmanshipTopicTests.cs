@@ -42,9 +42,11 @@ public class DpsMarksmanshipTopicTests
     [Fact]
     public void The_three_topics_are_appended_with_their_rate_classes_and_keys()
     {
-        Assert.Equal(["DPS_TargetState", "DPS_TargetHoles", "DPS_HitMarks"], DpsProtocol.AllTopics.SkipLast(3).TakeLast(3).ToArray());
-        Assert.Equal(["DPS_ThermalModel", "DPS_ThermalType", "DPS_ThermalForcing", "DPS_HeatDrivers"], DpsProtocol.AllTopics.SkipLast(6).TakeLast(4).ToArray());   // the order before did not move
-        Assert.Equal(["DPS_DoorState", "DPS_TerrainPart", "DPS_HeightPatch"], DpsProtocol.AllTopics.TakeLast(3).ToArray());   // DD-041 and DD-036 appended (R-133)
+        Assert.Equal(["DPS_TargetState", "DPS_TargetHoles", "DPS_HitMarks"], DpsProtocol.AllTopics.SkipLast(4).TakeLast(3).ToArray());
+        Assert.Equal(["DPS_ThermalModel", "DPS_ThermalType", "DPS_ThermalForcing", "DPS_HeatDrivers"], DpsProtocol.AllTopics.SkipLast(7).TakeLast(4).ToArray());   // the order before did not move
+        Assert.Equal(["DPS_DoorState", "DPS_TerrainPart", "DPS_HeightPatch", "DPS_SolidCollapse"], DpsProtocol.AllTopics.TakeLast(4).ToArray());   // DD-041, DD-036 and DD-043 appended (R-133)
+        Assert.Equal(["Key"], Keys(typeof(SolidCollapse)));
+        Assert.Equal(DpsRateClass.Discrete, typeof(SolidCollapse).GetCustomAttribute<DpsRateAttribute>()!.RateClass);
         Assert.Equal(["Label"], Keys(typeof(TerrainPart)));
         Assert.Equal(["PatchId"], Keys(typeof(HeightPatch)));
         Assert.Equal(DpsRateClass.Discrete, typeof(DoorState).GetCustomAttribute<DpsRateAttribute>()!.RateClass);

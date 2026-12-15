@@ -1417,6 +1417,16 @@ module SimNetGateway {
 
             @topic
             @appendable
+            struct SolidCollapse {
+                @key string<256> Key;
+                double CollapsedAt;
+                SimNetGateway::Protocol::DdsPlayer::BreachCause CollapseCause;
+                SimNetGateway::Protocol::DdsPlayer::Vec3d CollapseBlast;
+                float RubbleHeight;
+            };
+
+            @topic
+            @appendable
             struct TerrainPart {
                 @key string<96> Label;
                 SimNetGateway::Protocol::DdsPlayer::TerrainPartKind Kind;

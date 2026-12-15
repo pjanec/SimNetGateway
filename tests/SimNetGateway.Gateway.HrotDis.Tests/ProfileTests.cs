@@ -144,6 +144,8 @@ public class ProfileTests
             new HrotHitMarks(1, 1, [new HrotHitMark(0, HrotBodyPart.Torso, 0.1f, 0f, -0.2f, 1, HrotHitMarkKind.Bullet)]),
             new HrotHitMarksEnded(1),
             new HrotDoorState("range/H1/d1", HrotDoorStateKind.Open, 2.5),
+            new HrotSolidCollapse("range/Garage 1", 3.5, HrotBreachCause.Detonation, new HrotVec3(1, 2, 3), 0.468f),
+            new HrotSolidCollapseEnded("range/Garage 1"),
             new HrotTerrainPart("g/0", HrotTerrainPartKind.Wall, [new HrotVec3(0, 0, 0), new HrotVec3(5, 0, 0)], false, 1f, 0.6f, 0f, 0, "sandbags", "", "", 0f, 0f, 0f, ""),
             new HrotTerrainPartRemoved("g/0"),
             new HrotHeightPatch("g/1#0", 0, 0, 1f, 1, 1, [0f], [255]),
@@ -222,6 +224,8 @@ public class ProfileTests
                 case HrotHitMarks m: h.HrotStep(m); break;
                 case HrotHitMarksEnded m: h.HrotStep(m); break;
                 case HrotDoorState m: h.HrotStep(m); break;
+                case HrotSolidCollapse m: h.HrotStep(m); break;
+                case HrotSolidCollapseEnded m: h.HrotStep(m); break;
                 case HrotTerrainPart m: h.HrotStep(m); break;
                 case HrotTerrainPartRemoved m: h.HrotStep(m); break;
                 case HrotHeightPatch m: h.HrotStep(m); break;
