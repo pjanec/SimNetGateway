@@ -2297,6 +2297,37 @@ public partial struct SolidCollapse
     public float RubbleHeight;
 }
 
+/// <summary>One tree of a ground cell the simulation felled (DD-042): its key, when it fell and the way its crown fell.</summary>
+[DdsStruct]
+[DdsManaged]
+public partial struct FelledTree
+{
+    /// <summary>The trunk's centre in CENTIMETRES (the simulation's key; the terrain export places the same tree): match your tree instance whose trunk centre is within 0.25 m. A key with no tree near it is ignored.</summary>
+    public int X, Y;
+    /// <summary>The simulation second it fell at; meaningful only when <see cref="HasFall"/>.</summary>
+    public double FelledAt;
+    /// <summary>The direction the crown fell, radians, ENU, counter-clockwise from east (away from a burst, along a vehicle's travel); meaningful only when <see cref="HasFall"/>.</summary>
+    public float FallYaw;
+    /// <summary>False = the tree was already felled in a saved scenario that was loaded: no time and no direction are known - lay it down at once, any way.</summary>
+    public bool HasFall;
+}
+
+/// <summary>
+/// The trees the simulation felled in one 64 m ground cell (DD-042, R-174): a tank over them, a blade, a blast. State, written on the world partition when a cell's list changes; a client that joins gets every cell. The instance is
+/// DISPOSED when the cell has none (a seek back before the felling): stand the trees up again. Replace the standing tree by a stump and lay the trunk along <see cref="FelledTree.FallYaw"/> (animated for a fresh <see cref="FelledTree.FelledAt"/>, at once otherwise).
+/// Bound 128 per cell: the simulation keeps 16 per record and opens another record for a cell that overflows, so 8 records are carried; beyond that the later ones are cut and the gateway says so once per cell.
+/// </summary>
+[DpsRate(DpsRateClass.Discrete)]
+[DdsTopic(DpsProtocol.FelledTrees)]
+[DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.TransientLocal, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1)]
+[DdsManaged]
+public partial struct FelledTrees
+{
+    /// <summary>The cell, "&lt;cellX&gt;,&lt;cellY&gt;" (the simulation's own numbers: floor(x / 64), floor(y / 64)), as <see cref="GroundDamage.Cell"/>.</summary>
+    [DdsKey, MaxLength(32)] public string Cell;
+    [DdsBound(128)] public List<FelledTree> Trees;
+}
+
 #endregion
 
 #region A scenario's own terrain (DD-036)

@@ -920,6 +920,15 @@ public readonly record struct HrotHitMarksEnded(int Id) : IHrotToGatewayMessage;
 /// A terrain door's state (DD-041, T-096): <paramref name="Key"/> is the terrain's door key <c>&lt;terrain&gt;/&lt;building&gt;/&lt;doorId&gt;</c>; sent only when the live state differs from what was last sent (the terrain's initial state at the start of a world),
 /// so a door still in its initial state is never sent. <paramref name="SimTime"/> is the simulation time the change was seen.
 /// </summary>
+/// <summary>One felled tree of a cell (DD-042): HROT's key (the trunk centre in centimetres), when it fell and the way its crown fell (radians, ENU, counter-clockwise from east); <paramref name="HasFall"/> false = felled in a loaded save (no time, no direction).</summary>
+public readonly record struct HrotFelledTree(int X, int Y, double FelledAt, float FallYaw, bool HasFall);
+
+/// <summary>The trees HROT felled in one 64 m ground cell (DD-042, T-098), the cell's whole list; <paramref name="Cell"/> is "&lt;cellX&gt;,&lt;cellY&gt;" like <see cref="HrotGroundDamage"/>.</summary>
+public readonly record struct HrotFelledTrees(string Cell, IReadOnlyList<HrotFelledTree> Trees) : IHrotToGatewayMessage;
+
+/// <summary>The cell holds no felled trees any more (a seek back, DD-042): the side disposes its instance and the client stands the trees up.</summary>
+public readonly record struct HrotFelledTreesEnded(string Cell) : IHrotToGatewayMessage;
+
 /// <summary>
 /// A SOLID building (a garage, a shed) HROT collapsed into rubble (DD-043, T-101). <paramref name="Key"/> is the client's key <c>&lt;terrain&gt;/&lt;body label&gt;</c> (HROT's <c>SolidBuildings.LabelKeyOf</c>, the form of <c>BuildingDamages.KeyOf</c>;
 /// never the roof cap's label), <paramref name="CollapsedAt"/> the simulation second HROT recorded, <paramref name="Cause"/> what did it, <paramref name="Blast"/> the blast point (all 0 = none), <paramref name="RubbleHeight"/> the height in metres of the heap

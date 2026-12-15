@@ -69,6 +69,7 @@ public sealed class EcsHrotAdapter
     private readonly BuildingDamageGather _buildings = new();
     private readonly SolidCollapseGather _solids = new();
     private readonly GroundDamageGather _craters = new();
+    private readonly FelledTreesGather _trees = new();
     private readonly CarriedGather _carried = new();
     private readonly CloudGather _clouds = new();
     private readonly DeckGather _decks = new();
@@ -134,6 +135,7 @@ public sealed class EcsHrotAdapter
         Ensure<Fdp.Toolkit.Terrain.BuildingDamage>(world);
         Ensure<Fdp.Toolkit.Terrain.GroundDamage>(world);
         Ensure<Fdp.Toolkit.Terrain.SolidDamage>(world);
+        Ensure<Fdp.Toolkit.Terrain.TreeDamage>(world);
         if (!world.Bus.IsRegistered<WeaponFireNotification>())
         {
             world.RegisterEvent<WeaponFireNotification>();
@@ -348,6 +350,7 @@ public sealed class EcsHrotAdapter
         _terrainParts.Gather(world, inbound);   // DD-036: the scenario's own terrain, sent once per world and again when the overlay changed
         _doors.Gather(world, inbound, simTime);   // DD-041: a terrain door whose state differs from what was sent (its initial one at the start of a world)
         _craters.Gather(world, inbound);
+        _trees.Gather(world, inbound);   // DD-042: the trees HROT felled, per ground cell, with their fall
         _traffic.Gather(world, inbound, simTime, _types);
         _view.Gather(world, _services.SuggestedView, inbound, simTime);
         _voice.Gather(world, inbound, simTime, _services.Behaviors(), _isReplica);   // what the men shout, report and order (DD-026)
@@ -665,7 +668,7 @@ public sealed class EcsHrotAdapter
         // record entities (building breaches, craters) carry a transform and a network id but are not units to show; nor are a terrain's
         // DOORS (T-073): a door is part of its house, which a client builds from the terrain - ~4,430 on Stechovice were gathered every tick,
         // re-ingested every second and sent to DPS as entities (the Unreal lane's measurement: the gateway halved headless HROT's tick rate)
-        _hrotQuery = world.Query().With<SimTransform>().With<TkbIdentity>().With<NetworkIdentity>().Without<ReplicationRoute>().Without<Fdp.Toolkit.Terrain.BuildingDamage>().Without<Fdp.Toolkit.Terrain.GroundDamage>().Without<Fdp.Toolkit.Terrain.SolidDamage>().Without<Fdp.Toolkit.Terrain.DoorState>().Build();
+        _hrotQuery = world.Query().With<SimTransform>().With<TkbIdentity>().With<NetworkIdentity>().Without<ReplicationRoute>().Without<Fdp.Toolkit.Terrain.BuildingDamage>().Without<Fdp.Toolkit.Terrain.GroundDamage>().Without<Fdp.Toolkit.Terrain.SolidDamage>().Without<Fdp.Toolkit.Terrain.TreeDamage>().Without<Fdp.Toolkit.Terrain.DoorState>().Build();
         _routeQuery = world.Query().With<ReplicationRoute>().Build();
         _turretQuery = world.Query().With<PartMetadata>().With<TurretPose>().Build();
     }
@@ -987,6 +990,7 @@ public sealed class EcsHrotAdapter
         _hud.Clear();
         _buildings.Clear();
         _craters.Clear();
+        _trees.Clear();
         _carried.Clear();
         _clouds.Clear();
         _decks.Clear();

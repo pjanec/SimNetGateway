@@ -327,6 +327,7 @@ public sealed class DpsTransport : IDisposable
             TargetHoles = Add(new DpsChannel<TargetHoles>(_participant, hold: Hold<TargetHoles>(DpsCountKind.Keyed, key: t => t.TargetId)));
             HitMarks = Add(new DpsChannel<HitMarks>(_participant, hold: Hold<HitMarks>(DpsCountKind.Keyed, key: h => h.EntityId)));
             DoorState = Add(new DpsChannel<DoorState>(_participant, hold: Hold<DoorState>(DpsCountKind.Keyed, key: d => KeyHash(d.Key))));   // DD-041: state once on the world partition, keyed by the terrain's door key
+            FelledTrees = Add(new DpsChannel<FelledTrees>(_participant, hold: Hold<FelledTrees>(DpsCountKind.Keyed, key: t => KeyHash(t.Cell))));   // DD-042: state on the world partition, keyed by the ground cell
             SolidCollapse = Add(new DpsChannel<SolidCollapse>(_participant, hold: Hold<SolidCollapse>(DpsCountKind.Keyed, key: c => KeyHash(c.Key))));   // DD-043: state once on the world partition, keyed by the terrain label
             TerrainPart = Add(new DpsChannel<TerrainPart>(_participant, hold: Hold<TerrainPart>(DpsCountKind.Keyed, key: t => KeyHash(t.Label))));   // DD-036: state once on the world partition, keyed by the part's label
             HeightPatch = Add(new DpsChannel<HeightPatch>(_participant, hold: Hold<HeightPatch>(DpsCountKind.Keyed, key: h => KeyHash(h.PatchId))));
@@ -496,6 +497,7 @@ public sealed class DpsTransport : IDisposable
     internal DpsChannel<HitMarks> HitMarks { get; } = null!;
     internal DpsChannel<DoorState> DoorState { get; } = null!;
     internal DpsChannel<SolidCollapse> SolidCollapse { get; } = null!;
+    internal DpsChannel<FelledTrees> FelledTrees { get; } = null!;
     internal DpsChannel<TerrainPart> TerrainPart { get; } = null!;
     internal DpsChannel<HeightPatch> HeightPatch { get; } = null!;
 

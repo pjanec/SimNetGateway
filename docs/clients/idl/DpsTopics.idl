@@ -1425,6 +1425,22 @@ module SimNetGateway {
                 float RubbleHeight;
             };
 
+            @appendable
+            struct FelledTree {
+                int32 X;
+                int32 Y;
+                double FelledAt;
+                float FallYaw;
+                boolean HasFall;
+            };
+
+            @topic
+            @appendable
+            struct FelledTrees {
+                @key string<32> Cell;
+                sequence<SimNetGateway::Protocol::DdsPlayer::FelledTree, 128> Trees;
+            };
+
             @topic
             @appendable
             struct TerrainPart {

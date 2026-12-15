@@ -38,6 +38,8 @@ public sealed class HrotIgnoredIngress : IGatewayModule
         Ignored<HrotSolidCollapse>(),
         Ignored<HrotSolidCollapseEnded>(),
         Ignored<HrotGroundDamage>(),
+        Ignored<HrotFelledTrees>(),
+        Ignored<HrotFelledTreesEnded>(),
         Ignored<HrotCarried>(),
         Ignored<HrotCloud>(),
         Ignored<HrotCloudEnded>(),

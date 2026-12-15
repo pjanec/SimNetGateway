@@ -622,7 +622,18 @@ Buildings in HROT are destructible, and the damage is replicated state like the 
 
 State, not an event: partition = the world's, reliable, transient-local, keep-last 1, written when HROT records the collapse. **A client that joins gets every collapsed solid. A disposed instance means "the building stands again" (a seek back before the collapse): restore it** (put the building back into its tile, remove the rubble). At a new world epoch every instance ends. A building never sent stands.
 
-**Other terrain changes** that HROT replicates and DPS does not carry yet: felled and damaged trees ([TreeDamage.cs](https://github.com/pjanec/HROT/blob/unreal-ig/FDP/Toolkits/Fdp.Toolkits/Terrain/TreeDamage.cs)), ground patches such as road blockage (craters are carried, `GroundDamage`) ([DESIGN\_Ground\_Patches\_And\_Road\_Blockage.md](https://github.com/pjanec/HROT/blob/unreal-ig/docs/DESIGN_Ground_Patches_And_Road_Blockage.md)), and door open or closed states (doors are filtered out of the gateway, T-073; a door's state comes with its house, HROT CE-11043). HROT's own outsider view of its wire is [NED\_DDS\_Protocol.md](https://github.com/pjanec/HROT/blob/unreal-ig/docs/reference/NED_DDS_Protocol.md); it is the place to look for what other state exists.
+**Felled trees - `FelledTrees` (DD-042, T-098).** The terrain's lone trees a tank, a blade or a blast fells. The topic `FelledTrees` (key `Cell`, a string of at most 32) sends one instance per 64 m ground cell, keyed `"<cellX>,<cellY>"` like `GroundDamage`, with the cell's WHOLE list (up to 128 trees):
+
+| field | meaning |
+| --- | --- |
+| `X`, `Y` (int) | the trunk's centre in **centimetres** - the simulation's key. **Match your tree instance whose trunk centre is within 0.25 m** of it (the same terrain export places both); a key with no tree near it is ignored |
+| `FelledAt` | the simulation second it fell (only when `HasFall`) |
+| `FallYaw` | radians, ENU, **counter-clockwise from east**: the direction the CROWN fell (away from a burst, along the vehicle's travel); only when `HasFall` |
+| `HasFall` | false = the tree was already felled in a loaded saved scenario: no time, no direction - lay it down at once, any way |
+
+**What to draw:** replace the standing tree by a **stump** at the trunk's place, always, and lay the trunk along `FallYaw` from the stump - animated over about 1-2 s when `FelledAt` is fresh (near the sim time you see), **at once** when `HasFall` is false, when `FelledAt` is old, or when you join late. The lying trunk is only drawn: the simulation keeps skipping a felled trunk in fire, sight and movement as before. State, not an event: world partition, reliable, transient-local, keep-last 1; a client that joins gets every cell; a changed list is a new sample of the same instance (compare keys, you may have laid some already); **a disposed instance means the cell has no felled trees any more (a seek back before the felling): stand its trees up again.** Felling is permanent otherwise. There is no "damaged" state.
+
+**Other terrain changes** that HROT replicates and DPS does not carry yet: ground patches such as road blockage (craters are carried, `GroundDamage`) ([DESIGN\_Ground\_Patches\_And\_Road\_Blockage.md](https://github.com/pjanec/HROT/blob/unreal-ig/docs/DESIGN_Ground_Patches_And_Road_Blockage.md)), and door open or closed states (doors are filtered out of the gateway, T-073; a door's state comes with its house, HROT CE-11043). HROT's own outsider view of its wire is [NED\_DDS\_Protocol.md](https://github.com/pjanec/HROT/blob/unreal-ig/docs/reference/NED_DDS_Protocol.md); it is the place to look for what other state exists.
 
 ## Glass windows: cracks and shattering
 
@@ -679,7 +690,7 @@ Every topic belongs to one rate class, stated on its C# type by the `[DpsRate]` 
 | Class | Changes | Topics | What a client does |
 | --- | --- | --- | --- |
 | Fixed | once per instance or type | `Entity`, `Appearance`, `TkbType`, `MunitionLook`, `Mover`, `ThermalModel`, `ThermalType` | Cache; never expect a re-send unless the thing itself changed |
-| Discrete | on events | `Session`, `EntityStatus`, `PersonState`, `VehicleLook`, `Animal`, `Round`, `Status`, `Exercise`, `BuildingDamage`, `GroundDamage`, `Carried`, `Cloud`, `Deck`, `Obstacle`, `DoorState`, `SolidCollapse`, `FireSpots`, `GroundMarks`, `ThermalForcing`, `HeatDrivers`, `TargetState`, `TargetHoles`, `HitMarks`, `OwnUnit`, `PlayerSlot`, `TrafficLights`, `View`, `JoinRequest`, `Leave`, `GizmoView` | No continuous field: a value that moves over time is a start time + target + duration; animate it yourself |
+| Discrete | on events | `Session`, `EntityStatus`, `PersonState`, `VehicleLook`, `Animal`, `Round`, `Status`, `Exercise`, `BuildingDamage`, `GroundDamage`, `Carried`, `Cloud`, `Deck`, `Obstacle`, `DoorState`, `SolidCollapse`, `FelledTrees`, `FireSpots`, `GroundMarks`, `ThermalForcing`, `HeatDrivers`, `TargetState`, `TargetHoles`, `HitMarks`, `OwnUnit`, `PlayerSlot`, `TrafficLights`, `View`, `JoinRequest`, `Leave`, `GizmoView` | No continuous field: a value that moves over time is a start time + target + duration; animate it yourself |
 | Continuous | by threshold plus a heartbeat | `EntityState`, `Articulation`, `PersonAim`, `MoverTracks`, `FlameJet`, `ControlFrame`, `GizmoFrame` | Small samples; extrapolate between them |
 | Event | as they happen | `Fire`, `Detonation`, `Effect`, `Impact`, `ManDowned`, `PlayerMessage` | A reader keeps up to 1024 samples |
 

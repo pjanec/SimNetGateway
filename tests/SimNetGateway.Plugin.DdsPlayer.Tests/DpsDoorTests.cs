@@ -78,3 +78,34 @@ public class DpsSolidCollapseTests
         Assert.Contains(late.Alive.Keys, k => k.Length == DpsSolidCollapseOutbound.MaxKey);
     }
 }
+
+/// <summary>DD-042 (T-098) in the plugin, over real DDS: the host's <c>HrotFelledTrees</c> becomes a keyed state instance per ground cell on the world partition (keys, time, yaw and the fall flag copied, a changed list a new sample of the same
+/// instance), a late joiner gets every cell (transient-local), <c>HrotFelledTreesEnded</c> disposes only that cell. 🔴 Mutations: the dispose dropped; the fall not copied.</summary>
+public class DpsFelledTreesTests
+{
+    [Fact]
+    public void A_cells_felled_trees_are_copied_a_late_joiner_gets_them_a_change_is_a_new_sample_and_the_end_disposes_only_that_cell()
+    {
+        uint domain = Watch.NewDomain();
+        using var rig = new Rig(domain);
+        rig.Send(new HrotFelledTrees("1,0", [new HrotFelledTree(7000, 500, 12.5, 1.25f, true), new HrotFelledTree(7500, 700, 0, 0, false)]));
+        rig.Send(new HrotFelledTrees("-1,-1", [new HrotFelledTree(-3000, -400, 6.0, -0.5f, true)]));
+        using var late = new Watch.Watch<D.FelledTrees>(domain, "station-1", c => c.Cell);   // joins AFTER the writes
+        Assert.True(late.Until(w => w.Alive.ContainsKey("1,0") && w.Alive.ContainsKey("-1,-1")));
+        var t = late.Alive["1,0"].Trees;
+        Assert.Equal((7000, 500, 12.5, 1.25f, true), (t[0].X, t[0].Y, t[0].FelledAt, t[0].FallYaw, t[0].HasFall));
+        Assert.Equal((7500, 700, 0.0, 0f, false), (t[1].X, t[1].Y, t[1].FelledAt, t[1].FallYaw, t[1].HasFall));
+
+        rig.Send(new HrotFelledTrees("1,0", [new HrotFelledTree(7000, 500, 12.5, 1.25f, true), new HrotFelledTree(7500, 700, 0, 0, false), new HrotFelledTree(7600, 710, 20.0, 3f, true)]));
+        Assert.True(late.Until(w => w.Alive["1,0"].Trees.Count == 3));
+        Assert.Equal(2, late.Alive.Count);   // the same instance, not a third
+
+        rig.Send(new HrotFelledTreesEnded("1,0"));   // a seek back before the first felling
+        Assert.True(late.Until(w => !w.Alive.ContainsKey("1,0")));
+        Assert.True(late.Alive.ContainsKey("-1,-1"));
+        rig.Send(new HrotFelledTreesEnded("1,0"));   // twice: nothing happens
+        rig.Send(new HrotFelledTrees("2,2", [new HrotFelledTree(1, 2, double.NaN, float.PositiveInfinity, true)]));   // not finite: sent as no fall
+        Assert.True(late.Until(w => w.Alive.ContainsKey("2,2")));
+        Assert.False(late.Alive["2,2"].Trees[0].HasFall);
+    }
+}

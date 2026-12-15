@@ -6,7 +6,7 @@ namespace SimNetGateway.Plugin.DdsPlayer;
 
 /// <summary>
 /// The dps side (DD-017): the "dps" section, the outbound ports of the published topics (no inbound port and no origin: it introduces no entity into the pivot)
-/// and twenty-one modules, <see cref="DpsMarksmanshipOutbound"/>, <see cref="DpsDoorOutbound"/>, <see cref="DpsSolidCollapseOutbound"/>, <see cref="DpsThermalOutbound"/>, <see cref="DpsLaserOutbound"/>, <see cref="DpsObstacleOutbound"/>, <see cref="DpsDeckOutbound"/>, <see cref="DpsOutbound"/>, <see cref="DpsRoundFlameOutbound"/>, <see cref="DpsHudOutbound"/>, <see cref="DpsTypeCatalog"/>, <see cref="DpsBuildingOutbound"/>, <see cref="DpsGroundOutbound"/>, <see cref="DpsCarriedOutbound"/>, <see cref="DpsCloudOutbound"/>, <see cref="DpsTrafficOutbound"/>, <see cref="DpsViewOutbound"/>, <see cref="DpsStatusOutbound"/>, <see cref="DpsVoiceOutbound"/>, <see cref="DpsAmbienceOutbound"/>, <see cref="DpsWeatherOutbound"/> and <see cref="DpsClockModule"/>, that map the messages HROT sends to DPS samples.
+/// and twenty-two modules, <see cref="DpsFelledTreesOutbound"/>, <see cref="DpsMarksmanshipOutbound"/>, <see cref="DpsDoorOutbound"/>, <see cref="DpsSolidCollapseOutbound"/>, <see cref="DpsThermalOutbound"/>, <see cref="DpsLaserOutbound"/>, <see cref="DpsObstacleOutbound"/>, <see cref="DpsDeckOutbound"/>, <see cref="DpsOutbound"/>, <see cref="DpsRoundFlameOutbound"/>, <see cref="DpsHudOutbound"/>, <see cref="DpsTypeCatalog"/>, <see cref="DpsBuildingOutbound"/>, <see cref="DpsGroundOutbound"/>, <see cref="DpsCarriedOutbound"/>, <see cref="DpsCloudOutbound"/>, <see cref="DpsTrafficOutbound"/>, <see cref="DpsViewOutbound"/>, <see cref="DpsStatusOutbound"/>, <see cref="DpsVoiceOutbound"/>, <see cref="DpsAmbienceOutbound"/>, <see cref="DpsWeatherOutbound"/> and <see cref="DpsClockModule"/>, that map the messages HROT sends to DPS samples.
 /// </summary>
 public sealed class DpsSide : IProtocolSide
 {
@@ -99,6 +99,7 @@ public sealed class DpsSide : IProtocolSide
         c.Builder.AddModule(new DpsMarksmanshipOutbound(ports));
         c.Builder.AddModule(new DpsDoorOutbound(ports));
         c.Builder.AddModule(new DpsSolidCollapseOutbound(ports));
+        c.Builder.AddModule(new DpsFelledTreesOutbound(ports, () => Log));
         c.Builder.AddModule(new DpsTerrainOutbound(ports));
         c.Builder.AddModule(new DpsTrafficOutbound(ports));
         c.Builder.AddModule(new DpsViewOutbound((DpsSettings)settings, ports));
