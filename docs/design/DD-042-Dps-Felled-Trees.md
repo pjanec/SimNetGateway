@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | ⏸ DEFERRED (user 2026-12-13: "keep it as tracked items for later please") - in review, not approved (P-1 .. P-6; rev 2 2026-12-13: the fall's time and direction from HROT, the stump); 2026-12-14: HROT [DESIGN_Solid_Building_Collapse](https://github.com/pjanec/HROT/blob/unreal-ig/docs/designs/structure-damage/DESIGN_Solid_Building_Collapse.md) rev 2 keeps the solid-building collapse SEPARATE (its own `SolidDamage` record and `SolidCollapse` topic) - this design is not widened and stays deferred |
+| **Status** | approved (R-174, 2026-12-15: "yes, approved, build the felled trees"; P-1 .. P-6 of rev 2) - to build (T-098). HROT's fall fields are built by backend (CE-11110: `EntityTreeDamage.Falls`, `DdsTreeFall { At, Yaw }`, At 0 = fall unknown, the first fall kept). The solid-building collapse is separate (DD-043) |
 | **Tasks** | T-098 |
 | **Rulings honoured** | R-133 (append-only), R-134 (HROT's rules live in HROT), R-146 (the client owns the look), R-157 (one HROT rule per derived fact) |
 | **Date** | 2026-12-13 |
