@@ -51,7 +51,7 @@ public class MarksmanshipGatherTests
         return h;
     }
 
-    private static Entity Target(Stage h, int id, long type = UrbanCombatTkbCatalog.TkbRoundTenRing)
+    private static Entity Target(Stage h, int id, long type = Hrot.Map.Common.TkbEntityTypes.Urban_RoundTenRing)
     {
         var e = h.AddHrotEntity(id, new Vector3(id % 100, 0, 0), tkb: type);
         h.World.AddComponent(e, new ScoringTarget());
@@ -251,7 +251,7 @@ public class MarksmanshipGatherTests
     }
 
     private static Dictionary<long, ScoringFaceDto> Faces(Stage h) =>
-        new long[] { UrbanCombatTkbCatalog.TkbRoundTenRing, UrbanCombatTkbCatalog.TkbFullSilhouette }.ToDictionary(t => t, t => h.Real.GetByType(t).GetDescriptor<ScoringFaceDto>()!);
+        new long[] { Hrot.Map.Common.TkbEntityTypes.Urban_RoundTenRing, Hrot.Map.Common.TkbEntityTypes.Urban_FullSilhouette }.ToDictionary(t => t, t => h.Real.GetByType(t).GetDescriptor<ScoringFaceDto>()!);
 
     [Fact]
     public void The_holes_sent_equal_the_brute_force_set_of_on_face_hits_of_each_target_after_every_step_of_a_seeded_walk()
@@ -259,7 +259,7 @@ public class MarksmanshipGatherTests
         using var h = Range();
         var faces = Faces(h);
         var rnd = new Random(9102);
-        var targets = new[] { (Id: 3201, E: Target(h, 3201)), (Id: 3202, E: Target(h, 3202, UrbanCombatTkbCatalog.TkbFullSilhouette)) };
+        var targets = new[] { (Id: 3201, E: Target(h, 3201)), (Id: 3202, E: Target(h, 3202, Hrot.Map.Common.TkbEntityTypes.Urban_FullSilhouette)) };
         var figure = h.AddHrotEntity(3299, Vector3.Zero, tkb: 300);   // a man: a record at him is no hole
         var men = new[] { h.AddHrotEntity(3500, Vector3.Zero, tkb: 300), h.AddHrotEntity(3501, Vector3.Zero, tkb: 300), Entity.Null };
         var records = new List<Entity>();
@@ -361,7 +361,7 @@ public class MarksmanshipGatherTests
     public void A_hole_carries_the_zones_name_and_the_man_survives_his_removal_and_a_replica_target_has_none()
     {
         using var h = Range();
-        var face = h.Real.GetByType(UrbanCombatTkbCatalog.TkbRoundTenRing).GetDescriptor<ScoringFaceDto>()!;
+        var face = h.Real.GetByType(Hrot.Map.Common.TkbEntityTypes.Urban_RoundTenRing).GetDescriptor<ScoringFaceDto>()!;
         var t = Target(h, 3301);
         var man = h.AddHrotEntity(3502, Vector3.Zero, tkb: 300);
         Shot(h, t, man, 1.0, AimedShotOutcome.Hit, 31, -12, 0, (short)face.Zones[0].Score);
@@ -705,7 +705,7 @@ public class MarksmanshipGatherTests
     public void The_type_records_of_the_target_types_carry_their_faces_and_zones()
     {
         using var h = Range();
-        foreach (long type in new long[] { UrbanCombatTkbCatalog.TkbRoundTenRing, UrbanCombatTkbCatalog.TkbFullSilhouette, UrbanCombatTkbCatalog.TkbHalfSilhouette, UrbanCombatTkbCatalog.TkbHeadTarget, UrbanCombatTkbCatalog.TkbNoShootSilhouette })
+        foreach (long type in new long[] { Hrot.Map.Common.TkbEntityTypes.Urban_RoundTenRing, Hrot.Map.Common.TkbEntityTypes.Urban_FullSilhouette, Hrot.Map.Common.TkbEntityTypes.Urban_HalfSilhouette, Hrot.Map.Common.TkbEntityTypes.Urban_HeadTarget, Hrot.Map.Common.TkbEntityTypes.Urban_NoShootSilhouette })
         {
             var json = JsonNode.Parse(TkbPresentation.JsonOf(h.Real.GetByType(type)))!.AsObject();
             var face = json["descriptors"]!.AsArray().Single(d => (string)d!["type"]! == nameof(ScoringFaceDto))!["data"]!.AsObject();
@@ -718,8 +718,8 @@ public class MarksmanshipGatherTests
         }
 
         // type 2015 carries the archery shorthand (rings), which HROT's TargetScoring turns into ten circles
-        var archery = JsonNode.Parse(TkbPresentation.JsonOf(h.Real.GetByType(UrbanCombatTkbCatalog.TkbArcheryTarget)))!["descriptors"]!.AsArray().Single(d => (string)d!["type"]! == nameof(ArcheryTargetDto))!["data"]!.AsObject();
-        var dto = h.Real.GetByType(UrbanCombatTkbCatalog.TkbArcheryTarget).GetDescriptor<ArcheryTargetDto>()!;
+        var archery = JsonNode.Parse(TkbPresentation.JsonOf(h.Real.GetByType(Hrot.Map.Common.TkbEntityTypes.Urban_ArcheryTarget)))!["descriptors"]!.AsArray().Single(d => (string)d!["type"]! == nameof(ArcheryTargetDto))!["data"]!.AsObject();
+        var dto = h.Real.GetByType(Hrot.Map.Common.TkbEntityTypes.Urban_ArcheryTarget).GetDescriptor<ArcheryTargetDto>()!;
         Assert.Equal(dto.Rings, (int)archery["Rings"]!);
         Assert.Equal((double)dto.RingWidthM, (double)archery["RingWidthM"]!, 5);
     }

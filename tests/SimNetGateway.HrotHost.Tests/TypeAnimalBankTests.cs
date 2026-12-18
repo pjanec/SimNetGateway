@@ -164,7 +164,7 @@ public class TypeAnimalBankTests
         {
             "MunitionVisualDto", "WarheadDto", "WeaponSuiteDto", "WeaponSystemDto", "WeaponCapabilitiesDto", "TurretSuiteDto", "VehicleOpeningsDto", "VehicleLightsDto",
             "VehicleParametersDto", "CarrierDefDto", "BodyGeometryDto", "PersonDto", "OutfitDto", "VisualDefinitionDto", "EffectVisualDto", "SoundDto", "SoundSetDto", "LocomotionDto",
-            "StrideRenderModelDefDto", "CharacterAnimationDefDto", "FlightParamsDto",
+            "CollisionShapeDto", "CharacterAnimationDefDto", "FlightParamsDto",
         })
         {
             Assert.Contains(expected, names);

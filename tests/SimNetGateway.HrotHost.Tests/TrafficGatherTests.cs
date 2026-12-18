@@ -90,7 +90,7 @@ public class TrafficGatherTests
         Assert.Equal((HrotMoverKind.Car, (long)TkbEntityTypes.TrafficCar, 0xB02A2AFFu, 0u, 4.5f, 1.8f, HrotMoverSource.Sumo), (movers[0].Kind, movers[0].TypeId, movers[0].Colour, movers[0].Seed, movers[0].Length, movers[0].Width, movers[0].Source));   // type 0 is HROT's generic traffic car
         Assert.Equal((7777L, 0x1B1B1DFFu), (movers[1].TypeId, movers[1].Colour));   // SUMO's own type; the colour HROT already painted, with alpha
         Assert.Equal((HrotMoverKind.Pedestrian, TrafficReplicas.PedestrianTypeOf(205), 0u, 205u, HrotMoverSource.Sumo), (movers[2].Kind, movers[2].TypeId, movers[2].Colour, movers[2].Seed, movers[2].Source));
-        Assert.Equal(CivilianTkbCatalog.TkbCivilianAdultFemale, movers[2].TypeId);   // 205 % 10 = 5: the id types him
+        Assert.Equal(Hrot.Map.Common.TkbEntityTypes.Civilian_AdultFemale, movers[2].TypeId);   // 205 % 10 = 5: the id types him
         Assert.Contains(first.Of<HrotTypeRecord>(), r => r.TypeId == TkbEntityTypes.TrafficCar);   // the car type is a TKB type a client can read
 
         Assert.Empty(h.Gather(1.05).Of<HrotMover>());   // once

@@ -89,6 +89,14 @@ inputs change: in the editor a feature is moved, added or deleted live, and a re
 `Normal` and `From`/`To`, not by the breach's panel rank: on sloping ground HROT splits a line into pieces (CE-5015), so a rank is not a polyline
 segment (HROT review V-5).
 
+**3.x A base terrain's OWN features travel like a scenario's** (R-175, 2026-12-18; HROT CE-11128). A terrain may declare placed features
+(`hrot.features`: a trench, a foxhole, a dugout, a netted road, a bridge - HROT CE-13038), expanded on load by the ONE expansion a scenario's
+features go through. Their parts (boards, a thin roof, net canopies and curtains, a deck) are sent on `TerrainPart` exactly as a scenario's, from
+the same `ScenarioTerrain.PartsOf`; under a scenario both sets arrive, each part keyed by its label. Still ⛔ NOT sent: the base's houses (and
+removals) - they reach the client in the terrain export with every other base building - and its carved ground (in the exported height grid, never
+a `HeightPatch`). User: *"isnt this the same feature just applied to the terrain at 3 times (terrain load, scenario load, scenario runtime)?"*
+Rejected: an export verb for the derived parts (HROT CE-11127) - a second path for the same parts, and a torn net bay arrives only on the wire anyway.
+
 ## 4. Class diagram
 
 ```mermaid
@@ -224,4 +232,10 @@ sequenceDiagram
 - **P-9 as built**: `GroundPatches.SoilOf(world, x, y)` (`GroundSoil.cs`): a Ditch/Foxhole or `Lower` shape is 255 inside and the SAME smooth weight the height uses over its skirt; a crater is 255 in its bowl and fades linearly across its rim; level, raised areas and berms are 0. HROT's 3-D ground mesh tags each ground cell `soil-1..4` (`TerrainWorldMesh.GroundBins.GroundMaterialAt`), `TerrainLayer3D` blends the ground colour to `SoilColor` by it. A patch carries `Soil` per sample from the same call.
 - **Deviations**: (1) `Soil` is a `sequence<octet,4096>`, `Heights` a `sequence<float,4096>` (tiles <= 64 x 64). (2) Clutter is sent as `Building` with no template (an extruded footprint of `Height`/`Material`, P-7); `Enterable`/`Door` edits (P-8) send their generated house as a `Building` part and the base building as `RemovedBuilding` (they are one expansion). (3) A `forest` part's `Canopy` is the expansion's default (the document carries none) - the world file's own. (4) Craters of `GroundDamage` are not height patches: they keep their topic and are soil by the client guide's rule. (5) The recording replay re-sends at the replay's epoch like any new world (no special case built).
 - **Rails**: HROT `TerrainWorldMergeTests.CE11074_*` / `CE11111_*`, `CraterTests.CE11111_*`; gateway `TerrainPartGatherTests` (real merged world), `DpsTerrainTests` (real DDS: copy, update, dispose, chunking, soil), topic / contract / IDL tests (71 topics).
+
+### R-175 as built (2026-12-18; HROT CE-11128, T-102)
+
+- HROT `TerrainWorld.FeatureWorld` (set once by `BaseFeatures.Expand`, carried by the merge, a removal and the obstacle bake); `ScenarioTerrain.PartsOf` lists its parts first,
+  then the scenario's; it skips the base's houses and removals; `HeightPatches` skips the base features' ground. No gateway code change: `TerrainPartGather` already calls
+  `PartsOf`. The `TerrainPart` topic comment now says which base parts come. Rail: HROT `GroundCarveOnLoadTests.CE11128_*`.
 

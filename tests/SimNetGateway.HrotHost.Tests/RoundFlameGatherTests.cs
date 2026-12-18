@@ -56,9 +56,9 @@ public class RoundFlameGatherTests
             else
             {
                 RegisterTemplate(ManType, 3);                                  // a life form
-                RegisterTemplate(MunitionTkbCatalog.Tkb556Tracer, 2);           // munitions: DIS kind 2, the look is HROT's built-in one (no descriptor in this TKB)
-                RegisterTemplate(MunitionTkbCatalog.TkbM67Grenade, 2);
-                RegisterTemplate(MunitionTkbCatalog.Tkb25mmApdsT, 2);
+                RegisterTemplate(Hrot.Map.Common.TkbEntityTypes.Munition_556Tracer, 2);           // munitions: DIS kind 2, the look is HROT's built-in one (no descriptor in this TKB)
+                RegisterTemplate(Hrot.Map.Common.TkbEntityTypes.Munition_M67Grenade, 2);
+                RegisterTemplate(Hrot.Map.Common.TkbEntityTypes.Munition_25mmApdsT, 2);
                 var flamer = new TkbTemplate("test flame unit", FlameType) { DisType = new DISEntityType { Kind = 1, Domain = 1, Country = 225, Category = 1 } };
                 flamer.AddDescriptor(new WeaponSuiteDto { Mounts = { new WeaponMountDto { Category = WeaponCategory.Flamethrower, AmmoGuid = (ulong)FuelType, InitialAmmunition = 100 } } });
                 TestTkb.Register(flamer);
@@ -233,15 +233,15 @@ public class RoundFlameGatherTests
     {
         using var h = new Stage();
         var shooter = h.AddHrotEntity(2001, Vector3.Zero, tkb: GunType);
-        h.AddRound(3001, MunitionTkbCatalog.Tkb25mmApdsT, shooter, new Vector3(5, 6, 2), new Vector3(800, 0, 0), WarheadRound.TimeFuze, fuze: 3.5f);
+        h.AddRound(3001, Hrot.Map.Common.TkbEntityTypes.Munition_25mmApdsT, shooter, new Vector3(5, 6, 2), new Vector3(800, 0, 0), WarheadRound.TimeFuze, fuze: 3.5f);
 
         var first = h.Gather(1.0);
 
         var state = Assert.Single(first.Of<HrotEntityState>(), s => s.Id == 3001);   // already published as an entity by the ordinary query (Domain Munition)
-        Assert.Equal(MunitionTkbCatalog.Tkb25mmApdsT, state.TkbType);
+        Assert.Equal(Hrot.Map.Common.TkbEntityTypes.Munition_25mmApdsT, state.TkbType);
         Assert.Equal(2, Hrot_DisKind(state.DisType));
         var look = Assert.Single(first.Of<HrotMunitionLook>());
-        Assert.Equal((long)MunitionTkbCatalog.Tkb25mmApdsT, look.MunitionTkb);
+        Assert.Equal((long)Hrot.Map.Common.TkbEntityTypes.Munition_25mmApdsT, look.MunitionTkb);
         Assert.Equal(HrotMunitionShape.Shell, look.Shape);   // HROT's built-in look (this TKB carries no descriptor): by name
         Assert.True(look.Tracer);
         Assert.False(look.SmokeTrail);
@@ -249,7 +249,7 @@ public class RoundFlameGatherTests
         Assert.Equal(0x2F2F2FFFu, look.Colour);
         Assert.Equal(0xFF8A30FFu, look.TracerColour);
         var round = Assert.Single(first.Of<HrotRound>());
-        Assert.Equal((3001, (long)MunitionTkbCatalog.Tkb25mmApdsT, 2001), (round.Id, round.MunitionTkb, round.ShooterId));
+        Assert.Equal((3001, (long)Hrot.Map.Common.TkbEntityTypes.Munition_25mmApdsT, 2001), (round.Id, round.MunitionTkb, round.ShooterId));
         Assert.Equal(new HrotVec3(5, 6, 2), round.Muzzle);
         Assert.Equal((false, false, 3.5f), (round.Lying, round.Stopped, round.FuzeLeftS));
         // the order the plugin relies on: the entity first, then the look, then the round
@@ -261,7 +261,7 @@ public class RoundFlameGatherTests
         Assert.Empty(second.Of<HrotMunitionLook>());
 
         // a second round of the same munition: its round, not its look again
-        h.AddRound(3002, MunitionTkbCatalog.Tkb25mmApdsT, shooter, new Vector3(5, 6, 2), new Vector3(800, 0, 0));
+        h.AddRound(3002, Hrot.Map.Common.TkbEntityTypes.Munition_25mmApdsT, shooter, new Vector3(5, 6, 2), new Vector3(800, 0, 0));
         var third = h.Gather(1.2);
         Assert.Equal(3002, Assert.Single(third.Of<HrotRound>()).Id);
         Assert.Equal(-1f, third.Of<HrotRound>()[0].FuzeLeftS);   // no time fuze
@@ -273,8 +273,8 @@ public class RoundFlameGatherTests
     {
         using var h = new Stage();
         var shooter = h.AddHrotEntity(2001, Vector3.Zero, tkb: GunType);
-        var grenade = h.AddRound(3001, MunitionTkbCatalog.TkbM67Grenade, shooter, new Vector3(1, 1, 1), new Vector3(10, 0, 5), WarheadRound.TimeFuze, fuze: 4f);
-        h.AddHrotEntity(3002, new Vector3(9, 9, 1), tkb: MunitionTkbCatalog.TkbM67Grenade);   // no LightweightRound: not a round
+        var grenade = h.AddRound(3001, Hrot.Map.Common.TkbEntityTypes.Munition_M67Grenade, shooter, new Vector3(1, 1, 1), new Vector3(10, 0, 5), WarheadRound.TimeFuze, fuze: 4f);
+        h.AddHrotEntity(3002, new Vector3(9, 9, 1), tkb: Hrot.Map.Common.TkbEntityTypes.Munition_M67Grenade);   // no LightweightRound: not a round
         Assert.Equal(3001, Assert.Single(h.Gather(1.0).Of<HrotRound>()).Id);
         Assert.Empty(h.Gather(1.1).Of<HrotRound>());
 
@@ -298,7 +298,7 @@ public class RoundFlameGatherTests
     public void A_replicated_round_has_no_combat_record_and_lies_when_it_does_not_move()
     {
         using var h = new Stage();
-        h.AddRound(3001, MunitionTkbCatalog.Tkb556Tracer, Entity.Null, new Vector3(4, 5, 6), Vector3.Zero, combat: false);
+        h.AddRound(3001, Hrot.Map.Common.TkbEntityTypes.Munition_556Tracer, Entity.Null, new Vector3(4, 5, 6), Vector3.Zero, combat: false);
 
         var round = Assert.Single(h.Gather(1.0).Of<HrotRound>());
 
@@ -313,7 +313,7 @@ public class RoundFlameGatherTests
     {
         using var h = new Stage();
         var shooter = h.AddHrotEntity(2001, Vector3.Zero, tkb: GunType);
-        var round = h.AddRound(3001, MunitionTkbCatalog.Tkb556Tracer, shooter, Vector3.Zero, new Vector3(900, 0, 0));
+        var round = h.AddRound(3001, Hrot.Map.Common.TkbEntityTypes.Munition_556Tracer, shooter, Vector3.Zero, new Vector3(900, 0, 0));
         Assert.Single(h.Gather(1.0).Of<HrotMunitionLook>());
 
         h.RemoveHrotEntity(round);
@@ -321,7 +321,7 @@ public class RoundFlameGatherTests
         Assert.Contains(removal.All, m => m is HrotEntityRemoved { Id: 3001 });
 
         // the same id and type again (a new round after the id was reused): the round is new to the gateway, the look is not
-        h.AddRound(3001, MunitionTkbCatalog.Tkb556Tracer, shooter, Vector3.Zero, new Vector3(900, 0, 0));
+        h.AddRound(3001, Hrot.Map.Common.TkbEntityTypes.Munition_556Tracer, shooter, Vector3.Zero, new Vector3(900, 0, 0));
         var again = h.Gather(3.0);
         Assert.Single(again.Of<HrotRound>());
         Assert.Empty(again.Of<HrotMunitionLook>());
@@ -338,7 +338,7 @@ public class RoundFlameGatherTests
         using var h = new Stage();
         var gun = h.AddHrotEntity(2001, new Vector3(0, 0, 3), tkb: GunType);
         var man = h.AddHrotEntity(1201, new Vector3(5, 0, 0), tkb: ManType);
-        h.PublishForNextFrame(new WeaponFireNotification { Shooter = gun, Target = Entity.Null, WeaponIndex = 0, Quantity = 1, AmmoGuid = MunitionTkbCatalog.TkbM67Grenade });
+        h.PublishForNextFrame(new WeaponFireNotification { Shooter = gun, Target = Entity.Null, WeaponIndex = 0, Quantity = 1, AmmoGuid = Hrot.Map.Common.TkbEntityTypes.Munition_M67Grenade });
 
         var fired = h.GatherEvents();
 
@@ -348,7 +348,7 @@ public class RoundFlameGatherTests
         Assert.Equal(HrotMunitionShape.Grenade, look.Shape);   // HROT's value 0: still named, not "none"
         Assert.True(fired.All.IndexOf(look) < fired.All.IndexOf(fire));
 
-        h.PublishForNextFrame(new WeaponFireNotification { Shooter = gun, Target = Entity.Null, WeaponIndex = 0, Quantity = 1, AmmoGuid = MunitionTkbCatalog.TkbM67Grenade });
+        h.PublishForNextFrame(new WeaponFireNotification { Shooter = gun, Target = Entity.Null, WeaponIndex = 0, Quantity = 1, AmmoGuid = Hrot.Map.Common.TkbEntityTypes.Munition_M67Grenade });
         Assert.Empty(h.GatherEvents().Of<HrotMunitionLook>());
 
         // a shooter with no weapon suite and a ball round (no look): an empty category, no look

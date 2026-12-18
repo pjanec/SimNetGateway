@@ -171,10 +171,10 @@ public class PersonHeldLookGatherTests
     [Theory]
     [InlineData(TkbEntityTypes.Infantry_MachineGunnerPkm, 0, HrotHeldLook.MachineGun, HrotHeldLook.Rifle)]
     [InlineData(TkbEntityTypes.Infantry_Sniper, 0, HrotHeldLook.ScopedRifle, HrotHeldLook.Rifle)]
-    [InlineData(UrbanCombatTkbCatalog.TkbInfantrySoldier, 1, HrotHeldLook.Pistol, HrotHeldLook.Rifle)]
-    [InlineData(UrbanCombatTkbCatalog.TkbInsurgent, 0, HrotHeldLook.Rpg, HrotHeldLook.Rifle)]
-    [InlineData(UrbanCombatTkbCatalog.TkbInsurgent, 1, HrotHeldLook.Rifle, HrotHeldLook.Rpg)]   // the launcher he is not using is slung
-    [InlineData(UrbanCombatTkbCatalog.TkbJavelinTeam, 0, HrotHeldLook.MissileTube, HrotHeldLook.Rifle)]
+    [InlineData(Hrot.Map.Common.TkbEntityTypes.Urban_InfantrySoldier, 1, HrotHeldLook.Pistol, HrotHeldLook.Rifle)]
+    [InlineData(Hrot.Map.Common.TkbEntityTypes.Urban_Insurgent, 0, HrotHeldLook.Rpg, HrotHeldLook.Rifle)]
+    [InlineData(Hrot.Map.Common.TkbEntityTypes.Urban_Insurgent, 1, HrotHeldLook.Rifle, HrotHeldLook.Rpg)]   // the launcher he is not using is slung
+    [InlineData(Hrot.Map.Common.TkbEntityTypes.Urban_JavelinTeam, 0, HrotHeldLook.MissileTube, HrotHeldLook.Rifle)]
     public void A_soldiers_own_mount_is_the_look_HROT_draws_and_an_unused_launcher_is_slung(long type, int active, HrotHeldLook inHands, HrotHeldLook slung)
     {
         using var h = Live();
@@ -191,7 +191,7 @@ public class PersonHeldLookGatherTests
     {
         using var h = Live();
         var toy = Man(h, 3001, ToyType);
-        var real = Man(h, 3002, UrbanCombatTkbCatalog.TkbInfantrySoldier);
+        var real = Man(h, 3002, Hrot.Map.Common.TkbEntityTypes.Urban_InfantrySoldier);
 
         var all = Gather(h, 1.0);
 
@@ -206,7 +206,7 @@ public class PersonHeldLookGatherTests
     public void A_man_whose_weapon_does_not_change_sends_nothing_and_switching_it_sends_exactly_one_sample()
     {
         using var h = Live();
-        var man = Man(h, 3001, UrbanCombatTkbCatalog.TkbInsurgent, 0);
+        var man = Man(h, 3001, Hrot.Map.Common.TkbEntityTypes.Urban_Insurgent, 0);
         Assert.Single(Gather(h, 1.0));   // first sight
 
         Assert.Empty(Gather(h, 1.1));   // steady: nothing
@@ -262,10 +262,10 @@ public class PersonHeldLookGatherTests
         using var h = Live();
         var men = new[]
         {
-            (Id: 3001, E: Man(h, 3001, UrbanCombatTkbCatalog.TkbInsurgent, 1)),
+            (Id: 3001, E: Man(h, 3001, Hrot.Map.Common.TkbEntityTypes.Urban_Insurgent, 1)),
             (Id: 3002, E: Man(h, 3002, ToyType)),
             (Id: 3003, E: Man(h, 3003, CivilianType)),
-            (Id: 3004, E: Man(h, 3004, UrbanCombatTkbCatalog.TkbInfantrySoldier, 1)),
+            (Id: 3004, E: Man(h, 3004, Hrot.Map.Common.TkbEntityTypes.Urban_InfantrySoldier, 1)),
         };
         PickUp(h, men[2].E, TkbEntityTypes.WeaponSystem_PickUpPistol);
         Hold(h, men[2].E, WeaponSystems.ControlledMountBase);

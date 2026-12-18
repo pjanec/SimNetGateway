@@ -208,7 +208,7 @@ public class CarriedGatherTests
         using var h = Fix.Live();
         var heli = h.AddHrotEntity(HeliId, new Vector3(50, 0, 0), tkb: TkbEntityTypes.Heli_UH60_DoorsOff);
         new CarrierTkbTranslator().Inject(h.World, heli, h.TestTkb.GetByType(new TkbTypeId(TkbEntityTypes.Heli_UH60_DoorsOff))!);
-        var soldier = Fix.Man(h, ManId, UrbanCombatTkbCatalog.TkbInfantrySoldier);
+        var soldier = Fix.Man(h, ManId, Hrot.Map.Common.TkbEntityTypes.Urban_InfantrySoldier);
         h.World.AddComponent(soldier, new IsEmbarkedTag { VehicleEntity = heli, Exposed = 1, Seat = 1 });
 
         var all = Gather(h);

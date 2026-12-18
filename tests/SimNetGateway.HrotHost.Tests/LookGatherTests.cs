@@ -142,7 +142,7 @@ public class LookGatherTests
     {
         using var h = new Stage();
         var tank = h.AddHrotEntity(2001, new Vector3(0, 0, 3), tkb: TankType);
-        var flamer = h.AddHrotEntity(2002, new Vector3(5, 0, 3), tkb: Hrot.Core.Tkb.UrbanCombatTkbCatalog.TkbFlamethrowerSoldier);
+        var flamer = h.AddHrotEntity(2002, new Vector3(5, 0, 3), tkb: Hrot.Map.Common.TkbEntityTypes.Urban_FlamethrowerSoldier);
         h.PublishForNextFrame(new WeaponFireNotification { Shooter = flamer, Target = Entity.Null, WeaponIndex = 0, Quantity = 1 });
         Assert.Empty(h.GatherEvents().Of<HrotFire>());
 

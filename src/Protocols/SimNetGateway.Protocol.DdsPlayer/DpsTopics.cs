@@ -2336,8 +2336,8 @@ public partial struct FelledTrees
 /// One PART of the scenario's own terrain (DD-036, T-087, R-170), the world file's feature typed: a wall or fence line, a water / forest / scrub / open area, a bridge's slab or ramp, a house, a tree, a clutter
 /// prism, or the removal of a BASE building - keyed by its stable <see cref="Label"/> (<c>&lt;entity guid&gt;/&lt;i&gt;</c>, the key a <see cref="BuildingDamage"/> breach names). X and Y are the simulation frame; Z is
 /// absolute, or the height above the ground under that point when <see cref="GroundRelative"/> (a deck, DD-035). <see cref="WaterLevel"/> is the simulation's level (the lowest ground round the water's edge, a little below
-/// the bank): draw the flat surface there; water never lowers the ground. Written once per world and again when the part changes; disposed when the part goes (an editor moved or deleted its feature). Only the
-/// SCENARIO's parts are sent, never the base terrain's. A line or ring longer than 256 points arrives as consecutive instances <c>&lt;label&gt;#k</c> (a line overlapping by one vertex): join them by the stem.
+/// the bank): draw the flat surface there; water never lowers the ground. Written once per world and again when the part changes; disposed when the part goes (an editor moved or deleted its feature). Sent: the
+/// SCENARIO's parts and the parts of the base terrain's own placed features (a trench's boards, a roof, a net - R-175); never the base's houses or ground (the terrain export). A line or ring longer than 256 points arrives as consecutive instances <c>&lt;label&gt;#k</c> (a line overlapping by one vertex): join them by the stem.
 /// </summary>
 [DpsRate(DpsRateClass.Discrete)]
 [DdsTopic(DpsProtocol.TerrainPart)]

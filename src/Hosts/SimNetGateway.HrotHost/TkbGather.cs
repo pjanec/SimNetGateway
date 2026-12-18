@@ -21,7 +21,7 @@ internal static class TkbPresentation
         typeof(VehicleOpeningsDto), typeof(VehicleLightsDto), typeof(VehicleParametersDto), typeof(CarrierDefDto),
         typeof(BodyGeometryDto), typeof(PersonDto), typeof(OutfitDto), typeof(VisualDefinitionDto),
         typeof(EffectVisualDto), typeof(SoundDto), typeof(SoundSetDto),
-        typeof(LocomotionDto), typeof(StrideRenderModelDefDto), typeof(CharacterAnimationDefDto), typeof(FlightParamsDto),
+        typeof(LocomotionDto), typeof(CollisionShapeDto), typeof(CharacterAnimationDefDto), typeof(FlightParamsDto),
         // DD-039 (T-091, P-1): a target's face - the scoring face with its zones, and the archery shorthand that type 2015 carries (rings that become ten circles by HROT's TargetScoring.FromArchery)
         typeof(ScoringFaceDto), typeof(ArcheryTargetDto),
     };

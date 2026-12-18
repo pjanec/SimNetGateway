@@ -137,6 +137,7 @@ public class TerrainPartGatherTests
         Assert.All(removed.OfType<HrotHeightPatchRemoved>(), r => Assert.StartsWith("dit/0#", r.PatchId, StringComparison.Ordinal));
         Assert.NotEmpty(removed.OfType<HrotHeightPatchRemoved>());
         Assert.Empty(removed.OfType<HrotTerrainPart>());
+        Assert.All(removed.OfType<HrotTerrainPartRemoved>(), r => Assert.StartsWith("dit/", r.Label, StringComparison.Ordinal));   // a V ditch's board floor goes with it (HROT CE-13036)
 
         h.Terrain(Merged(b, new Vector2(80, 10), withDitch: false, withWall: false));                       // the wall deleted
         var wallGone = h.Gather();
@@ -145,7 +146,7 @@ public class TerrainPartGatherTests
 
         h.Gatherer.Clear();                                                                                  // a new world: everything once more
         var again = h.Gather();
-        Assert.Equal(total - removed.OfType<HrotHeightPatchRemoved>().Count() - 1, again.OfType<HrotTerrainPart>().Count() + again.OfType<HrotHeightPatch>().Count());
+        Assert.Equal(total - removed.OfType<HrotHeightPatchRemoved>().Count() - removed.OfType<HrotTerrainPartRemoved>().Count() - 1, again.OfType<HrotTerrainPart>().Count() + again.OfType<HrotHeightPatch>().Count());
     }
 
     [Fact]
