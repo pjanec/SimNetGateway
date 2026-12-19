@@ -311,4 +311,5 @@ public enum HrotTrainingFlowState : byte
 public enum HrotTerrainPartKind : byte
 {
     Unknown = 0, Wall, Fence, Water, Forest, Scrub, Open, Slab, Ramp, Building, Tree, RemovedBuilding,
+    Buried,   // T-104 (R-176): an underground storey's volume (HROT CE-3600)
 }

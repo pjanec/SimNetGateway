@@ -97,6 +97,15 @@ removals) - they reach the client in the terrain export with every other base bu
 a `HeightPatch`). User: *"isnt this the same feature just applied to the terrain at 3 times (terrain load, scenario load, scenario runtime)?"*
 Rejected: an export verb for the derived parts (HROT CE-11127) - a second path for the same parts, and a torn net bay arrives only on the wire anyway.
 
+**3.y A buried storey is a `Buried` part** (R-176, 2026-12-19; HROT underground stage A, CE-3600). A building placed `buried` (HROT
+`DESIGN_Buried_Buildings_And_Moving_Rooms.md` sections 3, 4) never digs the ground (HROT R-3131): earth is solid except inside its volumes. Each storey
+whose space reaches under the ground is one part, `TerrainPartKind` appended with `Buried`: label `<building>/buried/<storey>`, `Points` the footprint
+ring at the floor (every Z = the floor), `BaseZ` the floor, `Height` floor to ceiling. The client cuts its drawn landscape where the ground lies inside
+the volume and draws the building's interior there; the building itself travels as before (a scenario's `Building` part, or the terrain export for a
+base building). Base and scenario volumes both arrive (R-175). User: *"please publish them via gateway to unreal, then tell unreal to render those"*.
+Rejected: height patches dug to the room (the user ruled the ground untouched; a 1 m grid cannot draw a 1 m doorway); a separate topic (a volume is a
+terrain part with a footprint, a floor and a height - the existing shape).
+
 ## 4. Class diagram
 
 ```mermaid
@@ -238,4 +247,11 @@ sequenceDiagram
 - HROT `TerrainWorld.FeatureWorld` (set once by `BaseFeatures.Expand`, carried by the merge, a removal and the obstacle bake); `ScenarioTerrain.PartsOf` lists its parts first,
   then the scenario's; it skips the base's houses and removals; `HeightPatches` skips the base features' ground. No gateway code change: `TerrainPartGather` already calls
   `PartsOf`. The `TerrainPart` topic comment now says which base parts come. Rail: HROT `GroundCarveOnLoadTests.CE11128_*`.
+
+### R-176 as built (2026-12-19; HROT CE-3600, T-104)
+
+- `HrotTerrainPartKind.Buried` and DPS `TerrainPartKindBuried` appended (value 12; the protocol stays 1.0, as every appended member). `TerrainPartGather`
+  needs no change (HROT's `ScenarioTerrain.PartsOf` lists the volumes; `PivotEnum` maps by name). Topic comment, client guide and committed IDL updated.
+- Rails: `TerrainPartGatherTests.A_buried_storey_is_sent_as_a_Buried_part_with_its_footprint_floor_and_height` (HROT's numbers, no height patch),
+  `DpsTerrainTests.A_buried_part_is_copied_with_its_kind_floor_and_height` (real DDS), the enum mirror rails (`PivotEnumTests`, `DpsTerrainTests`).
 

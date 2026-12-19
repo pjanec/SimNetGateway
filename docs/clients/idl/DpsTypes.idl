@@ -900,7 +900,8 @@ module SimNetGateway {
                 TerrainPartKindRamp,
                 TerrainPartKindBuilding,
                 TerrainPartKindTree,
-                TerrainPartKindRemovedBuilding
+                TerrainPartKindRemovedBuilding,
+                TerrainPartKindBuried
             };
 
         };

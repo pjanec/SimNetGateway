@@ -36,6 +36,20 @@ public class DpsTerrainTests
         Assert.True(watch.Alive.ContainsKey("g/0"));
     }
 
+    /// <summary>T-104 (R-176): a <c>Buried</c> part reaches the station as <c>TerrainPartKindBuried</c> with its floor, height and footprint.</summary>
+    [Fact]
+    public void A_buried_part_is_copied_with_its_kind_floor_and_height()
+    {
+        uint domain = Watch.NewDomain();
+        using var watch = new Watch.Watch<D.TerrainPart>(domain, "station-1", p => p.Label);
+        using var rig = new Rig(domain);
+        rig.Send(new HrotTerrainPart("dug/buried/0", HrotTerrainPartKind.Buried, [new HrotVec3(10, 10, -2.5), new HrotVec3(14, 10, -2.5), new HrotVec3(14, 13, -2.5), new HrotVec3(10, 13, -2.5)], false, 2f, 0f, -2.5f, 1, "", "", "", 0f, 0f, 0f, ""));
+        Assert.True(watch.Until(w => w.Alive.ContainsKey("dug/buried/0")));
+        var v = watch.Alive["dug/buried/0"];
+        Assert.Equal((D.TerrainPartKind.TerrainPartKindBuried, -2.5f, 2f, 4), (v.Kind, v.BaseZ, v.Height, v.Points.Count));
+        Assert.Equal(-2.5, v.Points[0].Z, 4);
+    }
+
     [Fact]
     public void A_ring_over_256_points_is_split_into_chunks_that_overlap_by_one_vertex_and_all_of_them_are_disposed_with_it()
     {

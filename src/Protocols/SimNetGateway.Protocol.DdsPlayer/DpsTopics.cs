@@ -2337,7 +2337,8 @@ public partial struct FelledTrees
 /// prism, or the removal of a BASE building - keyed by its stable <see cref="Label"/> (<c>&lt;entity guid&gt;/&lt;i&gt;</c>, the key a <see cref="BuildingDamage"/> breach names). X and Y are the simulation frame; Z is
 /// absolute, or the height above the ground under that point when <see cref="GroundRelative"/> (a deck, DD-035). <see cref="WaterLevel"/> is the simulation's level (the lowest ground round the water's edge, a little below
 /// the bank): draw the flat surface there; water never lowers the ground. Written once per world and again when the part changes; disposed when the part goes (an editor moved or deleted its feature). Sent: the
-/// SCENARIO's parts and the parts of the base terrain's own placed features (a trench's boards, a roof, a net - R-175); never the base's houses or ground (the terrain export). A line or ring longer than 256 points arrives as consecutive instances <c>&lt;label&gt;#k</c> (a line overlapping by one vertex): join them by the stem.
+/// SCENARIO's parts and the parts of the base terrain's own placed features (a trench's boards, a roof, a net - R-175); never the base's houses or ground (the terrain export). A <c>Buried</c> part (T-104) is the volume of one storey that lies under the ground: <c>Points</c> the footprint ring at the floor,
+/// <c>BaseZ</c> the floor, <c>Height</c> floor to ceiling - the ground is never dug for it: cut the drawn landscape where it lies inside the volume and draw the building's interior there. A line or ring longer than 256 points arrives as consecutive instances <c>&lt;label&gt;#k</c> (a line overlapping by one vertex): join them by the stem.
 /// </summary>
 [DpsRate(DpsRateClass.Discrete)]
 [DdsTopic(DpsProtocol.TerrainPart)]

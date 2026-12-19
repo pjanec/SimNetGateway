@@ -347,5 +347,6 @@ public enum TerrainPartKind : byte
 {
     TerrainPartKindUnknown = 0, TerrainPartKindWall, TerrainPartKindFence, TerrainPartKindWater, TerrainPartKindForest, TerrainPartKindScrub, TerrainPartKindOpen,
     TerrainPartKindSlab, TerrainPartKindRamp, TerrainPartKindBuilding, TerrainPartKindTree, TerrainPartKindRemovedBuilding,
+    TerrainPartKindBuried,
 }
 

@@ -103,6 +103,35 @@ public class TerrainPartGatherTests
         _ = before;
     }
 
+    /// <summary>T-104 (R-176; HROT CE-3600): each buried storey of the world goes out as a <c>Buried</c> part with HROT's numbers - the footprint ring at the floor, the floor as <c>BaseZ</c>,
+    /// floor to ceiling as <c>Height</c> - and the ground is not touched (no height patch). A world with no buried volume sends none.</summary>
+    [Fact]
+    public void A_buried_storey_is_sent_as_a_Buried_part_with_its_footprint_floor_and_height()
+    {
+        using var h = new Stage();
+        var b = Base();
+        var ring = new[] { new Vector2(10, 10), new Vector2(14, 10), new Vector2(14, 13), new Vector2(10, 13) };
+        var world = new TerrainWorld
+        {
+            Name = "range", BoundsMin = b.BoundsMin, BoundsMax = b.BoundsMax, Height = b.Height, Buildings = b.Buildings, Prisms = b.Prisms, Panels = b.Panels, Walkables = b.Walkables, Doors = b.Doors,
+            Buried = [BuriedVolume.Make(ring, -2.5f, -0.5f, 0, "dug", 0), BuriedVolume.Make(ring, -5f, -2.5f, 0, "dug", 1)],
+        };
+        h.Terrain(world);
+        var sent = h.Gather();
+        var buried = sent.OfType<HrotTerrainPart>().Where(p => p.Kind == HrotTerrainPartKind.Buried).OrderBy(p => p.Label, StringComparer.Ordinal).ToList();
+        Assert.Equal(["dug/buried/0", "dug/buried/1"], buried.Select(p => p.Label).ToArray());
+        Assert.Equal((-2.5f, 2f), (buried[0].BaseZ, buried[0].Height));
+        Assert.Equal((-5f, 2.5f), (buried[1].BaseZ, buried[1].Height));
+        Assert.Equal(4, buried[0].Points.Count);
+        Assert.All(buried[0].Points, q => Assert.Equal(-2.5, q.Z, 4));
+        Assert.Equal((14.0, 13.0), (buried[0].Points[2].X, buried[0].Points[2].Y));
+        Assert.Empty(sent.OfType<HrotHeightPatch>());   // the ground is never dug for it (R-3131)
+
+        h.Gatherer.Clear();
+        h.Terrain(b);
+        Assert.DoesNotContain(h.Gather().OfType<HrotTerrainPart>(), p => p.Kind == HrotTerrainPartKind.Buried);
+    }
+
     [Fact]
     public void A_steady_gather_allocates_0_B()
     {
