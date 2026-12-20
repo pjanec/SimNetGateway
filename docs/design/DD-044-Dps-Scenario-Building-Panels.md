@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | in review (P-1 … P-6 await the user) |
+| **Status** | approved (R-177, 2026-12-20: "yes, approved, build it"); building (T-105) |
 | **Tasks** | T-105 |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact, no client re-expansion), R-170 (DD-036), R-175 (base features' parts travel like a scenario's), R-176 (buried volumes) |
 | **Related** | DD-036 (scenario terrain parts: the `Building` part this completes) · HROT `docs/designs/underground/DESIGN_Buried_Buildings_And_Moving_Rooms.md` §8.1 (`ScenarioTerrain.BuildingsOf`, CE-3708) · HROT notes `NOTE_UiIntegration_To_Backend_Scenario_Buildings_Reach_Clients_As_Solid_Blocks.md` (CE-11130) and `NOTE_Backend_To_UiIntegration_Scenario_Buildings_Records.md` (the answer) |
@@ -158,7 +158,7 @@ once more (as DD-036).
   all chunks.
 - Committed IDL refreshed; the DPS client guide gains the topic.
 
-## 8. Proposals — awaiting the user
+## 8. Proposals — approved (R-177): *"yes, approved, build it"*
 
 | | proposal |
 |---|---|
