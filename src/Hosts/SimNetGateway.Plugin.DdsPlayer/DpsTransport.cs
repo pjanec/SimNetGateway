@@ -331,6 +331,7 @@ public sealed class DpsTransport : IDisposable
             SolidCollapse = Add(new DpsChannel<SolidCollapse>(_participant, hold: Hold<SolidCollapse>(DpsCountKind.Keyed, key: c => KeyHash(c.Key))));   // DD-043: state once on the world partition, keyed by the terrain label
             TerrainPart = Add(new DpsChannel<TerrainPart>(_participant, hold: Hold<TerrainPart>(DpsCountKind.Keyed, key: t => KeyHash(t.Label))));   // DD-036: state once on the world partition, keyed by the part's label
             HeightPatch = Add(new DpsChannel<HeightPatch>(_participant, hold: Hold<HeightPatch>(DpsCountKind.Keyed, key: h => KeyHash(h.PatchId))));
+            BuildingPanels = Add(new DpsChannel<BuildingPanels>(_participant, hold: Hold<BuildingPanels>(DpsCountKind.Keyed, key: b => KeyHash(b.Key))));   // DD-044: state once on the world partition, keyed by the building (or its #k chunk)
             Mover = Add(new DpsChannel<Mover>(_participant, hold: Hold<Mover>(DpsCountKind.Keyed, key: m => m.MoverId)));
             MoverTracks = Add(new DpsChannel<MoverTracks>(_participant, hold: Hold<MoverTracks>(DpsCountKind.Event, 16)));
             TrafficLights = Add(new DpsChannel<TrafficLights>(_participant, hold: Hold<TrafficLights>(DpsCountKind.Keyed, key: t => t.SignalId)));
@@ -500,6 +501,7 @@ public sealed class DpsTransport : IDisposable
     internal DpsChannel<FelledTrees> FelledTrees { get; } = null!;
     internal DpsChannel<TerrainPart> TerrainPart { get; } = null!;
     internal DpsChannel<HeightPatch> HeightPatch { get; } = null!;
+    internal DpsChannel<BuildingPanels> BuildingPanels { get; } = null!;
 
     internal DpsChannel<Mover> Mover { get; } = null!;
 

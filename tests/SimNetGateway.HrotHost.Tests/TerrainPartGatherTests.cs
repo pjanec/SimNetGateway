@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Reflection;
+using System.Text.Json.Nodes;
 using Fdp.Core;
 using Fdp.Toolkit.Terrain;
 using SimNetGateway.Engine;
@@ -184,5 +186,209 @@ public class TerrainPartGatherTests
         using var h = new Stage();
         h.Terrain(Base());
         Assert.Empty(h.Gather());
+    }
+
+    // ---- DD-044 (T-105): a scenario's buildings - walls, openings, floors and stairs - over HROT's REAL rule (ScenarioTerrain.BuildingsOf) ----
+
+    private static TerrainAssets BuildingAssets()
+    {
+        string hrot = typeof(TerrainPartGatherTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "HrotRoot").Value!;
+        return TerrainAssets.ForFolder(Path.Combine(hrot, "assets", "terrain", "solid-yard"), Path.Combine(hrot, "assets", "buildings"));
+    }
+
+    /// <summary>A flat 2 m ground (so a tunnel and a dugout lie under it) with ONE base-terrain house, "B", in the world's base.</summary>
+    private static TerrainWorld BaseWithHouse()
+    {
+        int n = 201; var h = new float[n * n]; Array.Fill(h, 2f);
+        var flat = new TerrainWorld { Name = "range", BoundsMin = new Vector2(-100f), BoundsMax = new Vector2(100f), Height = new TerrainHeightGrid(new Vector2(-100f), 1f, n, n, h) };
+        var b = TerrainWorldParser.Parse("{\"type\":\"FeatureCollection\",\"hrot\":{\"schemaVersion\":1,\"bounds\":[-100,-100,100,100],\"groundZ\":2},\"features\":[" + House("B") + "]}", "range", new TerrainAssets(), flat.Height);
+        return new TerrainWorld { Name = "range", BoundsMin = new Vector2(-100f), BoundsMax = new Vector2(100f), Height = flat.Height, Buildings = b.Buildings, Prisms = b.Prisms, Panels = b.Panels, Walkables = b.Walkables, Doors = b.Doors };
+    }
+
+    private static JsonObject ScenarioHouse(string label, float x, float y, string template = "house-2f") => new()
+    {
+        ["type"] = "Feature",
+        ["properties"] = new JsonObject { ["kind"] = "building", ["template"] = template, ["label"] = label, ["rotation"] = 30f },
+        ["geometry"] = new JsonObject { ["type"] = "Point", ["coordinates"] = new JsonArray(x, y) },
+    };
+
+    /// <summary>The base plus a scenario house (named template <c>house-2f</c>: doors and windows on two storeys), an open-ended infantry tunnel and a side dugout off a trench - each optional.</summary>
+    private static TerrainWorld WithBuildings(TerrainWorld b, bool house = true, float houseX = -60f, bool tunnel = true, bool dugout = true, TerrainAssets? assets = null, string houseTemplate = "house-2f")
+    {
+        assets ??= BuildingAssets();
+        var f = new List<JsonObject>();
+        if (house) f.Add(ScenarioHouse("h", houseX, 50f, houseTemplate));
+        if (tunnel) f.AddRange(FeatureExpander.OfKind(TerrainFeature.Ground, "tn", "tunnel-infantry-open", 0f, 0f, 1, new Vector2(-20f, -50f), new[] { new Vector2(-20f, -50f), new Vector2(50f, -50f) }, b, assets, Array.Empty<string?>()));
+        if (dugout)
+        {
+            f.AddRange(FeatureExpander.OfKind(TerrainFeature.Ground, "tr", "ditch", 0f, 0f, 3, new Vector2(-30f, 20f), new[] { new Vector2(-30f, 20f), new Vector2(30f, 20f) }, b, assets, Array.Empty<string?>()));
+            f.AddRange(FeatureExpander.OfKind(TerrainFeature.Ground, "sd", DitchPresets.SideDugout, 0f, 0f, 1, new Vector2(0f, 20f), new[] { new Vector2(0f, 20f) }, b, assets, Array.Empty<string?>()));
+        }
+
+        if (f.Count == 0) return b;
+        string doc = OverlayExpansion.WorldDocument(b, f).ToJsonString();
+        var overlay = TerrainWorldParser.Parse(doc, "range", assets, b.Height);
+        overlay.AttachOverlayJson(doc);
+        return TerrainWorldMerge.Merge(b, overlay);
+    }
+
+    private static List<HrotBuildingPanels> Buildings(IEnumerable<object> sent) => sent.OfType<HrotBuildingPanels>().ToList();
+
+    /// <summary>The runs of <paramref name="m"/> rebuild <paramref name="r"/> exactly: every panel in rank order with its fields and its own openings run, every walkable with its own vertex and triangle runs.</summary>
+    private static void AssertRebuilds(BuildingRecord r, HrotBuildingPanels m)
+    {
+        Assert.Equal((r.Key, r.Label, r.Template ?? "", r.BaseZ, r.Storeys), (m.Key, m.Label, m.Template, m.BaseZ, m.Storeys));
+        Assert.Equal(r.Panels.Count, m.Panels.Count);
+        int nextOpening = 0;
+        for (int i = 0; i < r.Panels.Count; i++)
+        {
+            var p = r.Panels[i]; var q = m.Panels[i];
+            Assert.Equal((p.A.X, p.A.Y, p.B.X, p.B.Y, p.Base, p.Top, p.Thickness, p.Storey, p.Material), (q.AX, q.AY, q.BX, q.BY, q.Base, q.Top, q.Thickness, q.Storey, q.Material));
+            Assert.Equal((nextOpening, p.Openings.Count), (q.OpeningsFirst, q.OpeningsCount));   // runs follow each other in panel order
+            for (int o = 0; o < p.Openings.Count; o++)
+            {
+                var a = p.Openings[o]; var b = m.Openings[q.OpeningsFirst + o];
+                var kind = a.Kind switch { "door" => HrotOpeningKind.Door, "window" => HrotOpeningKind.Window, _ => HrotOpeningKind.Gap };
+                Assert.Equal((kind, a.At, a.Width, a.Sill, a.Head, a.Glazed, a.DoorKey ?? ""), (b.Kind, b.At, b.Width, b.Sill, b.Head, b.Glazed, b.DoorKey));
+            }
+
+            nextOpening += p.Openings.Count;
+        }
+
+        Assert.Equal(nextOpening, m.Openings.Count);
+        Assert.Equal(r.Walkables.Count, m.Walkables.Count);
+        int nextVertex = 0, nextTriangle = 0;
+        for (int i = 0; i < r.Walkables.Count; i++)
+        {
+            var w = r.Walkables[i]; var q = m.Walkables[i];
+            Assert.Equal((w.Kind == "ramp" ? HrotWalkableKind.Ramp : HrotWalkableKind.Slab, nextVertex, w.Vertices.Count, nextTriangle, w.Triangles.Count), (q.Kind, q.VerticesFirst, q.VerticesCount, q.TrianglesFirst, q.TrianglesCount));
+            for (int v = 0; v < w.Vertices.Count; v++)
+            {
+                Assert.Equal(((double)w.Vertices[v].X, (double)w.Vertices[v].Y, (double)w.Vertices[v].Z), (m.Vertices[q.VerticesFirst + v].X, m.Vertices[q.VerticesFirst + v].Y, m.Vertices[q.VerticesFirst + v].Z));
+            }
+
+            for (int t = 0; t < w.Triangles.Count; t++)
+            {
+                Assert.Equal(w.Triangles[t], m.Triangles[q.TrianglesFirst + t]);
+            }
+
+            nextVertex += w.Vertices.Count;
+            nextTriangle += w.Triangles.Count;
+        }
+
+        Assert.Equal((nextVertex, nextTriangle), (m.Vertices.Count, m.Triangles.Count));
+    }
+
+    /// <summary>One <c>HrotBuildingPanels</c> per record of <c>ScenarioTerrain.BuildingsOf</c>, the same keys, and for EVERY record the flat runs rebuild it exactly (panel i = rank i, its openings run, every walkable's vertex and triangle runs);
+    /// the house has a door and a window on different storeys, the tunnel and the dugout are there; the base terrain's own house is never sent.</summary>
+    [Fact]
+    public void Every_scenario_building_is_sent_once_and_its_runs_rebuild_HROTs_record_exactly()
+    {
+        using var h = new Stage();
+        var merged = WithBuildings(BaseWithHouse());
+        h.Terrain(merged);
+        var sent = h.Gather();
+        var records = ScenarioTerrain.BuildingsOf(merged);
+        var buildings = Buildings(sent);
+        Assert.True(records.Count >= 9, "a house, a tunnel, the dugout's room and passages: " + records.Count);   // 1 + 1 + 7
+        Assert.Equal(records.Select(r => r.Key).Order(StringComparer.Ordinal).ToArray(), buildings.Select(b => b.Key).Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal(buildings.Count, buildings.Select(b => b.Key).Distinct().Count());                                   // each key once
+        foreach (var r in records)
+        {
+            AssertRebuilds(r, buildings.Single(b => b.Key == r.Key));
+        }
+
+        var house = buildings.Single(b => b.Label == "h");
+        Assert.Equal("house-2f", house.Template);
+        var doorStoreys = house.Panels.Where(p => Enumerable.Range(p.OpeningsFirst, p.OpeningsCount).Any(i => house.Openings[i].Kind == HrotOpeningKind.Door)).Select(p => p.Storey).ToList();
+        var windowStoreys = house.Panels.Where(p => Enumerable.Range(p.OpeningsFirst, p.OpeningsCount).Any(i => house.Openings[i].Kind == HrotOpeningKind.Window)).Select(p => p.Storey).ToList();
+        Assert.NotEmpty(doorStoreys);
+        Assert.NotEmpty(windowStoreys);
+        Assert.NotEqual(doorStoreys.Min(), windowStoreys.Max());   // on different storeys
+        Assert.NotEmpty(house.Walkables);
+        Assert.Contains(buildings, b => b.Label.StartsWith("tn/", StringComparison.Ordinal));
+        Assert.Contains(buildings, b => b.Label.EndsWith("/room", StringComparison.Ordinal));
+        Assert.Contains(buildings, b => b.Template == "" && b.Panels.Count > 0);                                          // an inline template: no name
+        Assert.DoesNotContain(buildings, b => b.Label == "B" || b.Key.EndsWith("/B", StringComparison.Ordinal));          // the base terrain's house is the export's
+    }
+
+    [Fact]
+    public void A_gather_of_the_same_world_sends_nothing_and_an_equal_new_world_resends_no_building_and_a_steady_gather_allocates_0_B()
+    {
+        using var h = new Stage();
+        h.Terrain(WithBuildings(BaseWithHouse()));
+        Assert.NotEmpty(Buildings(h.Gather()));
+        Assert.Empty(h.Gather());                                                                                       // the same instance: nothing
+        h.Terrain(WithBuildings(BaseWithHouse()));                                                                      // a re-bake to the same content
+        Assert.Empty(Buildings(h.Gather()));
+        Assert.Empty(h.Gather().OfType<HrotBuildingPanelsRemoved>());
+
+        var inbound = new InMemoryInbound(new SourceId(96), "z");
+        h.Gatherer.Gather(h.World, inbound);   // warm
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 200; i++) h.Gatherer.Gather(h.World, inbound);
+        Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void Moving_or_deleting_one_building_resends_or_removes_only_its_keys_and_Clear_sends_everything_again()
+    {
+        using var h = new Stage();
+        var b = BaseWithHouse();
+        var all = WithBuildings(b);
+        h.Terrain(all);
+        var first = Buildings(h.Gather());
+        var houseKeys = first.Where(m => m.Label == "h").Select(m => m.Key).ToArray();
+        var tunnelKeys = first.Where(m => m.Label.StartsWith("tn/", StringComparison.Ordinal)).Select(m => m.Key).ToArray();
+        Assert.NotEmpty(houseKeys);
+        Assert.NotEmpty(tunnelKeys);
+
+        h.Terrain(WithBuildings(b, houseX: -50f));                                                                      // the house moved ten metres
+        var moved = h.Gather();
+        Assert.Equal(houseKeys.Order(StringComparer.Ordinal).ToArray(), Buildings(moved).Select(m => m.Key).Order(StringComparer.Ordinal).ToArray());
+        Assert.Empty(moved.OfType<HrotBuildingPanelsRemoved>());
+        Assert.Equal(-50f - -60f, Buildings(moved).Single().Panels.Min(p => Math.Min(p.AX, p.BX)) - first.Single(m => m.Label == "h").Panels.Min(p => Math.Min(p.AX, p.BX)), 3);
+
+        h.Terrain(WithBuildings(b, houseX: -50f, tunnel: false));                                                       // the tunnel deleted
+        var gone = h.Gather();
+        Assert.Empty(Buildings(gone));
+        Assert.Equal(tunnelKeys.Order(StringComparer.Ordinal).ToArray(), gone.OfType<HrotBuildingPanelsRemoved>().Select(r => r.Key).Order(StringComparer.Ordinal).ToArray());
+
+        h.Gatherer.Clear();                                                                                              // a new world: everything once more
+        var again = Buildings(h.Gather());
+        Assert.Equal(first.Count - tunnelKeys.Length, again.Count);
+        Assert.DoesNotContain(again, m => tunnelKeys.Contains(m.Key));
+    }
+
+    /// <summary>The diff sees EVERY field of the record: the same house (same template name, same geometry) built of another material is resent, alone, with the new material.</summary>
+    [Fact]
+    public void A_change_of_only_a_walls_material_resends_only_that_building()
+    {
+        using var h = new Stage();
+        var b = BaseWithHouse();
+        string hrot = typeof(TerrainPartGatherTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "HrotRoot").Value!;
+        string shed = File.ReadAllText(Path.Combine(hrot, "assets", "buildings", "shed.building.json"));
+        Assert.Contains("\"material\": \"brick\"", shed);
+        var timber = BuildingAssets().WithInlineTemplates(new Dictionary<string, string> { ["shed"] = shed.Replace("\"material\": \"brick\"", "\"material\": \"timber\"") });
+        h.Terrain(WithBuildings(b, tunnel: false, dugout: false, houseTemplate: "shed"));
+        var first = Buildings(h.Gather());
+        var was = Assert.Single(first);
+        Assert.All(was.Panels, p => Assert.Equal("brick", p.Material));
+
+        h.Terrain(WithBuildings(b, tunnel: false, dugout: false, houseTemplate: "shed", assets: timber));
+        var now = Assert.Single(Buildings(h.Gather()));
+        Assert.Equal(was.Key, now.Key);
+        Assert.All(now.Panels, p => Assert.Equal("timber", p.Material));
+        Assert.Equal(was.Panels.Select(p => (p.AX, p.AY, p.BX, p.BY)).ToArray(), now.Panels.Select(p => (p.AX, p.AY, p.BX, p.BY)).ToArray());   // nothing else moved
+    }
+
+    [Fact]
+    public void A_world_with_no_scenario_building_sends_no_building_even_with_a_base_house()
+    {
+        using var h = new Stage();
+        h.Terrain(BaseWithHouse());
+        Assert.Empty(h.Gather());                                                                                       // a base house only: nothing (the export carries it)
+        h.Terrain(Merged(Base(), new Vector2(60, 10)));                                                                 // a scenario with a wall, water, a bridge ... but no building
+        Assert.Empty(Buildings(h.Gather()));
     }
 }

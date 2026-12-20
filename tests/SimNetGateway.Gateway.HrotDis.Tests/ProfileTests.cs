@@ -152,6 +152,8 @@ public class ProfileTests
             new HrotTerrainPartRemoved("g/0"),
             new HrotHeightPatch("g/1#0", 0, 0, 1f, 1, 1, [0f], [255]),
             new HrotHeightPatchRemoved("g/1#0"),
+            new HrotBuildingPanels("range/H", "H", "house-2f", 0f, 1, [new HrotBuildingPanel(0, 0, 5, 0, 0f, 3f, 0.3f, 0, "brick", 0, 1)], [new HrotBuildingOpening(HrotOpeningKind.Door, 1f, 1f, 0f, 2.1f, false, "range/H/d1")], [new HrotBuildingWalkable(HrotWalkableKind.Slab, 0, 3, 0, 3)], [new HrotVec3(0, 0, 0), new HrotVec3(5, 0, 0), new HrotVec3(5, 4, 0)], [0, 1, 2]),
+            new HrotBuildingPanelsRemoved("range/H"),
             new HrotMover(1, HrotMoverKind.Car, 8851, 0xFF, 0, 4f, 2f, HrotMoverSource.Sumo),
             new HrotMoverRemoved(1),
             new HrotMoverTracks(1.0, []),
@@ -234,6 +236,8 @@ public class ProfileTests
                 case HrotTerrainPartRemoved m: h.HrotStep(m); break;
                 case HrotHeightPatch m: h.HrotStep(m); break;
                 case HrotHeightPatchRemoved m: h.HrotStep(m); break;
+                case HrotBuildingPanels m: h.HrotStep(m); break;
+                case HrotBuildingPanelsRemoved m: h.HrotStep(m); break;
                 case HrotObstacle m: h.HrotStep(m); break;
                 case HrotObstacleEnded m: h.HrotStep(m); break;
                 case HrotMover m: h.HrotStep(m); break;

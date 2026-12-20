@@ -59,6 +59,8 @@ public sealed class HrotIgnoredIngress : IGatewayModule
         Ignored<HrotTerrainPart>(),   // DD-036: a scenario's own terrain is a client's; DIS has no place for it
         Ignored<HrotTerrainPartRemoved>(),
         Ignored<HrotHeightPatch>(),
+        Ignored<HrotBuildingPanels>(),   // DD-044: a scenario building's walls are a client's; DIS has no place for them
+        Ignored<HrotBuildingPanelsRemoved>(),
         Ignored<HrotHeightPatchRemoved>(),   // doors are a client's (DD-041); DIS has no place for them
         Ignored<HrotMover>(),
         Ignored<HrotMoverRemoved>(),

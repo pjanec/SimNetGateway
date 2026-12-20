@@ -100,7 +100,7 @@ public sealed class DpsSide : IProtocolSide
         c.Builder.AddModule(new DpsDoorOutbound(ports));
         c.Builder.AddModule(new DpsSolidCollapseOutbound(ports));
         c.Builder.AddModule(new DpsFelledTreesOutbound(ports, () => Log));
-        c.Builder.AddModule(new DpsTerrainOutbound(ports));
+        c.Builder.AddModule(new DpsTerrainOutbound(ports, () => Log));
         c.Builder.AddModule(new DpsTrafficOutbound(ports));
         c.Builder.AddModule(new DpsViewOutbound((DpsSettings)settings, ports));
         c.Builder.AddModule(new DpsStatusOutbound(ports));

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved (R-177, 2026-12-20: "yes, approved, build it"); building (T-105) |
+| **Status** | approved (R-177, 2026-12-20: "yes, approved, build it"); built (T-105) |
 | **Tasks** | T-105 |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact, no client re-expansion), R-170 (DD-036), R-175 (base features' parts travel like a scenario's), R-176 (buried volumes) |
 | **Related** | DD-036 (scenario terrain parts: the `Building` part this completes) · HROT `docs/designs/underground/DESIGN_Buried_Buildings_And_Moving_Rooms.md` §8.1 (`ScenarioTerrain.BuildingsOf`, CE-3708) · HROT notes `NOTE_UiIntegration_To_Backend_Scenario_Buildings_Reach_Clients_As_Solid_Blocks.md` (CE-11130) and `NOTE_Backend_To_UiIntegration_Scenario_Buildings_Records.md` (the answer) |
@@ -171,4 +171,24 @@ once more (as DD-036).
 
 ## 9. As-built notes
 
-*(empty until built)*
+Built as designed (P-1 .. P-6); no deviation from the diagrams. What the build settled:
+
+- **Pivot** (`HrotMessages.cs`, `HrotEnums.cs`): `HrotBuildingPanels` (`Key`, `Label`, `Template`, `BaseZ`, `Storeys`, flat `Panels`, `Openings`, `Walkables`, `Vertices`, `Triangles`) and `HrotBuildingPanelsRemoved(Key)`; helper records `HrotBuildingPanel`, `HrotBuildingOpening`, `HrotBuildingWalkable`; new enums `HrotOpeningKind` (Unknown, Door, Window, Gap) and `HrotWalkableKind` (Unknown, Slab, Ramp). HROT gives the two kinds as WORDS (`"door"`, `"window"`, `"slab"`, `"ramp"`), so the gatherer maps the strings (an unknown word is `Unknown`/`Gap`), not through `PivotEnum<>`.
+- **DPS**: topic `DPS_BuildingPanels` appended to `AllTopics` (R-133; 74 topics), structs `BuildingPanel`, `BuildingOpening`, `BuildingWalkable`, enums `BuildingOpeningKind`, `BuildingWalkableKind` (appended). One addition to 3.1: the field `FirstPanel` (the rank of the instance's first panel, 0 unless chunked). Panel corners are four floats (`AX`, `AY`, `BX`, `BY`), no 2-D struct. The IDL is refreshed.
+- **Gatherer**: grown inside `TerrainPartGather` (P-6): `BuildingsOf` is asked on the same world-instance change; a third dictionary key -> FNV hash over every field of the record (key, label, template, base, storeys, every panel field incl. material, every opening incl. door key, every walkable incl. its vertices and triangles). Openings are flattened in panel order, vertices and triangle indices in walkable order. The 0 B steady rail is unchanged (and a second rail covers a world with buildings).
+- **Outbound** (`DpsTerrainOutbound.Chunk`): a chunk is a run of consecutive panels (cut at 256 panels, or when the next panel's openings would pass 512) with their openings re-based to the chunk's own list, plus whole walkables (cut at 64 walkables, 512 vertices or 1024 indices) re-based likewise; panels and walkables are cut independently and chunk k carries panel run k and walkable run k (either may be empty - then `FirstPanel` is the rank the next panel would have), so `FirstPanel` is non-decreasing in k. Instances are `<Key>#k` when more than one. An update disposes exactly the old instance names the new write does not use, so 1 -> n and n -> 1 transitions leave nothing orphaned (the older `TerrainPart` path leaves `#0` / the plain key behind in those two transitions; not changed here). A walkable that alone exceeds the vertex or triangle bound, and the surplus openings of one panel over 512, cannot be sent whole and are left out (neither exists in HROT's content).
+- **DIS** ignores both messages (`HrotIgnoredIngress`).
+
+**Measured maxima per building (P-4)** - HROT's `BuildingRecords.All` over the base worlds of the committed terrains, kind `building` only (`TerrainFolderWorld.ReadWorld`), plus `BuildingsOf` of merged worlds built with HROT's expander for the scenarios' features (a 70 m, a 200 m and a 300 m zig-zag tunnel, the underground post and its zig-zag, the buried room, the bunker, the side dugout with its trench, `house-2f` and every template of `assets/buildings`):
+
+| source | panels | openings | walkables | vertices | triangle indices |
+|---|---|---|---|---|---|
+| Stechovice (4130 buildings; an OSM house) | 94 | 212 | 32 (a bridge) | 157 | 435 |
+| city-battle, demo-city (`office-4f`-class) | 24 | 55 | 21 | 84 | 126 |
+| cqb-village, farm | 18 | 14 | 10 | 40 | 60 |
+| scenario features: tunnel (any length: 2 panels), post, side dugout (7 buildings), `house-2f` | 10 | 8 | 7 | 28 | 42 |
+| **maximum** | **94** | **212** | **32** | **157** | **435** |
+
+**Chosen bounds** (at least 2x the maximum, power of two): `Panels` 256, `Openings` 512, `Walkables` 64, `Vertices` 512, `Triangles` 1024 (the design's guess of 512 / 512 / 256 / 4096 / 12288 was wider where nothing needs it). They are `DpsTerrainOutbound.MaxPanels` .. `MaxTriangles` and the `[DdsBound]`s of the topic; a rail pins the two to each other. A tunnel is long but not heavy: a segment is one two-panel building however long.
+
+**Rails**: `TerrainPartGatherTests` (HrotHost; each record rebuilt exactly from the flat runs for a house with a door and a window on different storeys, an open tunnel and a side dugout; same world / equal re-bake send nothing; one moved / deleted building resends / removes only its keys; `Clear`; a material-only change; a base house or no building sends none; 0 B) and `DpsTerrainTests` (DDS: copied with runs, chunks rebuild the input, removal and surplus disposal, 1 <-> n transitions, enum mirrors and bounds). Mutations red-proved: opening-run offsets, chunk `FirstPanel`, surplus disposal, a hash that ignores the material.

@@ -1474,6 +1474,57 @@ module SimNetGateway {
                 sequence<octet, 4096> Soil;
             };
 
+            @appendable
+            struct BuildingPanel {
+                float AX;
+                float AY;
+                float BX;
+                float BY;
+                float Base;
+                float Top;
+                float Thickness;
+                int32 Storey;
+                string<32> Material;
+                int32 OpeningsFirst;
+                int32 OpeningsCount;
+            };
+
+            @appendable
+            struct BuildingOpening {
+                SimNetGateway::Protocol::DdsPlayer::BuildingOpeningKind Kind;
+                float At;
+                float Width;
+                float Sill;
+                float Head;
+                boolean Glazed;
+                string<96> DoorKey;
+            };
+
+            @appendable
+            struct BuildingWalkable {
+                SimNetGateway::Protocol::DdsPlayer::BuildingWalkableKind Kind;
+                int32 VerticesFirst;
+                int32 VerticesCount;
+                int32 TrianglesFirst;
+                int32 TrianglesCount;
+            };
+
+            @topic
+            @appendable
+            struct BuildingPanels {
+                @key string<96> Key;
+                string<96> Label;
+                string<64> Template;
+                float BaseZ;
+                int32 Storeys;
+                int32 FirstPanel;
+                sequence<SimNetGateway::Protocol::DdsPlayer::BuildingPanel, 256> Panels;
+                sequence<SimNetGateway::Protocol::DdsPlayer::BuildingOpening, 512> Openings;
+                sequence<SimNetGateway::Protocol::DdsPlayer::BuildingWalkable, 64> Walkables;
+                sequence<SimNetGateway::Protocol::DdsPlayer::Vec3d, 512> Vertices;
+                sequence<int32, 1024> Triangles;
+            };
+
         };
     };
 };

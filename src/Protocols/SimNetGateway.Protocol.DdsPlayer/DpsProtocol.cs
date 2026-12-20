@@ -82,6 +82,7 @@ public static class DpsProtocol
     public const string HeightPatch = "DPS_HeightPatch";
     public const string SolidCollapse = "DPS_SolidCollapse";
     public const string FelledTrees = "DPS_FelledTrees";
+    public const string BuildingPanels = "DPS_BuildingPanels";
 
     /// <summary>Every topic name, in the order of DD-017 section 4.</summary>
     public static readonly IReadOnlyList<string> AllTopics =
@@ -95,7 +96,7 @@ public static class DpsProtocol
         Utterance, Report, Order, Ambience, Weather, GroundDamage, Carried, Cloud, Deck, Obstacle,
         DeviceList, DeviceView, DeviceHud, Laser,
         ThermalModel, ThermalType, ThermalForcing, HeatDrivers,
-        TargetState, TargetHoles, HitMarks, DoorState, TerrainPart, HeightPatch, SolidCollapse, FelledTrees,
+        TargetState, TargetHoles, HitMarks, DoorState, TerrainPart, HeightPatch, SolidCollapse, FelledTrees, BuildingPanels,
     ];
 }
 

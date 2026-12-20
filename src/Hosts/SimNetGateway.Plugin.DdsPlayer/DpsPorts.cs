@@ -49,6 +49,7 @@ internal sealed class DpsPorts
         FelledTrees = b.RequireOutbound<DpsItem<FelledTrees>>("dps.FelledTrees");
         TerrainPart = b.RequireOutbound<DpsItem<TerrainPart>>("dps.TerrainPart");
         HeightPatch = b.RequireOutbound<DpsItem<HeightPatch>>("dps.HeightPatch");
+        BuildingPanels = b.RequireOutbound<DpsItem<BuildingPanels>>("dps.BuildingPanels");
         Mover = b.RequireOutbound<DpsItem<Mover>>("dps.Mover");
         MoverTracks = b.RequireOutbound<DpsItem<MoverTracks>>("dps.MoverTracks");
         TrafficLights = b.RequireOutbound<DpsItem<TrafficLights>>("dps.TrafficLights");
@@ -128,6 +129,7 @@ internal sealed class DpsPorts
     public IOutboundChannel<DpsItem<FelledTrees>> FelledTrees { get; }
     public IOutboundChannel<DpsItem<TerrainPart>> TerrainPart { get; }
     public IOutboundChannel<DpsItem<HeightPatch>> HeightPatch { get; }
+    public IOutboundChannel<DpsItem<BuildingPanels>> BuildingPanels { get; }
 
     public IOutboundChannel<DpsItem<Mover>> Mover { get; }
 
@@ -208,6 +210,7 @@ internal sealed class DpsPorts
         b.BindOutbound<DpsItem<FelledTrees>>("dps.FelledTrees", t.FelledTrees);
         b.BindOutbound<DpsItem<TerrainPart>>("dps.TerrainPart", t.TerrainPart);
         b.BindOutbound<DpsItem<HeightPatch>>("dps.HeightPatch", t.HeightPatch);
+        b.BindOutbound<DpsItem<BuildingPanels>>("dps.BuildingPanels", t.BuildingPanels);
         b.BindOutbound<DpsItem<Mover>>("dps.Mover", t.Mover);
         b.BindOutbound<DpsItem<MoverTracks>>("dps.MoverTracks", t.MoverTracks);
         b.BindOutbound<DpsItem<TrafficLights>>("dps.TrafficLights", t.TrafficLights);

@@ -350,3 +350,8 @@ public enum TerrainPartKind : byte
     TerrainPartKindBuried,
 }
 
+/// <summary>What an opening of a <see cref="BuildingPanel"/> is (DD-044): a door (<see cref="BuildingOpening.DoorKey"/> names its <see cref="DoorState"/>), a window, or a gap (a breach-free hole with no leaf). Appendable.</summary>
+public enum BuildingOpeningKind : byte { BuildingOpeningKindUnknown = 0, BuildingOpeningKindDoor, BuildingOpeningKindWindow, BuildingOpeningKindGap }
+
+/// <summary>What a <see cref="BuildingWalkable"/> is (DD-044): a storey's floor slab, or a stair / ramp. Appendable.</summary>
+public enum BuildingWalkableKind : byte { BuildingWalkableKindUnknown = 0, BuildingWalkableKindSlab, BuildingWalkableKindRamp }

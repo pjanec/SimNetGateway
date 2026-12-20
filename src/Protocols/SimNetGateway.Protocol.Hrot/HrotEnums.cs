@@ -313,3 +313,15 @@ public enum HrotTerrainPartKind : byte
     Unknown = 0, Wall, Fence, Water, Forest, Scrub, Open, Slab, Ramp, Building, Tree, RemovedBuilding,
     Buried,   // T-104 (R-176): an underground storey's volume (HROT CE-3600)
 }
+
+/// <summary>What an opening of a building panel is (DD-044, T-105): HROT's <c>OpeningRecord.Kind</c> word ("door", "window", anything else a gap). Mirrors the DPS <c>BuildingOpeningKind</c>.</summary>
+public enum HrotOpeningKind : byte
+{
+    Unknown = 0, Door, Window, Gap,
+}
+
+/// <summary>What a walkable a building owns is (DD-044, T-105): HROT's <c>WalkableRecord.Kind</c> word ("slab" or "ramp"). Mirrors the DPS <c>BuildingWalkableKind</c>.</summary>
+public enum HrotWalkableKind : byte
+{
+    Unknown = 0, Slab, Ramp,
+}

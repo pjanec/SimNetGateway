@@ -956,3 +956,25 @@ public readonly record struct HrotHeightPatch(string PatchId, double OriginX, do
 
 /// <summary>A height patch is gone (its shape was edited away, DD-036): the side disposes it.</summary>
 public readonly record struct HrotHeightPatchRemoved(string PatchId) : IHrotToGatewayMessage;
+
+/// <summary>One wall panel of a building (DD-044, T-105): HROT's <c>PanelRecord</c>. Its rank is its index in <see cref="HrotBuildingPanels.Panels"/> (the damage wire's panel number); its openings are the run
+/// <see cref="OpeningsFirst"/> .. +<see cref="OpeningsCount"/> of <see cref="HrotBuildingPanels.Openings"/>.</summary>
+public readonly record struct HrotBuildingPanel(float AX, float AY, float BX, float BY, float Base, float Top, float Thickness, int Storey, string Material, int OpeningsFirst, int OpeningsCount);
+
+/// <summary>One opening of a panel (DD-044, T-105): HROT's <c>OpeningRecord</c>; its index within its panel's run is the wire's <c>WindowDamage.Opening</c>. <paramref name="DoorKey"/> is the <c>DoorState</c> key (empty: none).</summary>
+public readonly record struct HrotBuildingOpening(HrotOpeningKind Kind, float At, float Width, float Sill, float Head, bool Glazed, string DoorKey);
+
+/// <summary>One walkable of a building (DD-044, T-105): HROT's <c>WalkableRecord</c> - its vertices are the run <see cref="VerticesFirst"/> .. +<see cref="VerticesCount"/> of <see cref="HrotBuildingPanels.Vertices"/> (world frame), its
+/// triangle indices the run <see cref="TrianglesFirst"/> .. +<see cref="TrianglesCount"/> of <see cref="HrotBuildingPanels.Triangles"/>, each index relative to the walkable's own vertex run.</summary>
+public readonly record struct HrotBuildingWalkable(HrotWalkableKind Kind, int VerticesFirst, int VerticesCount, int TrianglesFirst, int TrianglesCount);
+
+/// <summary>
+/// One building the scenario (or the base terrain's placed features) adds, as a client builds it (DD-044, T-105): HROT's <c>BuildingRecord</c> from <c>ScenarioTerrain.BuildingsOf</c>, as flat runs. <paramref name="Key"/> is the
+/// damage wire's building key; <paramref name="Label"/> the <c>TerrainPart</c> label of the same building (a client that builds from this does not draw that part's block). Sent when it first appears and when it changes;
+/// <see cref="HrotBuildingPanelsRemoved"/> when it goes.
+/// </summary>
+public readonly record struct HrotBuildingPanels(string Key, string Label, string Template, float BaseZ, int Storeys, IReadOnlyList<HrotBuildingPanel> Panels, IReadOnlyList<HrotBuildingOpening> Openings,
+    IReadOnlyList<HrotBuildingWalkable> Walkables, IReadOnlyList<HrotVec3> Vertices, IReadOnlyList<int> Triangles) : IHrotToGatewayMessage;
+
+/// <summary>A scenario building is gone (the editor deleted or moved it, DD-044): the side disposes it.</summary>
+public readonly record struct HrotBuildingPanelsRemoved(string Key) : IHrotToGatewayMessage;

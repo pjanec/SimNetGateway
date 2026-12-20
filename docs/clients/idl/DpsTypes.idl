@@ -904,6 +904,21 @@ module SimNetGateway {
                 TerrainPartKindBuried
             };
 
+            @bit_bound(8)
+            enum BuildingOpeningKind {
+                BuildingOpeningKindUnknown,
+                BuildingOpeningKindDoor,
+                BuildingOpeningKindWindow,
+                BuildingOpeningKindGap
+            };
+
+            @bit_bound(8)
+            enum BuildingWalkableKind {
+                BuildingWalkableKindUnknown,
+                BuildingWalkableKindSlab,
+                BuildingWalkableKindRamp
+            };
+
         };
     };
 };

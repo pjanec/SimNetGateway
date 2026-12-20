@@ -2379,5 +2379,73 @@ public partial struct HeightPatch
     [DdsBound(4096)] public List<byte> Soil;
 }
 
+/// <summary>
+/// One wall panel of a <see cref="BuildingPanels"/> building (DD-044): the wall between the plan points (<c>AX</c>, <c>AY</c>) and (<c>BX</c>, <c>BY</c>) in the simulation frame, from <c>Base</c> up to <c>Top</c> (absolute Z), <c>Thickness</c> thick,
+/// of storey <c>Storey</c> (0 = lowest). <c>Material</c> is the producer's word (<c>log-earth</c>, <c>brick</c>, <c>timber</c> ...): the client picks the look. Its openings are the run <c>OpeningsFirst</c> .. +<c>OpeningsCount</c> of the sample's flat
+/// <c>Openings</c> list, in the order of <see cref="BuildingDamage"/>'s wire: an opening's index within its run is <see cref="WindowDamage"/>'s <c>Opening</c>.
+/// </summary>
+[DdsStruct]
+[DdsManaged]
+public partial struct BuildingPanel
+{
+    public float AX, AY, BX, BY, Base, Top, Thickness;
+    public int Storey;
+    [MaxLength(32)] public string Material;
+    public int OpeningsFirst, OpeningsCount;
+}
+
+/// <summary>
+/// One opening of a <see cref="BuildingPanel"/> (DD-044): <c>At</c> metres along the panel from its A end, <c>Width</c> wide, from <c>Sill</c> up to <c>Head</c> (absolute Z); <c>Glazed</c> = a window with glass. <c>DoorKey</c> is the key of the
+/// door's <see cref="DoorState"/> sample (empty for a window or a gap).
+/// </summary>
+[DdsStruct]
+[DdsManaged]
+public partial struct BuildingOpening
+{
+    public BuildingOpeningKind Kind;
+    public float At, Width, Sill, Head;
+    public bool Glazed;
+    [MaxLength(96)] public string DoorKey;
+}
+
+/// <summary>
+/// One floor slab, stair or ramp a <see cref="BuildingPanels"/> building owns (DD-044): <c>Kind</c>; its corner points are the run <c>VerticesFirst</c> .. +<c>VerticesCount</c> of the sample's flat <c>Vertices</c> list (world frame), its triangles the run
+/// <c>TrianglesFirst</c> .. +<c>TrianglesCount</c> of <c>Triangles</c> (three indices per triangle, each relative to the walkable's OWN vertex run, counter-clockwise from above).
+/// </summary>
+[DdsStruct]
+public partial struct BuildingWalkable
+{
+    public BuildingWalkableKind Kind;
+    public int VerticesFirst, VerticesCount, TrianglesFirst, TrianglesCount;
+}
+
+/// <summary>
+/// A building the scenario placed, or the base terrain's placed features add (a house, a tunnel, a side dugout, an underground post, DD-044, T-105, R-177), as a client BUILDS it: its wall panels with their openings, and its floors and stairs, from the
+/// simulation's own record. A client that has a sample for a <see cref="Label"/> builds the building from it and does NOT draw that label's <see cref="TerrainPart"/> <c>Building</c> block (the extruded footprint). The base terrain's own houses are never sent here
+/// (the terrain export carries them). Keyed by <see cref="Key"/> (<c>&lt;terrain&gt;/&lt;label&gt;</c>, the key <see cref="BuildingDamage"/> and <see cref="WindowDamage"/> name); the panel's index in <see cref="Panels"/> (counting
+/// <see cref="FirstPanel"/>) is <see cref="BuildingDamage"/>'s <c>Panel</c>. Written once per world and again when the building changes; disposed when it goes. A building with more panels, openings, walkables, vertices or triangle indices than the bounds arrives as
+/// consecutive instances <c>&lt;Key&gt;#k</c>, each a whole run of consecutive panels (with their openings) and whole walkables (with their vertices and triangles): join them by the stem, in order of <see cref="FirstPanel"/>. A building that fits is one instance, key <c>Key</c>, <see cref="FirstPanel"/> 0.
+/// </summary>
+[DpsRate(DpsRateClass.Discrete)]
+[DdsTopic(DpsProtocol.BuildingPanels)]
+[DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.TransientLocal, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1)]
+[DdsManaged]
+public partial struct BuildingPanels
+{
+    [DdsKey, MaxLength(96)] public string Key;
+    [MaxLength(96)] public string Label;
+    /// <summary>The building template's name; empty for an inline template (a tunnel, a dugout): the panels are what count.</summary>
+    [MaxLength(64)] public string Template;
+    public float BaseZ;
+    public int Storeys;
+    /// <summary>The rank (the damage wire's panel number) of the first panel of <see cref="Panels"/>; 0 unless the building is cut into <c>#k</c> instances.</summary>
+    public int FirstPanel;
+    [DdsBound(256)] public List<BuildingPanel> Panels;
+    [DdsBound(512)] public List<BuildingOpening> Openings;
+    [DdsBound(64)] public List<BuildingWalkable> Walkables;
+    [DdsBound(512)] public List<Vec3d> Vertices;
+    [DdsBound(1024)] public List<int> Triangles;
+}
+
 #endregion
 

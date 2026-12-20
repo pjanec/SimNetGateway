@@ -11,15 +11,18 @@ namespace SimNetGateway.HrotHost;
 /// changed. Both rules read the merged <see cref="TerrainWorld"/> singleton, which is replaced when the overlay changes (a load, the editor's live re-bake), so a steady gather is ONE reference comparison and sends
 /// nothing, 0 B. On a new world instance it asks the rules once and diffs by key: a part or tile never sent, or whose content hash moved, is sent; one that vanished is sent as removed. A world boundary
 /// (<see cref="Clear"/>) starts again, so every part of the new world is sent once. No base part is ever sent: the rules know only the overlay. Main thread only.
+/// DD-044 (T-105, R-177): the same trigger also asks <c>ScenarioTerrain.BuildingsOf</c> (the walls, openings, floors and stairs of the overlay's and the base's placed features' buildings, HROT's <c>BuildingRecord</c>) and
+/// diffs them by key with a content hash: <see cref="HrotBuildingPanels"/> for a new or changed building, <see cref="HrotBuildingPanelsRemoved"/> for one that went. No second change detector.
 /// </summary>
 internal sealed class TerrainPartGather
 {
     private TerrainWorld? _terrain;
     private readonly Dictionary<string, ulong> _parts = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ulong> _patches = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ulong> _buildings = new(StringComparer.Ordinal);
     private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
 
-    /// <summary>How many parts and patches were sent (not removals), for the tests and the counters.</summary>
+    /// <summary>How many parts, patches and buildings were sent (not removals), for the tests and the counters.</summary>
     public int Sent { get; private set; }
 
     /// <summary>A world boundary: forget what was sent, so the next gather sends every part of the new world once.</summary>
@@ -28,6 +31,7 @@ internal sealed class TerrainPartGather
         _terrain = null;
         _parts.Clear();
         _patches.Clear();
+        _buildings.Clear();
     }
 
     public void Gather(EntityRepository world, InMemoryInbound inbound)
@@ -80,6 +84,87 @@ internal sealed class TerrainPartGather
             _patches.Remove(id);
             inbound.Enqueue(new HrotHeightPatchRemoved(id));
         }
+
+        _seen.Clear();
+        foreach (var b in ScenarioTerrain.BuildingsOf(terrain))
+        {
+            _seen.Add(b.Key);
+            ulong h = Hash(b);
+            if (_buildings.TryGetValue(b.Key, out ulong had) && had == h)
+            {
+                continue;
+            }
+
+            _buildings[b.Key] = h;
+            Sent++;
+            inbound.Enqueue(Map(b));
+        }
+
+        foreach (string key in _buildings.Keys.Where(k => !_seen.Contains(k)).ToList())
+        {
+            _buildings.Remove(key);
+            inbound.Enqueue(new HrotBuildingPanelsRemoved(key));
+        }
+    }
+
+    /// <summary>HROT's record as flat runs (DD-044 3.2): panels in rank order, their openings in panel order, the walkables' vertices and triangle indices one after the other.</summary>
+    private static HrotBuildingPanels Map(BuildingRecord b)
+    {
+        var panels = new List<HrotBuildingPanel>(b.Panels.Count);
+        var openings = new List<HrotBuildingOpening>();
+        foreach (var p in b.Panels)
+        {
+            panels.Add(new HrotBuildingPanel(p.A.X, p.A.Y, p.B.X, p.B.Y, p.Base, p.Top, p.Thickness, p.Storey, p.Material ?? string.Empty, openings.Count, p.Openings.Count));
+            foreach (var o in p.Openings)
+            {
+                openings.Add(new HrotBuildingOpening(OpeningKind(o.Kind), o.At, o.Width, o.Sill, o.Head, o.Glazed, o.DoorKey ?? string.Empty));
+            }
+        }
+
+        var walkables = new List<HrotBuildingWalkable>(b.Walkables.Count);
+        var vertices = new List<HrotVec3>();
+        var triangles = new List<int>();
+        foreach (var w in b.Walkables)
+        {
+            walkables.Add(new HrotBuildingWalkable(w.Kind switch { "slab" => HrotWalkableKind.Slab, "ramp" => HrotWalkableKind.Ramp, _ => HrotWalkableKind.Unknown }, vertices.Count, w.Vertices.Count, triangles.Count, w.Triangles.Count));
+            foreach (var v in w.Vertices)
+            {
+                vertices.Add(new HrotVec3(v.X, v.Y, v.Z));
+            }
+
+            foreach (int t in w.Triangles)
+            {
+                triangles.Add(t);
+            }
+        }
+
+        return new HrotBuildingPanels(b.Key, b.Label ?? string.Empty, b.Template ?? string.Empty, b.BaseZ, b.Storeys, panels, openings, walkables, vertices, triangles);
+    }
+
+    private static HrotOpeningKind OpeningKind(string? kind) => kind switch { "door" => HrotOpeningKind.Door, "window" => HrotOpeningKind.Window, "gap" => HrotOpeningKind.Gap, _ => HrotOpeningKind.Unknown };
+
+    private static ulong Hash(BuildingRecord b)
+    {
+        ulong h = 14695981039346656037UL;
+        void Mix(long v) { h = (h ^ (ulong)v) * 1099511628211UL; }
+        void MixF(float f) => Mix(BitConverter.SingleToInt32Bits(f));
+        void MixS(string? s) { if (s != null) { foreach (char c in s) { Mix(c); } } Mix(-1); }
+        MixS(b.Key); MixS(b.Label); MixS(b.Template); MixF(b.BaseZ); Mix(b.Storeys); Mix(b.Panels.Count);
+        foreach (var p in b.Panels)
+        {
+            MixF(p.A.X); MixF(p.A.Y); MixF(p.B.X); MixF(p.B.Y); MixF(p.Base); MixF(p.Top); MixF(p.Thickness); Mix(p.Storey); MixS(p.Material); Mix(p.Openings.Count);
+            foreach (var o in p.Openings) { MixS(o.Kind); MixF(o.At); MixF(o.Width); MixF(o.Sill); MixF(o.Head); Mix(o.Glazed ? 1 : 0); MixS(o.DoorKey); }
+        }
+
+        Mix(b.Walkables.Count);
+        foreach (var w in b.Walkables)
+        {
+            MixS(w.Kind); Mix(w.Vertices.Count); Mix(w.Triangles.Count);
+            foreach (var v in w.Vertices) { MixF(v.X); MixF(v.Y); MixF(v.Z); }
+            foreach (int t in w.Triangles) { Mix(t); }
+        }
+
+        return h;
     }
 
     private static HrotTerrainPart Map(ScenarioPart p)
