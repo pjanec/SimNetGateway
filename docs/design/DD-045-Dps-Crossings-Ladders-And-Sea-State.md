@@ -179,3 +179,15 @@ Built as designed (P-1 .. P-5); the diagrams (section 2, 4, 5) match what was bu
 - **Open points left for the client guide:** the `TerrainPart` Water does not name its kind (sea, lake, river), and HROT keeps a river and a pond flat (`WaterSurface.HeightAt`); a client applies the waves to every water it knows is a lake or the sea. A later `WaterKind` on the part is an appendable field (not built here).
 
 **Rails** (each in its feature's suite): `PersonDetailGatherTests` (crossing start / progress / end, back-to-back, name mapping, 0 B), `PivotEnumTests` (the new pair), `TerrainPartGatherTests` (ladders field for field, a ladder-only change resends, the measured bound), `DeckGatherTests` (a placed ladder's ends = `TryPlaced`, unlinked, ordinary, world change, not-yet-baked, 0 B), `AmbienceWeatherGatherTests` (each wave value alone is a change), `WaveConformanceTests` (the file, culture, grid, port), `DpsRoundFourTests` / `DpsRoundFlameTests` / `DpsTerrainTests` / `DpsDeckTests` / `DpsAmbienceWeatherTests` (real DDS: each field crosses; the enum mirror member for member; chunk 0 only; the bound pinned to the topic), `DpsTopicTests` (the appended order). **Mutations red-proved:** the start not subtracting `Elapsed`; the diff including the start; ladders dropped from `Map`; a hash that ignores ladders; `TryPlaced`'s top replaced by the foot; the wave direction offset by 180 degrees; the person diff without the link fields; ladders on every chunk; a changed vector value.
+
+## 10. Addendum - swimming and over the side (R-179, 2026-12-21)
+
+HROT added (backend CE-13095 part 1, CE-3735): a man deeper than 1.2 m SWIMS (`StanceStatus.Swimming`, 1 while he swims; his z on the water's
+surface, no weapon; 0.5 - 1.2 m he wades on the bed, nothing new on the wire), and leaving a boat is a crossing over its side
+(`TraversalKind.OverSide` = 8, appended). User: *"ok go ahead"*.
+
+| | proposal (approved R-179) |
+|---|---|
+| **P-6** | `PersonState.Swimming` (bool, appended) = HROT's `StanceStatus.Swimming`, sent on change; the client draws a swimmer with his HEAD at the entity's z (the water surface) |
+| **P-7** | `TraversalKind.OverSide` appended to the pivot and DPS crossing kinds (mirror by name, R-178 P-1); drawn as a man going over a boat's side into the water (crouched, down 1.5 s) |
+
