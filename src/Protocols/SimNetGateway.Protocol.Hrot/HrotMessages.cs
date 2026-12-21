@@ -423,6 +423,19 @@ public enum HrotCarryRole : byte
     TeamLoadRear,
 }
 
+/// <summary>DD-045: what a man is crossing, HROT's <c>TraversalKind</c> by name and order (Walk = no crossing). Mirrors the contract's <c>TraversalKind</c>.</summary>
+public enum HrotTraversalKind : byte
+{
+    Walk = 0,
+    Jump,
+    Climb,
+    Door,
+    Fly,
+    Ladder,
+    Vault,
+    Lift,
+}
+
 /// <summary>
 /// The semantic state of a person's body beyond <see cref="HrotEntityState"/> (DD-017 3.5), sent for life forms when any field changes. Ids are HROT network
 /// ids (0 = none). <see cref="LookTarget"/> is a local ENU point, <see cref="HeadYaw"/> radians, + to his left. <see cref="StanceProgress"/> is 0..1 (1 when
@@ -436,6 +449,8 @@ public enum HrotCarryRole : byte
 /// transition began and 1 when settled (never streamed in between). <see cref="LookTargetId"/> is the network id of the entity he looks at (0 = a point look or none); a look is reported only while his head is turned off
 /// his body, <see cref="HeadYaw"/> and <see cref="LookTarget"/> are the values at the time of sending (a change of either alone sends nothing).
 /// <see cref="Partner"/> the other man of a pair carrying one load (0 = none).
+/// DD-045: a man ON a crossing (HROT's LinkTraversal: a climb over a trench edge, a ladder): <see cref="LinkKind"/> (Walk = none), <see cref="LinkFrom"/> and <see cref="LinkTo"/> its ends (local ENU),
+/// <see cref="LinkStart"/> the sim time it began (now - Elapsed, the definition HROT's own wire uses), <see cref="LinkDuration"/> its length in seconds. Sent at the start, on a change of kind, ends or duration, and at the end (Walk, zeros) - never as it progresses.
 /// </summary>
 public readonly record struct HrotPersonDetail(
     int Id, HrotStance TargetStance, float StanceProgress, HrotHeldItem HeldItem, byte ActiveMount, HrotVec3 LookTarget, bool HasLookTarget, float HeadYaw,
@@ -443,7 +458,8 @@ public readonly record struct HrotPersonDetail(
     HrotCarryMode Carry, bool Burning = false, byte Fear = 0, byte Anger = 0, HrotCivilianMode CivilianMode = HrotCivilianMode.Unknown, byte SeatIndex = HrotPersonDetail.NoSeat, bool SeatExposed = false,
     HrotSeatPose SeatPose = HrotSeatPose.Unknown, HrotCarryRole CarryRole = HrotCarryRole.None, int CarryOther = 0, int Partner = 0, double StanceChangedAt = 0.0, float StanceSeconds = 0f,
     int LookTargetId = 0, HrotStance StanceFrom = HrotStance.Unknown, HrotHeldLook HeldLook = HrotHeldLook.Rifle, HrotHeldLook SlungLook = HrotHeldLook.Rifle,
-    HrotHeldMarking HeldMarking = HrotHeldMarking.None) : IHrotToGatewayMessage
+    HrotHeldMarking HeldMarking = HrotHeldMarking.None, HrotTraversalKind LinkKind = HrotTraversalKind.Walk, HrotVec3 LinkFrom = default, HrotVec3 LinkTo = default,
+    double LinkStart = 0.0, float LinkDuration = 0f) : IHrotToGatewayMessage
 {
     /// <summary><see cref="SeatIndex"/> of a person who is not in a vehicle seat.</summary>
     public const byte NoSeat = 255;
@@ -631,8 +647,10 @@ public readonly record struct HrotDeck(int Id, HrotDeckKind Kind, float Length, 
 /// <summary>The bridge is gone (DD-035: recovered, or fallen): the side disposes its deck.</summary>
 public readonly record struct HrotDeckEnded(int Id) : IHrotToGatewayMessage;
 
-/// <summary>The size of a standing static obstacle (DD-035): HROT's per-instance <c>ObstacleShape</c>, a box centred on the entity in plan, its base at the entity's Z. Sent when it stands and when its size changes.</summary>
-public readonly record struct HrotObstacle(int Id, float Length, float Width, float Height) : IHrotToGatewayMessage;
+/// <summary>The size of a standing static obstacle (DD-035): HROT's per-instance <c>ObstacleShape</c>, a box centred on the entity in plan, its base at the entity's Z. Sent when it stands and when its size changes.
+/// DD-045: for a PLACED LADDER (Height = its reach) <see cref="LadderLinked"/> and the ends are HROT's <c>LadderLinks.TryPlaced</c> result over the world (true: it stands from <see cref="LadderFoot"/> to <see cref="LadderTop"/>; false: it leans on
+/// nothing and the ends are TryPlaced's tentative ones, not drawn); any other obstacle: false and zeros. Re-sent when the world changes the result.</summary>
+public readonly record struct HrotObstacle(int Id, float Length, float Width, float Height, bool LadderLinked = false, HrotVec3 LadderFoot = default, HrotVec3 LadderTop = default) : IHrotToGatewayMessage;
 
 /// <summary>The obstacle is gone (DD-035): the side disposes its size.</summary>
 public readonly record struct HrotObstacleEnded(int Id) : IHrotToGatewayMessage;
@@ -785,12 +803,14 @@ public readonly record struct HrotAmbienceRemoved(int Id) : IHrotToGatewayMessag
 /// <paramref name="Outline"/> the region's outline in the simulation frame (ENU; null or empty = the global weather); the rest is HROT's values as they are (surface wind = HROT's lowest wind level,
 /// cloud = its lowest layer, <paramref name="Precipitation"/> the number of HROT's <c>PrecipitationKind</c>, 0 none .. 5 hail). DD-038 appends what the thermal model and every view read of the derived weather: the swung air temperature
 /// (<c>ThermalScene.AirC</c>), the sun, the moon, the total and above cloud cover, the diurnal phase and the wind 1.7 m above the ground.
+/// DD-045 appends the sea state as authored: <paramref name="WaveHeightM"/> (significant height, 0 = flat), <paramref name="WavePeriodS"/> (0 = one that suits the height) and <paramref name="WaveFromDeg"/> (compass degrees the waves come FROM, 0 = north, clockwise).
 /// </summary>
 public readonly record struct HrotWeather(
     int Id, HrotVec3[]? Outline, float FeatherM, float WindFromDeg, float WindSpeedMps, float WindGustMps, byte Precipitation, float PrecipitationMmPerHour, float VisibilityM,
     float FogTopM, float FogVisibilityM, byte CloudOctas, float CloudBaseM, float GroundTemperatureC, float RelativeHumidity,
     float AirTemperatureC = 0f, float SunElevationDeg = 0f, float SunAzimuthDeg = 0f, float IrradianceWm2 = 0f, float MoonElevationDeg = 0f, float MoonAzimuthDeg = 0f, float MoonIllumination = 0f,
-    float CloudOctasTotal = 0f, float CloudOctasAbove = 0f, float DiurnalPhase = 0f, float ThermalWindSpeedMps = 0f) : IHrotToGatewayMessage;
+    float CloudOctasTotal = 0f, float CloudOctasAbove = 0f, float DiurnalPhase = 0f, float ThermalWindSpeedMps = 0f,
+    float WaveHeightM = 0f, float WavePeriodS = 0f, float WaveFromDeg = 0f) : IHrotToGatewayMessage;
 
 /// <summary>The weather <paramref name="Id"/> is gone (its entity is gone or being torn down).</summary>
 public readonly record struct HrotWeatherRemoved(int Id) : IHrotToGatewayMessage;
@@ -974,7 +994,10 @@ public readonly record struct HrotBuildingWalkable(HrotWalkableKind Kind, int Ve
 /// <see cref="HrotBuildingPanelsRemoved"/> when it goes.
 /// </summary>
 public readonly record struct HrotBuildingPanels(string Key, string Label, string Template, float BaseZ, int Storeys, IReadOnlyList<HrotBuildingPanel> Panels, IReadOnlyList<HrotBuildingOpening> Openings,
-    IReadOnlyList<HrotBuildingWalkable> Walkables, IReadOnlyList<HrotVec3> Vertices, IReadOnlyList<int> Triangles) : IHrotToGatewayMessage;
+    IReadOnlyList<HrotBuildingWalkable> Walkables, IReadOnlyList<HrotVec3> Vertices, IReadOnlyList<int> Triangles, IReadOnlyList<HrotBuildingLadder>? Ladders = null) : IHrotToGatewayMessage;
+
+/// <summary>One ladder of a building (DD-045), HROT's <c>LadderRecord</c> field for field: <paramref name="Foot"/> on the wall line, its z the floor the ladder starts on; <paramref name="TopZ"/> the height it reaches; (<paramref name="FacingX"/>, <paramref name="FacingY"/>) the unit direction the climber faces (toward the wall, ground plane).</summary>
+public readonly record struct HrotBuildingLadder(HrotVec3 Foot, float TopZ, float FacingX, float FacingY);
 
 /// <summary>A scenario building is gone (the editor deleted or moved it, DD-044): the side disposes it.</summary>
 public readonly record struct HrotBuildingPanelsRemoved(string Key) : IHrotToGatewayMessage;

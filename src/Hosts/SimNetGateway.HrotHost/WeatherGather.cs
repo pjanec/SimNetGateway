@@ -24,7 +24,8 @@ internal sealed class WeatherGather
     private readonly record struct Row(
         float FeatherM, float WindFromDeg, float WindSpeedMps, float WindGustMps, byte Precipitation, float PrecipitationMmPerHour, float VisibilityM,
         float FogTopM, float FogVisibilityM, byte CloudOctas, float CloudBaseM, float GroundTemperatureC, float RelativeHumidity,
-        float CloudOctasTotal, float CloudOctasAbove, float ThermalWindSpeedMps, int QAir, int QSunEl, int QSunAz, int QIrradiance, int QMoonEl, int QMoonAz, int QMoonLit, int QPhase);
+        float CloudOctasTotal, float CloudOctasAbove, float ThermalWindSpeedMps, int QAir, int QSunEl, int QSunAz, int QIrradiance, int QMoonEl, int QMoonAz, int QMoonLit, int QPhase,
+        float WaveHeightM, float WavePeriodS, float WaveFromDeg);
 
     private sealed class Sent
     {
@@ -178,7 +179,8 @@ internal sealed class WeatherGather
         inbound.Enqueue(new HrotWeather(id, points, row.FeatherM, row.WindFromDeg, row.WindSpeedMps, row.WindGustMps, row.Precipitation, row.PrecipitationMmPerHour, row.VisibilityM,
             row.FogTopM, row.FogVisibilityM, row.CloudOctas, row.CloudBaseM, row.GroundTemperatureC, row.RelativeHumidity,
             derived.AirTemperatureC, derived.SunElevationDeg, derived.SunAzimuthDeg, derived.IrradianceWm2, derived.MoonElevationDeg, derived.MoonAzimuthDeg, derived.MoonIllumination,
-            derived.CloudOctasTotal, derived.CloudOctasAbove, derived.DiurnalPhase, derived.ThermalWindSpeedMps));
+            derived.CloudOctasTotal, derived.CloudOctasAbove, derived.DiurnalPhase, derived.ThermalWindSpeedMps,
+            row.WaveHeightM, row.WavePeriodS, row.WaveFromDeg));
         SentCount++;
     }
 
@@ -251,7 +253,8 @@ internal sealed class WeatherGather
             fogTop, fogTop > 0f ? Finite(w.FogVisibilityM) : 0f,   // inside-fog visibility means something only when there is a fog layer
             octas, baseM, Finite(w.GroundTemperatureC), Math.Clamp(Finite(w.RelativeHumidity), 0f, 1f),
             d.CloudOctasTotal, d.CloudOctasAbove, d.ThermalWindSpeedMps, Q(d.AirTemperatureC, AirStepK), Q(d.SunElevationDeg, SunMoonStepDeg), Q(d.SunAzimuthDeg, SunMoonStepDeg), Q(d.IrradianceWm2, IrradianceStepWm2), Q(d.MoonElevationDeg, SunMoonStepDeg),
-            Q(d.MoonAzimuthDeg, SunMoonStepDeg), Q(d.MoonIllumination, LitStep), Q(d.DiurnalPhase, PhaseStep));
+            Q(d.MoonAzimuthDeg, SunMoonStepDeg), Q(d.MoonIllumination, LitStep), Q(d.DiurnalPhase, PhaseStep),
+            Finite(w.WaveHeightM), Finite(w.WavePeriodS), Finite(w.WaveFromDeg));   // DD-045: the sea state as authored (compass degrees, 0 = from the north: the wind's convention, no conversion)
     }
 
     /// <summary>The step bucket of a derived value: it is sent again when it enters another one.</summary>

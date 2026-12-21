@@ -138,7 +138,17 @@ internal sealed class TerrainPartGather
             }
         }
 
-        return new HrotBuildingPanels(b.Key, b.Label ?? string.Empty, b.Template ?? string.Empty, b.BaseZ, b.Storeys, panels, openings, walkables, vertices, triangles);
+        // DD-045: the building's ladders (CE-3725), field for field; none for a wall line or a building without any
+        var ladders = new List<HrotBuildingLadder>(b.Ladders?.Count ?? 0);
+        if (b.Ladders is not null)
+        {
+            foreach (var l in b.Ladders)
+            {
+                ladders.Add(new HrotBuildingLadder(new HrotVec3(l.At.X, l.At.Y, l.At.Z), l.TopZ, l.Facing.X, l.Facing.Y));
+            }
+        }
+
+        return new HrotBuildingPanels(b.Key, b.Label ?? string.Empty, b.Template ?? string.Empty, b.BaseZ, b.Storeys, panels, openings, walkables, vertices, triangles, ladders);
     }
 
     private static HrotOpeningKind OpeningKind(string? kind) => kind switch { "door" => HrotOpeningKind.Door, "window" => HrotOpeningKind.Window, "gap" => HrotOpeningKind.Gap, _ => HrotOpeningKind.Unknown };
@@ -162,6 +172,12 @@ internal sealed class TerrainPartGather
             MixS(w.Kind); Mix(w.Vertices.Count); Mix(w.Triangles.Count);
             foreach (var v in w.Vertices) { MixF(v.X); MixF(v.Y); MixF(v.Z); }
             foreach (int t in w.Triangles) { Mix(t); }
+        }
+
+        if (b.Ladders is not null)   // DD-045
+        {
+            Mix(b.Ladders.Count);
+            foreach (var l in b.Ladders) { MixF(l.At.X); MixF(l.At.Y); MixF(l.At.Z); MixF(l.TopZ); MixF(l.Facing.X); MixF(l.Facing.Y); }
         }
 
         return h;

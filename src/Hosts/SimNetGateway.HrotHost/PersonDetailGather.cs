@@ -8,6 +8,7 @@ using Fdp.Toolkit.Civilians;
 using Fdp.Toolkit.Combat;
 using Fdp.Toolkit.Combat.Components;
 using Fdp.Toolkit.Creatures;
+using Fdp.Toolkit.Navigation;
 using Fdp.Toolkit.Perception.Look;
 using Fdp.Toolkit.Replication.Components;
 using Fdp.Toolkit.Tkb.Domain;
@@ -50,6 +51,7 @@ internal sealed class PersonDetailGather
         Ensure<IsAssistingTag>(world);
         Ensure<PersonCarrier>(world);
         Ensure<WeaponSystemParams>(world);
+        Ensure<LinkTraversal>(world);   // DD-045: a man on a crossing (a climb, a ladder)
     }
 
     private static void Ensure<T>(EntityRepository world)
@@ -80,6 +82,7 @@ internal sealed class PersonDetailGather
             StanceProgress = sent.StanceProgress,
             HeadYaw = headFlip ? now.HeadYaw : sent.HeadYaw,
             LookTarget = now.LookTargetId != 0 ? sent.LookTarget : now.LookTarget,
+            LinkStart = sent.LinkStart,   // DD-045: drifts by float rounding as Elapsed grows; the kind, ends and duration decide
         };
     }
 
@@ -259,9 +262,28 @@ internal sealed class PersonDetailGather
 
         var carriage = CarriageOf(world, tkb, e);
 
+        // DD-045: a man on a crossing - HROT's LinkTraversal; the start is now - Elapsed, the definition HROT's own wire uses (EntityLinkTraversalTranslators); a man off one is Walk with zero ends
+        var linkKind = HrotTraversalKind.Walk;
+        var linkFrom = HrotVec3.Zero;
+        var linkTo = HrotVec3.Zero;
+        double linkStart = 0.0;
+        float linkDuration = 0f;
+        if (world.HasComponent<LinkTraversal>(e))
+        {
+            var link = world.GetComponentRO<LinkTraversal>(e);
+            linkKind = PivotEnum<HrotTraversalKind>.Of(link.Kind);
+            if (linkKind != HrotTraversalKind.Walk)
+            {
+                linkFrom = new HrotVec3(link.From.X, link.From.Y, link.From.Z);
+                linkTo = new HrotVec3(link.To.X, link.To.Y, link.To.Z);
+                linkStart = simTime - link.Elapsed;
+                linkDuration = link.Duration;
+            }
+        }
+
         return new HrotPersonDetail(id, target, progress, held, mount, lookTarget, hasLook, headYaw, gesture, action, actionTarget, actionState, started, seatVehicle,
             seatRole, carry, burning, fear, anger, mode, carriage.SeatIndex, carriage.SeatExposed, carriage.SeatPose, carriage.Role, carriage.Other, carriage.Partner,
-            stanceStart, stanceSeconds, lookTargetId, stanceFrom, heldLook, slungLook, marking);
+            stanceStart, stanceSeconds, lookTargetId, stanceFrom, heldLook, slungLook, marking, linkKind, linkFrom, linkTo, linkStart, linkDuration);
     }
 
     // HROT's look enums by NAME, so a member HROT appends or reorders is never silently mislabelled (an unknown one falls back to the rifle / none)

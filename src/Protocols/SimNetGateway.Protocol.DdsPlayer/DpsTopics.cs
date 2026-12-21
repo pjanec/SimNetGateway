@@ -201,6 +201,14 @@ public partial struct PersonState
     public HeldLook SlungLook;
     /// <summary>A toy (looks like a rifle or pistol, fires nothing) or a less-lethal launcher; None otherwise.</summary>
     public HeldMarking HeldMarking;
+    /// <summary>DD-045: what the man is crossing right now (Walk = nothing): a Climb over a trench's lip or a Ladder. Sent when a crossing starts, changes or ends, never as it progresses.</summary>
+    public TraversalKind LinkKind;
+    /// <summary>Where the crossing starts and ends (his feet), local frame; zero while <see cref="LinkKind"/> is Walk.</summary>
+    public Vec3d LinkFrom, LinkTo;
+    /// <summary>Simulation time the crossing began (the producer's now minus its elapsed). Its progress is clamp((now - LinkStart) / <see cref="LinkDuration"/>, 0, 1). It may differ by float rounding between samples.</summary>
+    public double LinkStart;
+    /// <summary>The crossing's length in seconds; 0 while <see cref="LinkKind"/> is Walk.</summary>
+    public float LinkDuration;
 }
 
 /// <summary>
@@ -661,7 +669,7 @@ public partial struct Deck
 /// A producer-specific extension, optional for a client (DD-035). The size of a STANDING static obstacle (a sandbag wall, a concrete block, a jersey barrier, a barrel, a crate, a parked car, a guard booth: a roadblock) as
 /// the simulation has it for THIS instance - a scenario may stretch a wall, so the type's default (<see cref="TkbType"/>) is not enough. The obstacle itself is an <see cref="Entity"/> with its <see cref="EntityState"/>; this adds
 /// the box: <see cref="Length"/> along the entity's heading x <see cref="Width"/> across it, the box CENTRED on the entity's position in plan (the simulation's own prism), its base at the entity's Z and <see cref="Height"/> above it.
-/// A laid bridge is not an obstacle box: it has <see cref="Deck"/>. One instance per standing obstacle, written when it stands and when its size changes, disposed when the obstacle goes (a destructible one drops its health when
+/// A laid bridge is not an obstacle box: it has <see cref="Deck"/>. A PLACED LADDER (DIS 5.1.0.5.201, DD-045) is not a box either: its <c>Height</c> is its reach and its ends are <c>LadderLinked</c> / <c>LadderFoot</c> / <c>LadderTop</c> - draw a ladder (the DPS client guide). One instance per standing obstacle, written when it stands and when its size changes, disposed when the obstacle goes (a destructible one drops its health when
 /// pushed or blasted, <see cref="EntityState.Damage"/>, and the entity is removed at zero: a breached roadblock disappears).
 /// </summary>
 [DpsRate(DpsRateClass.Discrete)]
@@ -671,6 +679,10 @@ public partial struct Obstacle
 {
     [DdsKey] public int EntityId;
     public float Length, Width, Height;
+    /// <summary>DD-045: a PLACED LADDER (Height = its reach, the entity at its foot on the wall line, its heading the way the climber faces) that the simulation found a top for: true = it stands from <see cref="LadderFoot"/> to <see cref="LadderTop"/>
+    /// (local frame, the simulation's own search, never re-derived by the client); false = it leans on nothing (a blank wall, a wall too tall, too short): draw it leaning at its reach and ignore the ends. Re-sent when the world changes the answer. Other obstacles: false, zeros.</summary>
+    public bool LadderLinked;
+    public Vec3d LadderFoot, LadderTop;
 }
 
 /// <summary>One crater: a bowl of <see cref="Depth"/> m at <see cref="Centre"/> rising to a rim <see cref="Rim"/> m above the ground at <see cref="Radius"/>, falling back to the ground at 1.4 x <see cref="Radius"/> (the simulation's profile).</summary>
@@ -1807,6 +1819,8 @@ public partial struct Weather
     public float DiurnalPhase;
     /// <summary>The wind speed the thermal model reads, m/s: the producer's wind 1.7 m above the ground (the surface-wind profile applied to the lowest level), not <see cref="WindSpeedMps"/> (the authored level).</summary>
     public float ThermalWindSpeedMps;
+    /// <summary>DD-045: the sea state as authored (the producer's <c>WeatherConditions</c>): the significant wave height in metres (crest to trough, 0 = flat water), the period in seconds (0 = one that suits the height) and the direction the waves come FROM in degrees (0 = north, clockwise, as <see cref="WindFromDeg"/>). The surface is the producer's <c>WaterSurface.WaveAt</c>: see docs/clients/wave-vectors-v1.json.</summary>
+    public float WaveHeightM, WavePeriodS, WaveFromDeg;
 }
 
 #endregion
@@ -2445,6 +2459,21 @@ public partial struct BuildingPanels
     [DdsBound(64)] public List<BuildingWalkable> Walkables;
     [DdsBound(512)] public List<Vec3d> Vertices;
     [DdsBound(1024)] public List<int> Triangles;
+    /// <summary>DD-045: the building's ladders (a template's ladder, a tunnel's shaft), on instance 0 only when the building is cut into <c>#k</c> instances.</summary>
+    [DdsBound(16)] public List<BuildingLadder> Ladders;
+}
+
+/// <summary>
+/// One ladder of a <see cref="BuildingPanels"/> (DD-045), the simulation's own record: it stands on the wall line at <see cref="Foot"/> (x, y; z = the floor it starts on), reaches <see cref="TopZ"/> (the floor or roof it
+/// leads to), and the climber faces (<see cref="FacingX"/>, <see cref="FacingY"/>) - a unit direction on the ground plane, toward the wall. The climber's stand points are 0.6 m either side of the foot. A man on it carries a
+/// <see cref="PersonState"/> crossing of kind Ladder.
+/// </summary>
+[DdsStruct]
+public partial struct BuildingLadder
+{
+    public Vec3d Foot;
+    public float TopZ;
+    public float FacingX, FacingY;
 }
 
 #endregion

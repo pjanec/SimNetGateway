@@ -108,6 +108,52 @@ public class DpsRoundFourTests
         Assert.Equal((0.9f, D.Stance.StanceCrouched), (people.Alive["1201"].StanceSeconds, people.Alive["1201"].StanceFrom));   // a client that joins mid-blend knows where it started
     }
 
+    /// <summary>
+    /// DD-045: a man's crossing crosses to the station as LinkKind, LinkFrom, LinkTo, LinkStart and LinkDuration: one sample at its start, none while it progresses (the pivot's detail may re-arrive with a drifting start - not
+    /// a change), one at its end with Walk and zeros; each of kind, an end and the duration alone is a change that is sent. Mutation: the person diff left without the link fields sends nothing at the start and fails.
+    /// </summary>
+    [Fact]
+    public void A_crossing_crosses_as_kind_ends_start_and_duration_once_at_each_end_and_never_while_it_progresses()
+    {
+        uint domain = Watch.NewDomain();
+        using var people = new Watch.Watch<D.PersonState>(domain, "station-1", p => p.EntityId.ToString());
+        using var rig = new Rig(domain);
+        rig.Send(Man(1201, 12.0));
+        rig.Send(Detail(1201));
+        Assert.True(people.Until(w => w.Alive.TryGetValue("1201", out var p) && p.LinkKind == D.TraversalKind.TraversalKindWalk));
+        int sent = rig.Transport.PersonState.Written;
+
+        var from = new HrotVec3(10, 20, 0); var to = new HrotVec3(10, 21.2, 6);
+        rig.Send(Detail(1201) with { LinkKind = HrotTraversalKind.Ladder, LinkFrom = from, LinkTo = to, LinkStart = 12.0, LinkDuration = 9f });
+        Assert.Equal(sent + 1, rig.Transport.PersonState.Written);
+        for (int i = 1; i <= 20; i++)   // the same crossing re-arrives with a start drifted by float rounding: not a change
+        {
+            rig.Send(Detail(1201) with { LinkKind = HrotTraversalKind.Ladder, LinkFrom = from, LinkTo = to, LinkStart = 12.0 + i * 1e-6, LinkDuration = 9f });
+        }
+
+        Assert.Equal(sent + 1, rig.Transport.PersonState.Written);
+        Assert.True(people.Until(w => w.Alive["1201"].LinkKind == D.TraversalKind.TraversalKindLadder));
+        var p1 = people.Alive["1201"];
+        Assert.Equal((D.TraversalKind.TraversalKindLadder, 12.0, 9f), (p1.LinkKind, p1.LinkStart, p1.LinkDuration));
+        Assert.Equal((10.0, 20.0, 0.0, 10.0, 21.2, 6.0), (p1.LinkFrom.X, p1.LinkFrom.Y, p1.LinkFrom.Z, p1.LinkTo.X, p1.LinkTo.Y, p1.LinkTo.Z));
+
+        // each field alone is a change
+        rig.Send(Detail(1201) with { LinkKind = HrotTraversalKind.Climb, LinkFrom = from, LinkTo = to, LinkStart = 12.0, LinkDuration = 9f });
+        Assert.Equal(sent + 2, rig.Transport.PersonState.Written);
+        rig.Send(Detail(1201) with { LinkKind = HrotTraversalKind.Climb, LinkFrom = from, LinkTo = new HrotVec3(10, 21.2, 7), LinkStart = 12.0, LinkDuration = 9f });
+        Assert.Equal(sent + 3, rig.Transport.PersonState.Written);
+        rig.Send(Detail(1201) with { LinkKind = HrotTraversalKind.Climb, LinkFrom = new HrotVec3(11, 20, 0), LinkTo = new HrotVec3(10, 21.2, 7), LinkStart = 12.0, LinkDuration = 9f });
+        Assert.Equal(sent + 4, rig.Transport.PersonState.Written);
+        rig.Send(Detail(1201) with { LinkKind = HrotTraversalKind.Climb, LinkFrom = new HrotVec3(11, 20, 0), LinkTo = new HrotVec3(10, 21.2, 7), LinkStart = 12.0, LinkDuration = 2.5f });
+        Assert.Equal(sent + 5, rig.Transport.PersonState.Written);
+
+        rig.Send(Detail(1201));   // the end
+        Assert.Equal(sent + 6, rig.Transport.PersonState.Written);
+        Assert.True(people.Until(w => w.Alive["1201"].LinkKind == D.TraversalKind.TraversalKindWalk && w.Alive["1201"].LinkDuration == 0f));
+        var end = people.Alive["1201"];
+        Assert.Equal((0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), (end.LinkFrom.X, end.LinkFrom.Y, end.LinkFrom.Z, end.LinkTo.X, end.LinkTo.Y, end.LinkTo.Z, end.LinkStart));
+    }
+
     [Fact]
     public void The_spool_and_the_opening_motion_cross_as_start_target_and_duration()
     {

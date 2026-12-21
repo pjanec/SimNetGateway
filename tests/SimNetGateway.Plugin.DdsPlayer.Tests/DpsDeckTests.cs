@@ -99,4 +99,22 @@ public class DpsDeckTests
         Assert.True(watch.Until(w => !w.Alive.ContainsKey("8101")));
         rig.Send(new HrotObstacleEnded(8101));
     }
+
+    /// <summary>DD-045: a placed ladder's linked flag and ends cross as HROT's search gave them, a change of the ends alone is a new sample, an ordinary obstacle has false and zeros. Mutation: ends not copied are 0 at the station.</summary>
+    [Fact]
+    public void A_placed_ladders_ends_cross_and_a_change_of_them_is_a_new_sample()
+    {
+        uint domain = Watch.NewDomain();
+        using var watch = new Watch.Watch<D.Obstacle>(domain, "station-1", e => Id(e.EntityId));
+        using var rig = new Rig(domain);
+        rig.Send(new HrotObstacle(8201, 0.5f, 0.5f, 3f, true, new HrotVec3(10.5, 20, 0), new HrotVec3(7.5, 20, 3)));
+        rig.Send(new HrotObstacle(8202, 3f, 0.6f, 1.2f));
+        Assert.True(watch.Until(w => w.Alive.Count == 2));
+        var l = watch.Alive["8201"];
+        Assert.Equal((true, 10.5, 20.0, 0.0, 7.5, 20.0, 3.0), (l.LadderLinked, l.LadderFoot.X, l.LadderFoot.Y, l.LadderFoot.Z, l.LadderTop.X, l.LadderTop.Y, l.LadderTop.Z));
+        var o = watch.Alive["8202"];
+        Assert.Equal((false, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), (o.LadderLinked, o.LadderFoot.X, o.LadderFoot.Y, o.LadderFoot.Z, o.LadderTop.X, o.LadderTop.Y, o.LadderTop.Z));
+        rig.Send(new HrotObstacle(8201, 0.5f, 0.5f, 3f, false, new HrotVec3(10.5, 20, 0), new HrotVec3(7.5, 20, 0)));   // a wall fell: no longer linked
+        Assert.True(watch.Until(w => !w.Alive["8201"].LadderLinked && w.Alive["8201"].LadderTop.Z == 0.0));
+    }
 }

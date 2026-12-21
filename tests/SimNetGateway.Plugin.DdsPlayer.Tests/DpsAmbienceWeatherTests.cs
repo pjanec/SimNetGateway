@@ -54,6 +54,20 @@ public class DpsAmbienceWeatherTests
         Assert.Equal(32, watch.Alive["8004"].Outline.Count);
     }
 
+    /// <summary>DD-045: the three sea-state values cross to the Weather topic as HROT states them (degrees from north, clockwise, like the wind). Mutation: a field not copied is 0 at the station.</summary>
+    [Fact]
+    public void The_sea_state_crosses_to_the_weather_topic()
+    {
+        uint domain = Watch.NewDomain();
+        using var watch = new Watch.Watch<D.Weather>(domain, "station-1", w => w.Id.ToString());
+        using var rig = new Rig(domain);
+        rig.Send(Weather(8001) with { WaveHeightM = 2.5f, WavePeriodS = 7f, WaveFromDeg = 300f });
+        rig.Send(Weather(8002));
+        Assert.True(watch.Until(w => w.Alive.Count == 2));
+        Assert.Equal((2.5f, 7f, 300f), (watch.Alive["8001"].WaveHeightM, watch.Alive["8001"].WavePeriodS, watch.Alive["8001"].WaveFromDeg));
+        Assert.Equal((0f, 0f, 0f), (watch.Alive["8002"].WaveHeightM, watch.Alive["8002"].WavePeriodS, watch.Alive["8002"].WaveFromDeg));
+    }
+
     [Fact]
     public void A_late_client_gets_the_current_state_of_both_topics_and_a_withdrawn_row_is_disposed_once()
     {

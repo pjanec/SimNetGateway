@@ -152,6 +152,11 @@ module SimNetGateway {
                 SimNetGateway::Protocol::DdsPlayer::HeldLook HeldLook;
                 SimNetGateway::Protocol::DdsPlayer::HeldLook SlungLook;
                 SimNetGateway::Protocol::DdsPlayer::HeldMarking HeldMarking;
+                SimNetGateway::Protocol::DdsPlayer::TraversalKind LinkKind;
+                SimNetGateway::Protocol::DdsPlayer::Vec3d LinkFrom;
+                SimNetGateway::Protocol::DdsPlayer::Vec3d LinkTo;
+                double LinkStart;
+                float LinkDuration;
             };
 
             @topic
@@ -444,6 +449,9 @@ module SimNetGateway {
                 float Length;
                 float Width;
                 float Height;
+                boolean LadderLinked;
+                SimNetGateway::Protocol::DdsPlayer::Vec3d LadderFoot;
+                SimNetGateway::Protocol::DdsPlayer::Vec3d LadderTop;
             };
 
             @appendable
@@ -1131,6 +1139,9 @@ module SimNetGateway {
                 float CloudOctasAbove;
                 float DiurnalPhase;
                 float ThermalWindSpeedMps;
+                float WaveHeightM;
+                float WavePeriodS;
+                float WaveFromDeg;
             };
 
             @appendable
@@ -1509,6 +1520,14 @@ module SimNetGateway {
                 int32 TrianglesCount;
             };
 
+            @appendable
+            struct BuildingLadder {
+                SimNetGateway::Protocol::DdsPlayer::Vec3d Foot;
+                float TopZ;
+                float FacingX;
+                float FacingY;
+            };
+
             @topic
             @appendable
             struct BuildingPanels {
@@ -1523,6 +1542,7 @@ module SimNetGateway {
                 sequence<SimNetGateway::Protocol::DdsPlayer::BuildingWalkable, 64> Walkables;
                 sequence<SimNetGateway::Protocol::DdsPlayer::Vec3d, 512> Vertices;
                 sequence<int32, 1024> Triangles;
+                sequence<SimNetGateway::Protocol::DdsPlayer::BuildingLadder, 16> Ladders;
             };
 
         };

@@ -109,6 +109,7 @@ public class DpsRoundFlameTests
         // the outbound copies by number: a member added or reordered on one side only would mislabel every weapon
         Assert.Equal(Enum.GetNames<HrotHeldLook>().Select(n => "HeldLook" + n), Enum.GetNames<D.HeldLook>());
         Assert.Equal(Enum.GetNames<HrotHeldMarking>().Select(n => "HeldMarking" + n), Enum.GetNames<D.HeldMarking>());
+        Assert.Equal(Enum.GetNames<HrotTraversalKind>().Select(n => "TraversalKind" + n), Enum.GetNames<D.TraversalKind>());   // DD-045: the crossing's kind
     }
 
     [Fact]

@@ -57,9 +57,11 @@ public class DpsThermalTopicTests
     [Fact]
     public void Weather_Session_and_GroundMark_gain_fields_at_the_end_and_the_old_ones_did_not_move()
     {
+        // DD-045 appended the sea state after the thermal fields; neither group moved
+        Assert.Equal(["WaveHeightM", "WavePeriodS", "WaveFromDeg"], typeof(Weather).GetFields().Select(f => f.Name).TakeLast(3).ToArray());
         Assert.Equal(["AirTemperatureC", "SunElevationDeg", "SunAzimuthDeg", "IrradianceWm2", "MoonElevationDeg", "MoonAzimuthDeg", "MoonIllumination", "CloudOctasTotal", "CloudOctasAbove", "DiurnalPhase", "ThermalWindSpeedMps"],
-            typeof(Weather).GetFields().Select(f => f.Name).TakeLast(11).ToArray());
-        Assert.Equal(["CloudBaseM", "GroundTemperatureC", "RelativeHumidity"], typeof(Weather).GetFields().Select(f => f.Name).SkipLast(11).TakeLast(3).ToArray());
+            typeof(Weather).GetFields().Select(f => f.Name).SkipLast(3).TakeLast(11).ToArray());
+        Assert.Equal(["CloudBaseM", "GroundTemperatureC", "RelativeHumidity"], typeof(Weather).GetFields().Select(f => f.Name).SkipLast(14).TakeLast(3).ToArray());
         Assert.Equal("ScenarioStartUtcTicks", typeof(Session).GetFields().Last().Name);
         Assert.Equal("TerrainOverlayHash", typeof(Session).GetFields().SkipLast(1).Last().Name);
         Assert.Equal(["EngineOnSeconds", "PowerClass"], typeof(GroundMark).GetFields().Select(f => f.Name).TakeLast(2).ToArray());

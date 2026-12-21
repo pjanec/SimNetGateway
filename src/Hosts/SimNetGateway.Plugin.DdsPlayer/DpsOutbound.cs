@@ -351,6 +351,11 @@ public sealed class DpsOutbound : IGatewayModule
             HeldLook = (D.HeldLook)(byte)d.HeldLook,   // the pivot enums mirror the contract's in order (a rail pins it)
             SlungLook = (D.HeldLook)(byte)d.SlungLook,
             HeldMarking = (D.HeldMarking)(byte)d.HeldMarking,
+            LinkKind = (D.TraversalKind)(byte)d.LinkKind,   // DD-045: the pivot enum mirrors the contract's in order (a rail pins it)
+            LinkFrom = V3d(d.LinkFrom),
+            LinkTo = V3d(d.LinkTo),
+            LinkStart = d.LinkStart,
+            LinkDuration = d.LinkDuration,
         };
         if (b.HasSentPerson && !PersonDue(b, in person))
         {
@@ -373,7 +378,9 @@ public sealed class DpsOutbound : IGatewayModule
             || p.CarryMode != o.CarryMode || p.CarryOtherId != o.CarryOtherId || p.CarryRole != o.CarryRole || p.PartnerId != o.PartnerId
             || p.SeatIndex != o.SeatIndex || p.SeatExposed != o.SeatExposed || p.SeatPose != o.SeatPose || p.StanceChangedAt != o.StanceChangedAt || p.StanceSeconds != o.StanceSeconds || p.StanceFrom != o.StanceFrom
             || p.Burning != o.Burning || p.Fear != o.Fear || p.Anger != o.Anger || p.CivilianMode != o.CivilianMode
-            || p.HeldLook != o.HeldLook || p.SlungLook != o.SlungLook || p.HeldMarking != o.HeldMarking;
+            || p.HeldLook != o.HeldLook || p.SlungLook != o.SlungLook || p.HeldMarking != o.HeldMarking
+            || p.LinkKind != o.LinkKind || p.LinkFrom.X != o.LinkFrom.X || p.LinkFrom.Y != o.LinkFrom.Y || p.LinkFrom.Z != o.LinkFrom.Z   // DD-045: never the start (it drifts by float rounding)
+            || p.LinkTo.X != o.LinkTo.X || p.LinkTo.Y != o.LinkTo.Y || p.LinkTo.Z != o.LinkTo.Z || p.LinkDuration != o.LinkDuration;
     }
 
     // ---- aim and look intent (DD-020 3.2) -----------------------------------------------------------------------------

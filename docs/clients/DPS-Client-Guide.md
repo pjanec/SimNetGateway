@@ -415,6 +415,67 @@ Sandbag walls, concrete blocks, jersey barriers, barrels, crates, a parked car, 
 - **Breaching it.** A destructible obstacle has health. A bulldozer pushing it (or a blast) drains that health: you see **`EntityState.Damage`** go Damaged, then Destroyed; HROT removes the entity at zero, so you get the `Entity` dispose and the **`Obstacle` dispose with it: remove the box**. An indestructible one never changes.
 - **Terrain walls are different.** A wall that is part of the terrain (not an obstacle entity) has no entity or `Obstacle`: its breaches arrive as `BuildingDamage` keyed `wall:<label>` ([Building damage](#building-damage-breaches-and-collapse)).
 
+## Crossings, ladders and the sea (DD-045, T-108)
+
+HROT lets a man cross a trench's lip or climb a ladder over TIME (a `LinkTraversal` on his body, HROT's design `DESIGN_Link_Traversal`), builds ladders into its buildings, lets a scenario lean a ladder on a wall, and states a sea state. Four additions, all appended fields of topics you already read; nothing new to subscribe.
+
+### A man on a crossing: `PersonState.LinkKind`
+
+| Field | Meaning |
+| --- | --- |
+| `LinkKind` | `TraversalKindWalk` = no crossing (zeros below). `TraversalKindClimb` = over a trench's lip (up out of it or down into it). `TraversalKindLadder` = up or down a ladder. The enum also names Jump, Door, Fly, Vault, Lift (HROT's list); the gateway sends only Climb and Ladder for a man today - **treat any other kind as "do not animate a crossing"**, never guess a clip |
+| `LinkFrom`, `LinkTo` | where his feet start and end, in the simulation frame (X east, Y north, Z up). **A climb:** the near and the far side of the lip. **A ladder:** its two STAND POINTS - the lower one 0.6 m out from the wall on the lower floor, the higher one 0.6 m in over the roof edge or on the floor reached; going DOWN the ladder `LinkFrom` is the higher one |
+| `LinkStart` | simulation time the crossing began (HROT's now minus its elapsed seconds). Between two samples it may differ by float rounding - **take the first one you receive for a crossing** and do not treat a change of it as a new crossing |
+| `LinkDuration` | its length in seconds, from HROT's profile: **a climb out 2.5 s, a climb in 1.0 s; a ladder 1 s to mount + the rise at 0.5 m/s + 1 s to dismount** |
+
+- **Sent only at the start, on a change of kind, ends or duration, and at the end.** Never while it progresses, so there are no per-frame samples; the heartbeat repeats the same values. **The end is a sample with `LinkKind = Walk`, zero ends and `LinkDuration` 0.** Two crossings back to back with the same ends are two starts (the Walk between them is a sample).
+- **Progress** `p = clamp((now - LinkStart) / LinkDuration, 0, 1)`, `now` = the simulation time you hold (the same clock as `EntityState.SimTime`). **His position is HROT's:** the body's `EntityState` follows the crossing's path, so keep placing him from it; use the crossing for the POSE and the clip and for the path's shape (below), never to teleport him - a late joiner who first sees him mid-crossing starts the clip at `p`.
+- **HROT's path** (`LinkTraversals.At`, so you can lay the clip on it): *a climb out (`To.Z > From.Z`)* he RISES over the first 70% of the time close to the wall (a quarter of the way across), then rolls over onto the ground; *a climb in* he slides across and down together, falling faster at the end; *a ladder* he steps from `LinkFrom` to the rung line (35% of the way from the LOWER stand point to the higher one) during the first second, goes straight up (or down) the rungs, and steps off to `LinkTo` during the last second.
+- **How to draw it.** *Ladder:* **upright, facing the rungs** - he faces from the LOWER stand point toward the HIGHER one on the ground plane (the same whether he climbs or descends: he descends facing the ladder, so a descent plays the climbing clip reversed); play a climbing clip with its cycle matched to the rungs of the ladder you draw (below). *Climb:* **LOW** - HROT's profile keeps him crouched (and unable to fire) for the whole crossing: a mantle clip over the lip (out) or a slide-in (in), whatever his `Stance` says. ⛔ **Never guess a clip from the change of his height** - use the kind; a man on a steep slope is `Walk`.
+- A man killed on a ladder or at the lip: HROT ends the crossing, `LinkKind` becomes Walk and `Injury` says what he is; his fall is his ordinary state.
+
+### Ladders on a building: `BuildingPanels.Ladders`
+
+A template's ladders (and a tunnel's shaft) arrive on the building's `BuildingPanels` as `Ladders` (appended list, at most 16, **on instance 0 only** when the building is cut into `<Key>#k`): each is `Foot` (on the WALL LINE, `Foot.Z` the floor it starts on), `TopZ` (the floor or roof it reaches) and `FacingX`, `FacingY` (the unit direction on the ground plane the climber faces, toward the wall). Draw rails and rungs from `Foot` up to `TopZ`, standing out of the wall by the rungs' offset on the climber's side (the climber's own stand points are 0.6 m either side of `Foot` along the facing: `Foot - 0.6 * facing` at the bottom, `Foot + 0.6 * facing` at the top). The man's crossing (`TraversalKindLadder`) runs from the bottom stand point to the top one. A building without ladders sends an empty list.
+
+### A placed ladder: `Obstacle.LadderLinked`, `LadderFoot`, `LadderTop`
+
+A ladder a scenario places (TKB type **8827**, DIS `5.1.0.5.201`) is an entity with an `EntityState` (its position is its foot on the wall line, its heading the way the climber faces) and an `Obstacle` whose `Height` is its REACH (7 m by default). HROT does not lean it on a fixed wall: it FINDS where the top rests, in the baked world, and says so:
+
+- `LadderLinked` **true**: the ladder stands from `LadderFoot` (0.6 m out from the wall, on the ground there) to `LadderTop` (0.6 m beyond the wall, on the highest surface within the reach: a roof, a floor behind an opening). Draw it between those two points. ⛔ **Do not re-derive the top** (R-157): it is HROT's search through the wall geometry.
+- `LadderLinked` **false**: it leans on nothing - against a blank wall, a wall too tall for it, or too short to reach anything. **Draw it leaning at its reach** (a ladder of length `Height` from the entity's position, tilted onto the wall in its heading, as it would stand propped) and **ignore `LadderFoot` / `LadderTop`** (they are HROT's tentative ends and mean nothing then). Nobody can climb it.
+- It is **re-sent when the world changes the answer** (a building collapses under it, the scenario is edited, the bake commits): a ladder first seen before the bake is unlinked with zero ends, then arrives linked. Every other obstacle has false and zeros.
+
+### The sea: `Weather.WaveHeightM`, `WavePeriodS`, `WaveFromDeg`
+
+The sea state as authored (`WeatherConditions`): `WaveHeightM` the significant height (crest to trough, 0 = flat water), `WavePeriodS` (0 = a period that suits the height, see below), `WaveFromDeg` the direction the waves come **from**, degrees, 0 = north, clockwise (the wind's convention; no conversion). Per weather area like the rest of `Weather`: take the area of the camera, else the global one. They are sent as authored, so a wave-only edit is a new sample.
+
+**The surface is a function you run, not a heightfield the wire carries** (no per-frame bandwidth; and the editor, a boat and your water agree by construction). The height of the water at a point is `still level + WaveAt(...)`, the still level being the `WaterLevel` of the body (`TerrainPart.Water`). **HROT's formula** (`WaterSurface.WaveAt`, version `hrot-waves/1`):
+
+```
+if WaveHeightM <= 0 : wave = 0                       (flat water)
+period  = WavePeriodS > 0 ? WavePeriodS : 3.86 * sqrt(WaveHeightM)      (if WaveHeightM > 0)
+shoal   = clamp(depth / 3, 0, 1)                      depth = still level - the bed's height at (x, y), metres
+half    = WaveHeightM / 2
+for each of three trains i = 0, 1, 2:
+    turn[i]   = 0, +25, -25 degrees
+    periodK[i]= 1, 0.75, 1.3
+    share[i]  = 0.6, 0.25, 0.15
+    phase[i]  = 0, 2.1, 4.4 radians
+    toward    = (WaveFromDeg + 180 + turn[i]) in radians          the direction the train TRAVELS
+    (dx, dy)  = (sin toward, cos toward)                           compass: 0 = north = +y, clockwise
+    omega     = 2 pi / (period * periodK[i])
+    k         = omega * omega / 9.80665                            deep-water wave number
+    sum      += share[i] * half * sin(k * (dx * x + dy * y) - omega * t + phase[i])
+wave = sum * shoal
+```
+
+`x`, `y` are simulation-frame metres (X east, Y north), `t` simulation seconds. The waves die over the last 3 m of depth (`shoal`): a beach is flat. **Waves apply to the sea and to lakes; a river and a pond stay flat in HROT** (`WaterSurface.HeightAt`); the `TerrainPart` Water does not name its kind yet, so a client that cannot tell must keep a river flat by its own knowledge of the level (open point, below). The crest-to-trough span never exceeds `WaveHeightM`.
+
+**Prove your port.** [wave-vectors-v1.json](wave-vectors-v1.json) holds, for model `hrot-waves/1`, six sea states (calm, slight, moderate, rough with a stated period, a 350-degree sea, a lake ripple), eight depths (0, 0.5, 1, 2, 3, 5, 20, 200 m), four points and six times: the sea state as the weather states it (`WaveHeightM`, `WavePeriodS`, `WaveFromDeg`), the period HROT resolved, and the number HROT's own function gives (`WaveM`, metres about the still level). **Your port must reproduce every `WaveM` within `ToleranceM` (0.0005 m)**; the gateway's own reference port, written from the formula above and the file's data alone, does. The file is regenerated with the model version; when a vector differs after an update of the gateway, the model changed.
+
+Scenarios to watch it with (HROT `scenarios/demos/traversal/`): `lt-trench-climb-out`, `lt-trench-jump-in` (trench edge), `lt-ladder-roof` (the `ladder-house` template's ladder), `lt-placed-ladder` and `lt-ladder-removed` (a placed ladder, then its wall or ladder gone), `lt-tower-lookout`, `lt-tunnel-shaft-exit`.
+
 ## Devices: the view through a device, its HUD and the lasers (DD-037, T-088)
 
 HROT simulates the devices a soldier carries or mans (binoculars, a laser rangefinder, a laser target designator, a remote weapon station ...). Each is a network entity with a brain of its own; the trainee looks through one, clicks its HUD and the device answers. **The client never runs device logic**: it draws what it is sent, hit-tests the hit zones it is sent and answers with element presses. Design: [DD-037](../design/DD-037-Dps-Devices-Hud-And-Lasers.md).

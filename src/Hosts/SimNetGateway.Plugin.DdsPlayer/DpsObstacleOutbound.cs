@@ -26,7 +26,8 @@ public sealed class DpsObstacleOutbound : IGatewayModule
     private void OnObstacle(in HrotObstacle m, IngressContext ctx)
     {
         _written.Add(m.Id);
-        _ports.Obstacle.Send(new DpsItem<D.Obstacle>(new D.Obstacle { EntityId = m.Id, Length = m.Length, Width = m.Width, Height = m.Height }));
+        _ports.Obstacle.Send(new DpsItem<D.Obstacle>(new D.Obstacle { EntityId = m.Id, Length = m.Length, Width = m.Width, Height = m.Height,
+            LadderLinked = m.LadderLinked, LadderFoot = new D.Vec3d { X = m.LadderFoot.X, Y = m.LadderFoot.Y, Z = m.LadderFoot.Z }, LadderTop = new D.Vec3d { X = m.LadderTop.X, Y = m.LadderTop.Y, Z = m.LadderTop.Z } }));
     }
 
     private void OnEnded(in HrotObstacleEnded m, IngressContext ctx)

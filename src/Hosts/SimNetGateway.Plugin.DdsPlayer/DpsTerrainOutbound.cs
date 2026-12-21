@@ -21,7 +21,7 @@ public sealed class DpsTerrainOutbound : IGatewayModule
     public const int MaxSamples = 4096;
 
     /// <summary>The bounds of <see cref="D.BuildingPanels"/>'s lists (DD-044 P-4; measured, see the design's as-built notes): a building over any of them is cut into <c>#k</c> instances.</summary>
-    public const int MaxPanels = 256, MaxOpenings = 512, MaxWalkables = 64, MaxVertices = 512, MaxTriangles = 1024;
+    public const int MaxPanels = 256, MaxOpenings = 512, MaxWalkables = 64, MaxVertices = 512, MaxTriangles = 1024, MaxLadders = 16;
 
     private readonly DpsPorts _ports;
     private readonly Dictionary<string, int> _parts = new(StringComparer.Ordinal);   // label -> instances written (1, or the chunk count)
@@ -222,7 +222,7 @@ public sealed class DpsTerrainOutbound : IGatewayModule
     }
 
     private void DisposeBuilding(string name)
-        => _ports.BuildingPanels.Send(new DpsItem<D.BuildingPanels>(new D.BuildingPanels { Key = name, Label = string.Empty, Template = string.Empty, Panels = [], Openings = [], Walkables = [], Vertices = [], Triangles = [] }, true));
+        => _ports.BuildingPanels.Send(new DpsItem<D.BuildingPanels>(new D.BuildingPanels { Key = name, Label = string.Empty, Template = string.Empty, Panels = [], Openings = [], Walkables = [], Vertices = [], Triangles = [], Ladders = [] }, true));
 
     private static string ChunkKey(string key, int k, int count) => Key(key, count > 1 ? "#" + k : string.Empty);
 
@@ -249,7 +249,17 @@ public sealed class DpsTerrainOutbound : IGatewayModule
                 Walkables = [],
                 Vertices = [],
                 Triangles = [],
+                Ladders = [],
             };
+            if (chunks.Count == 0 && m.Ladders is not null)   // DD-045: the ladders ride chunk 0
+            {
+                for (int l = 0; l < m.Ladders.Count && l < MaxLadders; l++)
+                {
+                    var ladder = m.Ladders[l];
+                    c.Ladders.Add(new D.BuildingLadder { Foot = new D.Vec3d { X = ladder.Foot.X, Y = ladder.Foot.Y, Z = ladder.Foot.Z }, TopZ = ladder.TopZ, FacingX = ladder.FacingX, FacingY = ladder.FacingY });
+                }
+            }
+
             while (pi < m.Panels.Count && c.Panels.Count < MaxPanels)
             {
                 var p = m.Panels[pi];

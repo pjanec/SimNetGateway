@@ -7,6 +7,7 @@ using Fdp.Toolkit.Behavior.Executors;
 using Fdp.Toolkit.Combat;
 using Fdp.Toolkit.Combat.Components;
 using Fdp.Toolkit.Creatures;
+using Fdp.Toolkit.Navigation;
 using Fdp.Toolkit.Perception.Look;
 using Fdp.Toolkit.Tkb.Domain;
 using Fdp.Toolkit.Time;
@@ -312,5 +313,105 @@ public class PersonDetailGatherTests
         Soldier(h, 2001);
 
         Assert.Single(Gather(h, 3.0));
+    }
+
+    // ---- DD-045 (T-108): a man on a crossing (HROT's LinkTraversal) ----
+
+    private static LinkTraversal Crossing(TraversalKind kind, float elapsed, float duration, Vector3 from, Vector3 to) =>
+        new() { Kind = kind, Phase = 1, From = from, To = to, Elapsed = elapsed, Duration = duration };
+
+    /// <summary>
+    /// A man given a Climb then a Ladder sends exactly one sample at each crossing's start with HROT's kind, ends and duration and start = now - Elapsed, NOTHING while either progresses over many frames (Elapsed grows, the sim clock runs),
+    /// and one at each end (Walk, zero ends); a man with no crossing says Walk and zeros. Mutations: start not subtracting Elapsed fails the start equality; a diff that includes the start sends every frame and fails the empty-frames loop.
+    /// </summary>
+    [Fact]
+    public void A_crossing_is_sent_at_its_start_never_while_it_progresses_and_once_at_its_end()
+    {
+        using var h = Live();
+        var e = Soldier(h, 2001);
+        var none = Single(Gather(h, 1.0), 2001);
+        Assert.Equal((HrotTraversalKind.Walk, HrotVec3.Zero, HrotVec3.Zero, 0.0, 0f), (none.LinkKind, none.LinkFrom, none.LinkTo, none.LinkStart, none.LinkDuration));
+        Assert.Empty(Gather(h, 1.1));
+
+        foreach (var (kind, from, to, duration, now, elapsed) in new[]
+        {
+            (TraversalKind.Climb, new Vector3(10f, 20f, 0f), new Vector3(11.5f, 20f, 1.2f), 2.5f, 30.0, 0.05f),
+            (TraversalKind.Ladder, new Vector3(40f, 8f, 0f), new Vector3(40f, 9.2f, 6f), 9f, 60.0, 0.3f),
+        })
+        {
+            h.World.AddComponent(e, Crossing(kind, elapsed, duration, from, to));
+            var start = Single(Gather(h, now), 2001);
+            Assert.Equal(PivotEnum<HrotTraversalKind>.Of(kind), start.LinkKind);
+            Assert.Equal((new HrotVec3(from.X, from.Y, from.Z), new HrotVec3(to.X, to.Y, to.Z), duration), (start.LinkFrom, start.LinkTo, start.LinkDuration));
+            Assert.Equal(now - elapsed, start.LinkStart, 1e-6);   // HROT's wire: the start is now - Elapsed
+
+            float e2 = elapsed;
+            for (int i = 1; i <= 300; i++)   // it progresses over many frames: the clock runs, Elapsed grows (a float, so the derived start drifts)
+            {
+                e2 += 1f / 60f;
+                h.World.SetComponent(e, Crossing(kind, Math.Min(e2, duration), duration, from, to));
+                Assert.Empty(Gather(h, now + i / 60.0));
+            }
+
+            h.World.RemoveComponent<LinkTraversal>(e);
+            var end = Single(Gather(h, now + 10.0), 2001);
+            Assert.Equal((HrotTraversalKind.Walk, HrotVec3.Zero, HrotVec3.Zero, 0.0, 0f), (end.LinkKind, end.LinkFrom, end.LinkTo, end.LinkStart, end.LinkDuration));
+            Assert.Empty(Gather(h, now + 11.0));
+        }
+    }
+
+    /// <summary>Two crossings with the same kind, ends and duration back to back are two starts (the Walk between is a change). A kind that is not a man's crossing (a vault) is still stated as HROT has it.</summary>
+    [Fact]
+    public void Two_identical_crossings_back_to_back_are_both_sent()
+    {
+        using var h = Live();
+        var e = Soldier(h, 2001);
+        Single(Gather(h, 1.0), 2001);
+        var from = new Vector3(1, 2, 0); var to = new Vector3(2, 2, 1.2f);
+        h.World.AddComponent(e, Crossing(TraversalKind.Climb, 0f, 2.5f, from, to));
+        Assert.Equal(HrotTraversalKind.Climb, Single(Gather(h, 5.0), 2001).LinkKind);
+        h.World.RemoveComponent<LinkTraversal>(e);
+        Assert.Equal(HrotTraversalKind.Walk, Single(Gather(h, 8.0), 2001).LinkKind);
+        h.World.AddComponent(e, Crossing(TraversalKind.Climb, 0f, 2.5f, from, to));
+        var again = Single(Gather(h, 12.0), 2001);
+        Assert.Equal((HrotTraversalKind.Climb, 12.0), (again.LinkKind, again.LinkStart));
+    }
+
+    /// <summary>The crossing's kinds are mapped by NAME from HROT's enumeration, every member (a member HROT adds is Walk, never another member).</summary>
+    [Fact]
+    public void Every_HROT_traversal_kind_goes_to_the_pivot_member_of_its_name()
+    {
+        foreach (var k in Enum.GetValues<TraversalKind>())
+        {
+            Assert.Equal(k.ToString(), PivotEnum<HrotTraversalKind>.Of(k).ToString());
+        }
+
+        Assert.Equal(HrotTraversalKind.Walk, PivotEnum<HrotTraversalKind>.Of((TraversalKind)200));
+    }
+
+    /// <summary>A steady gather of a man on a crossing allocates nothing (the hot path, R-2084).</summary>
+    [Fact]
+    public void A_steady_gather_of_a_man_on_a_crossing_allocates_nothing()
+    {
+        using var h = Live();
+        var e = Soldier(h, 2001);
+        h.World.AddComponent(e, Crossing(TraversalKind.Ladder, 0.1f, 9f, new Vector3(1, 1, 0), new Vector3(1, 2, 6)));
+        var gather = new PersonDetailGather();
+        Assert.True(gather.TryGather(h.World, h.TestTkb, e, 2001, 10.0, out var first));
+        Assert.Equal(HrotTraversalKind.Ladder, first.LinkKind);
+        for (int i = 0; i < 50; i++)
+        {
+            h.World.SetComponent(e, Crossing(TraversalKind.Ladder, 0.1f + i * 0.02f, 9f, new Vector3(1, 1, 0), new Vector3(1, 2, 6)));
+            Assert.False(gather.TryGather(h.World, h.TestTkb, e, 2001, 10.0 + i * 0.02, out _));
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 200; i++)
+        {
+            gather.TryGather(h.World, h.TestTkb, e, 2001, 12.0 + i * 0.02, out _);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(allocated == 0L, $"a steady crossing gather allocated {allocated} B in 200 calls");
     }
 }

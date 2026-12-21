@@ -5,6 +5,7 @@ using Fdp.Core;
 using Fdp.Toolkit.Terrain;
 using SimNetGateway.Engine;
 using SimNetGateway.Engine.InMemory;
+using SimNetGateway.Plugin.DdsPlayer;
 using SimNetGateway.Protocol.Hrot;
 
 namespace SimNetGateway.HrotHost.Tests;
@@ -277,6 +278,15 @@ public class TerrainPartGatherTests
         }
 
         Assert.Equal((nextVertex, nextTriangle), (m.Vertices.Count, m.Triangles.Count));
+
+        // DD-045: the ladders, field for field (a building without any sends an empty list)
+        int ladders = r.Ladders?.Count ?? 0;
+        Assert.Equal(ladders, m.Ladders?.Count ?? 0);
+        for (int i = 0; i < ladders; i++)
+        {
+            var l = r.Ladders![i]; var q = m.Ladders![i];
+            Assert.Equal(((double)l.At.X, (double)l.At.Y, (double)l.At.Z, l.TopZ, l.Facing.X, l.Facing.Y), (q.Foot.X, q.Foot.Y, q.Foot.Z, q.TopZ, q.FacingX, q.FacingY));
+        }
     }
 
     /// <summary>One <c>HrotBuildingPanels</c> per record of <c>ScenarioTerrain.BuildingsOf</c>, the same keys, and for EVERY record the flat runs rebuild it exactly (panel i = rank i, its openings run, every walkable's vertex and triangle runs);
@@ -390,5 +400,99 @@ public class TerrainPartGatherTests
         Assert.Empty(h.Gather());                                                                                       // a base house only: nothing (the export carries it)
         h.Terrain(Merged(Base(), new Vector2(60, 10)));                                                                 // a scenario with a wall, water, a bridge ... but no building
         Assert.Empty(Buildings(h.Gather()));
+    }
+
+    // ---- DD-045 (T-108): a building's ladders ----
+
+    /// <summary>
+    /// For a template with a ladder (the committed <c>ladder-house</c> and <c>ladder-tower</c>) the sent <c>Ladders</c> equal HROT's <c>BuildingRecord.Ladders</c> field for field (foot on the wall line at the floor it starts on, the top floor's z, the unit
+    /// facing); a house without one sends none. Mutation: <c>Ladders</c> left out of <c>Map</c> sends none and fails the count.
+    /// </summary>
+    [Theory]
+    [InlineData("ladder-house")]
+    [InlineData("ladder-tower")]
+    public void A_template_ladder_is_sent_with_the_building_field_for_field(string template)
+    {
+        using var h = new Stage();
+        var merged = WithBuildings(BaseWithHouse(), tunnel: false, dugout: false, houseTemplate: template);
+        h.Terrain(merged);
+        var records = ScenarioTerrain.BuildingsOf(merged);
+        var record = Assert.Single(records);
+        Assert.NotEmpty(record.Ladders!);
+        var m = Assert.Single(Buildings(h.Gather()));
+        AssertRebuilds(record, m);
+        Assert.Equal(record.Ladders!.Count, m.Ladders!.Count);
+        Assert.All(m.Ladders, l => Assert.True(l.TopZ > l.Foot.Z + 2.0, "a ladder rises over a storey at least"));
+        Assert.All(m.Ladders, l => Assert.InRange(Math.Sqrt(l.FacingX * l.FacingX + l.FacingY * l.FacingY), 0.999, 1.001));   // a unit facing
+
+        using var plain = new Stage();
+        plain.Terrain(WithBuildings(BaseWithHouse(), tunnel: false, dugout: false));
+        Assert.Empty(Assert.Single(Buildings(plain.Gather())).Ladders ?? []);
+    }
+
+    /// <summary>The diff sees a ladder: the same house whose ladder faces the other way is resent, alone, with the new facing. Mutation: a hash that ignores the ladders resends nothing.</summary>
+    [Fact]
+    public void A_change_of_only_a_ladder_resends_only_that_building()
+    {
+        using var h = new Stage();
+        var b = BaseWithHouse();
+        string hrot = typeof(TerrainPartGatherTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "HrotRoot").Value!;
+        string text = File.ReadAllText(Path.Combine(hrot, "assets", "buildings", "ladder-house.building.json"));
+        Assert.Contains("\"facing\": 180", text);
+        var turned = BuildingAssets().WithInlineTemplates(new Dictionary<string, string> { ["ladder-house"] = text.Replace("\"facing\": 180", "\"facing\": 0") });
+        h.Terrain(WithBuildings(b, tunnel: false, dugout: false, houseTemplate: "ladder-house"));
+        var was = Assert.Single(Buildings(h.Gather()));
+        h.Terrain(WithBuildings(b, tunnel: false, dugout: false, houseTemplate: "ladder-house", assets: turned));
+        var now = Assert.Single(Buildings(h.Gather()));
+        Assert.Equal(was.Key, now.Key);
+        Assert.True(Math.Abs(was.Ladders![0].FacingX) > 0.5f, "the house is turned 30 degrees: its facing is not along an axis");
+        Assert.Equal((-was.Ladders[0].FacingX, -was.Ladders[0].FacingY), (now.Ladders![0].FacingX, now.Ladders[0].FacingY));   // turned the other way
+        Assert.Equal(was.Panels.Select(p => (p.AX, p.AY, p.BX, p.BY)).ToArray(), now.Panels.Select(p => (p.AX, p.AY, p.BX, p.BY)).ToArray());
+    }
+
+    /// <summary>
+    /// The measured bound (DD-045 9): HROT's <c>BuildingRecords.All</c> over the base worlds of every committed terrain, and <c>BuildingsOf</c> of a world with every committed building template placed, have at most
+    /// <c>MaxLadders / 2</c> ladders per building (the measured maximum is 1; the bound is a power of two well over twice it).
+    /// </summary>
+    [Fact]
+    public void No_committed_building_has_more_than_half_the_ladder_bound()
+    {
+        string hrot = typeof(TerrainPartGatherTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "HrotRoot").Value!;
+        int max = 0;
+        foreach (string dir in Directory.GetDirectories(Path.Combine(hrot, "assets", "terrain")))
+        {
+            string definition = Path.Combine(dir, "terrain.json");
+            if (!File.Exists(definition))
+            {
+                continue;
+            }
+
+            var world = TerrainFolderWorld.ReadWorld(definition, TerrainFolderWorld.ReadDefinition(definition), Path.GetFileName(dir));
+            if (world is null)
+            {
+                continue;
+            }
+
+            foreach (var r in BuildingRecords.All(world))
+            {
+                max = Math.Max(max, r.Ladders?.Count ?? 0);
+            }
+        }
+
+        int templates = 0;
+        foreach (string file in Directory.GetFiles(Path.Combine(hrot, "assets", "buildings"), "*.building.json"))
+        {
+            string name = Path.GetFileName(file)[..^".building.json".Length];
+            foreach (var r in ScenarioTerrain.BuildingsOf(WithBuildings(BaseWithHouse(), tunnel: false, dugout: false, houseTemplate: name)))
+            {
+                max = Math.Max(max, r.Ladders?.Count ?? 0);
+            }
+
+            templates++;
+        }
+
+        Assert.True(templates >= 15, "the committed templates were found: " + templates);
+        Assert.True(max >= 1, "the ladder templates were seen");
+        Assert.True(max * 2 <= DpsTerrainOutbound.MaxLadders, $"the most ladders on one committed building is {max}; MaxLadders {DpsTerrainOutbound.MaxLadders} must stay at least twice that");
     }
 }

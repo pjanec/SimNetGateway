@@ -225,6 +225,40 @@ public class AmbienceWeatherGatherTests
         Assert.Equal(((byte)5, 900f, 7.5f, 0.85f), (g.CloudOctas, g.CloudBaseM, g.GroundTemperatureC, g.RelativeHumidity));
     }
 
+    /// <summary>
+    /// DD-045: the sea state is HROT's <c>WeatherConditions</c> wave height, period and direction as authored (compass degrees the waves come FROM, the wind's convention: no conversion); a calm sea is zeros; a change of any one alone
+    /// is a new row (a wave-only edit must reach a client), a held one is silent. Mutations: direction negated or offset by 180 fails the equality; a row key without the waves sends nothing for a wave-only edit.
+    /// </summary>
+    [Fact]
+    public void The_sea_state_is_HROTs_wave_height_period_and_direction_and_each_alone_is_a_change()
+    {
+        using var h = new Stage();
+        var w = WeatherConditions.Standard;
+        var e = h.Environment(8001, w);
+        var c = Assert.Single(h.GatherWeather().Of<HrotWeather>());
+        Assert.Equal((0f, 0f, 0f), WaveOf(c));   // calm: the default
+
+        w.WaveHeightM = 2.5f;
+        w.WavePeriodS = 7f;
+        w.WaveFromDeg = 300f;
+        h.World.SetComponent(e, w);
+        Assert.Equal((2.5f, 7f, 300f), WaveOf(Assert.Single(h.GatherWeather().Of<HrotWeather>())));
+        Assert.Empty(h.GatherWeather().All);
+
+        w.WaveFromDeg = 120f;
+        h.World.SetComponent(e, w);
+        Assert.Equal((2.5f, 7f, 120f), WaveOf(Assert.Single(h.GatherWeather().Of<HrotWeather>())));
+        w.WavePeriodS = 0f;   // "a period that suits the height" is the value 0: sent as authored
+        h.World.SetComponent(e, w);
+        Assert.Equal((2.5f, 0f, 120f), WaveOf(Assert.Single(h.GatherWeather().Of<HrotWeather>())));
+        w.WaveHeightM = 0f;
+        h.World.SetComponent(e, w);
+        Assert.Equal((0f, 0f, 120f), WaveOf(Assert.Single(h.GatherWeather().Of<HrotWeather>())));
+        Assert.Empty(h.GatherWeather().All);
+    }
+
+    private static (float Height, float Period, float From) WaveOf(HrotWeather w) => (w.WaveHeightM, w.WavePeriodS, w.WaveFromDeg);
+
     [Fact]
     public void Defaults_for_what_hrot_has_no_value_for_calm_wind_clear_sky_and_no_fog_visibility_without_a_fog_layer()
     {

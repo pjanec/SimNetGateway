@@ -72,6 +72,9 @@ public sealed class DpsWeatherOutbound : IGatewayModule
             CloudOctasAbove = m.CloudOctasAbove,
             DiurnalPhase = m.DiurnalPhase,
             ThermalWindSpeedMps = m.ThermalWindSpeedMps,
+            WaveHeightM = m.WaveHeightM,
+            WavePeriodS = m.WavePeriodS,
+            WaveFromDeg = m.WaveFromDeg,
         };
     }
 

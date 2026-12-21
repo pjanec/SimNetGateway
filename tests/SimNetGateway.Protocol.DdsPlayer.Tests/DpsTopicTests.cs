@@ -603,8 +603,40 @@ public class DpsTopicTests
         string idl = string.Concat(Directory.EnumerateFiles(AppContext.BaseDirectory, "DpsTopics.idl").Select(File.ReadAllText)).Replace("\r", "");
         int at = idl.IndexOf("struct Obstacle {", StringComparison.Ordinal);
         Assert.True(at >= 0);
-        Assert.Equal("@key int32 EntityId;\nfloat Length;\nfloat Width;\nfloat Height;", string.Join("\n", idl[(at + "struct Obstacle {".Length)..idl.IndexOf("};", at, StringComparison.Ordinal)].Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0)));
+        // the original four fields first and unmoved, DD-045's placed-ladder ends appended after them
+        Assert.Equal("@key int32 EntityId;\nfloat Length;\nfloat Width;\nfloat Height;\nboolean LadderLinked;\nSimNetGateway::Protocol::DdsPlayer::Vec3d LadderFoot;\nSimNetGateway::Protocol::DdsPlayer::Vec3d LadderTop;", string.Join("\n", idl[(at + "struct Obstacle {".Length)..idl.IndexOf("};", at, StringComparison.Ordinal)].Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0)));
         Assert.Contains("DPS_Obstacle", DpsProtocol.AllTopics);
+    }
+
+    /// <summary>DD-045: the crossing, a building's ladders, a placed ladder's ends and the sea state round-trip, sit AFTER every older field (R-133), and the new enum is in the producer's order.</summary>
+    [Fact]
+    public void The_DD045_crossing_ladder_and_wave_fields_round_trip_and_are_appended_after_the_old_ones()
+    {
+        var p = RoundTrip(new PersonState
+        {
+            EntityId = 5, HeldMarking = HeldMarking.HeldMarkingToy, LinkKind = TraversalKind.TraversalKindLadder,
+            LinkFrom = new Vec3d { X = 1, Y = 2, Z = 0 }, LinkTo = new Vec3d { X = 1, Y = 3.2, Z = 6 }, LinkStart = 12.25, LinkDuration = 9f,
+        }, "t108-person");
+        Assert.Equal((TraversalKind.TraversalKindLadder, 12.25, 9f, 3.2, 6.0), (p.LinkKind, p.LinkStart, p.LinkDuration, p.LinkTo.Y, p.LinkTo.Z));
+        Assert.Equal(HeldMarking.HeldMarkingToy, p.HeldMarking);
+        Assert.Equal(["LinkKind", "LinkFrom", "LinkTo", "LinkStart", "LinkDuration"], typeof(PersonState).GetFields().Select(f => f.Name).TakeLast(5).ToArray());
+        Assert.Equal("HeldMarking", typeof(PersonState).GetFields().Select(f => f.Name).SkipLast(5).Last());
+        Assert.Equal(["TraversalKindWalk", "TraversalKindJump", "TraversalKindClimb", "TraversalKindDoor", "TraversalKindFly", "TraversalKindLadder", "TraversalKindVault", "TraversalKindLift"], Enum.GetNames<TraversalKind>());
+
+        var b = RoundTrip(new BuildingPanels
+        {
+            Key = "range/L", Label = "L", Template = "ladder-house", Panels = [], Openings = [], Walkables = [], Vertices = [], Triangles = [],
+            Ladders = [new BuildingLadder { Foot = new Vec3d { X = 8, Y = 3, Z = 0 }, TopZ = 6f, FacingX = -1f, FacingY = 0f }],
+        }, "t108-building");
+        Assert.Equal((8.0, 3.0, 0.0, 6f, -1f, 0f), (b.Ladders[0].Foot.X, b.Ladders[0].Foot.Y, b.Ladders[0].Foot.Z, b.Ladders[0].TopZ, b.Ladders[0].FacingX, b.Ladders[0].FacingY));
+        Assert.Equal("Ladders", typeof(BuildingPanels).GetFields().Last().Name);
+        Assert.Equal("Triangles", typeof(BuildingPanels).GetFields().SkipLast(1).Last().Name);
+
+        var o = RoundTrip(new Obstacle { EntityId = 8301, Height = 7f, LadderLinked = true, LadderFoot = new Vec3d { X = 8.6, Y = 3, Z = 0 }, LadderTop = new Vec3d { X = 7.4, Y = 3, Z = 6 } }, "t108-obstacle");
+        Assert.Equal((true, 8.6, 7.4, 6.0), (o.LadderLinked, o.LadderFoot.X, o.LadderTop.X, o.LadderTop.Z));
+
+        var w = RoundTrip(new Weather { Id = 1, Outline = [], WaveHeightM = 2.5f, WavePeriodS = 7f, WaveFromDeg = 300f }, "t108-weather");
+        Assert.Equal((2.5f, 7f, 300f), (w.WaveHeightM, w.WavePeriodS, w.WaveFromDeg));
     }
 
     [Fact]

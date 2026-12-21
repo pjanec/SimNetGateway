@@ -919,6 +919,18 @@ module SimNetGateway {
                 BuildingWalkableKindRamp
             };
 
+            @bit_bound(8)
+            enum TraversalKind {
+                TraversalKindWalk,
+                TraversalKindJump,
+                TraversalKindClimb,
+                TraversalKindDoor,
+                TraversalKindFly,
+                TraversalKindLadder,
+                TraversalKindVault,
+                TraversalKindLift
+            };
+
         };
     };
 };

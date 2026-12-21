@@ -1,7 +1,9 @@
 using System.Numerics;
 using Fdp.Core;
+using Fdp.Toolkit.Navigation;
 using Fdp.Toolkit.Replication.Components;
 using Fdp.Toolkit.Terrain;
+using System.Reflection;
 using Hrot.Map.Common;
 using Hrot.UI.Common.Map3D;
 using SimNetGateway.Engine;
@@ -290,6 +292,134 @@ public class DeckGatherTests
         {
             gather.Begin();
             gather.Gather(h.World, wall, 8101, inbound);
+            gather.End(inbound);
+        }
+
+        Pass();
+        Assert.Equal(1, inbound.Drain(new Capture(), int.MaxValue));
+        for (int i = 0; i < 50; i++)
+        {
+            Pass();
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 300; i++)
+        {
+            Pass();
+        }
+
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0, inbound.Drain(new Capture(), int.MaxValue));
+        Assert.Equal(0L, bytes);
+    }
+
+    // ---- DD-045 (T-108): a PLACED LADDER's ends (HROT's LadderLinks.TryPlaced over the merged TerrainWorld) ----
+
+    private static string HrotRoot() => typeof(DeckGatherTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "HrotRoot").Value!;
+
+    /// <summary>Two houses on flat ground: <c>ladder-house</c> at (0, 0) (its east wall is at x = 8, a flat roof 6 m up that only a ladder reaches) and <c>house-2f</c> at (40, 0) (a blank second-storey east wall at x = 50: a ladder 3.2 m tall finds only the first floor behind a solid wall).</summary>
+    private static TerrainWorld LadderWorld(bool withLadderHouse = true)
+    {
+        string root = HrotRoot();
+        var assets = TerrainAssets.ForFolder(Path.Combine(root, "assets", "terrain", "solid-yard"), Path.Combine(root, "assets", "buildings"));
+        string ladderHouse = "{ \"type\": \"Feature\", \"properties\": { \"kind\": \"building\", \"template\": \"ladder-house\", \"label\": \"LH\", \"rotation\": 0 }, \"geometry\": { \"type\": \"Point\", \"coordinates\": [0, 0] } },";
+        string json = "{ \"type\": \"FeatureCollection\", \"hrot\": { \"schemaVersion\": 1, \"bounds\": [-40, -40, 100, 40], \"groundZ\": 0 }, \"features\": [ " + (withLadderHouse ? ladderHouse : "")
+            + " { \"type\": \"Feature\", \"properties\": { \"kind\": \"building\", \"template\": \"house-2f\", \"label\": \"H2\", \"rotation\": 0 }, \"geometry\": { \"type\": \"Point\", \"coordinates\": [40, 0] } } ] }";
+        return TerrainWorldParser.Parse(json, "ladders", assets);
+    }
+
+    private static TerrainWorld WithLadders(TerrainWorld world, params TerrainPlacedLadder[] ladders) =>
+        TerrainObstacles.With(world, Array.Empty<TerrainPrism>(), null, null, null, null, null, null, ladders);
+
+    private static HrotVec3 V(Vector3 v) => new(v.X, v.Y, v.Z);
+
+    /// <summary>
+    /// DD-045: a placed ladder against the ladder-house's east wall sends LadderLinked true with EXACTLY <c>LadderLinks.TryPlaced</c>'s foot and top (the roof, 6 m up); one against the blank wall of house-2f, and one too short to reach anything, send
+    /// false; an ordinary obstacle sends false and zeros; a world change that moves the result (the house gone) re-sends that ladder alone; a steady frame sends nothing. Mutations: the top replaced by the foot fails the exact equality; <c>LadderLinked</c> always true fails the
+    /// false rows; ends computed but not re-evaluated on a new world fails the re-send.
+    /// </summary>
+    [Fact]
+    public void A_placed_ladder_sends_HROTs_own_ends_when_linked_false_when_it_leans_on_nothing_and_resends_when_the_world_changes_the_answer()
+    {
+        using var h = new Stage();
+        float yawWest = MathF.PI;   // the climber faces west: toward the east wall from outside
+        var linked = h.Bridge(8301, TkbEntityTypes.Obstacle_Ladder, new Vector3(8f, 3f, 0f), yawWest, 0.5f, 0.6f, 7f, ObstacleKind.Ladder);
+        var blank = h.Bridge(8302, TkbEntityTypes.Obstacle_Ladder, new Vector3(50f, 6f, 0f), yawWest, 0.5f, 0.6f, 3.2f, ObstacleKind.Ladder);
+        var tooShort = h.Bridge(8303, TkbEntityTypes.Obstacle_Ladder, new Vector3(8f, 4f, 0f), yawWest, 0.5f, 0.6f, 2f, ObstacleKind.Ladder);
+        h.Bridge(8304, TkbEntityTypes.Obstacle_SandbagWall, new Vector3(20, 20, 0), 0f, 3f, 0.6f, 1.0f, ObstacleKind.Solid);
+        var placed = new[]
+        {
+            new TerrainPlacedLadder(new Vector3(8f, 3f, 0f), yawWest, 7f, linked),
+            new TerrainPlacedLadder(new Vector3(50f, 6f, 0f), yawWest, 3.2f, blank),
+            new TerrainPlacedLadder(new Vector3(8f, 4f, 0f), yawWest, 2f, tooShort),
+        };
+        var world = WithLadders(LadderWorld(), placed);
+        h.World.SetSingletonManaged(world);
+
+        // the fixture means what it says: HROT's own search finds the roof for the first, nothing for the other two
+        Assert.True(LadderLinks.TryPlaced(world, placed[0], out var foot, out var top));
+        Assert.True(top.Z - foot.Z > 5f, $"the roof: {foot} -> {top}");
+        Assert.False(LadderLinks.TryPlaced(world, placed[1], out _, out _));
+        Assert.False(LadderLinks.TryPlaced(world, placed[2], out _, out _));
+
+        var all = h.Gather();
+        var l = Assert.Single(all.Of<HrotObstacle>(), x => x.Id == 8301);
+        Assert.True(l.LadderLinked);
+        Assert.Equal((V(foot), V(top)), (l.LadderFoot, l.LadderTop));
+        Assert.Equal(7f, l.Height);   // its reach, as before
+        foreach (int id in new[] { 8302, 8303 })
+        {
+            var o = Assert.Single(all.Of<HrotObstacle>(), x => x.Id == id);
+            Assert.False(o.LadderLinked);
+        }
+
+        var ordinary = Assert.Single(all.Of<HrotObstacle>(), x => x.Id == 8304);
+        Assert.Equal((false, HrotVec3.Zero, HrotVec3.Zero), (ordinary.LadderLinked, ordinary.LadderFoot, ordinary.LadderTop));
+        Assert.Single(all.Of<HrotEntityState>(), st => st.Id == 8301);   // still an entity
+
+        for (int i = 0; i < 20; i++)
+        {
+            Assert.Empty(h.Gather().Of<HrotObstacle>());
+        }
+
+        // the same world again, or an equal re-bake that gives the same answers: nothing
+        h.World.SetSingletonManaged(WithLadders(LadderWorld(), placed));
+        Assert.Empty(h.Gather().Of<HrotObstacle>());
+
+        // the house is gone (collapsed, deleted by an edit): the ladder leans on nothing now - that one ladder is re-sent
+        var gone = WithLadders(LadderWorld(withLadderHouse: false), placed);
+        Assert.False(LadderLinks.TryPlaced(gone, placed[0], out _, out _));
+        h.World.SetSingletonManaged(gone);
+        var after = h.Gather().Of<HrotObstacle>();
+        var again = Assert.Single(after);
+        Assert.Equal((8301, false), (again.Id, again.LadderLinked));
+        Assert.Empty(h.Gather().Of<HrotObstacle>());
+    }
+
+    /// <summary>A ladder whose entity is not (yet) in the world's placed ladders - the bake has not committed - is "not linked" with zero ends, and is re-sent with its ends once a world that holds it arrives. A steady ladder allocates 0 B.</summary>
+    [Fact]
+    public void A_ladder_the_world_does_not_hold_yet_is_unlinked_until_the_bake_commits_and_a_steady_ladder_allocates_nothing()
+    {
+        using var h = new Stage();
+        var ladder = h.Bridge(8301, TkbEntityTypes.Obstacle_Ladder, new Vector3(8f, 3f, 0f), MathF.PI, 0.5f, 0.6f, 7f, ObstacleKind.Ladder);
+        h.World.SetSingletonManaged(LadderWorld());   // no PlacedLadders yet
+        var first = Assert.Single(h.Gather().Of<HrotObstacle>());
+        Assert.Equal((false, HrotVec3.Zero, HrotVec3.Zero), (first.LadderLinked, first.LadderFoot, first.LadderTop));
+
+        var placed = new TerrainPlacedLadder(new Vector3(8f, 3f, 0f), MathF.PI, 7f, ladder);
+        var world = WithLadders(LadderWorld(), placed);
+        h.World.SetSingletonManaged(world);
+        var baked = Assert.Single(h.Gather().Of<HrotObstacle>());
+        Assert.True(baked.LadderLinked);
+        Assert.True(LadderLinks.TryPlaced(world, placed, out var foot, out var top));
+        Assert.Equal((V(foot), V(top)), (baked.LadderFoot, baked.LadderTop));
+
+        var gather = new ObstacleGather();
+        var inbound = new InMemoryInbound(new SourceId(99), "obstacle");
+        void Pass()
+        {
+            gather.Begin();
+            gather.Gather(h.World, ladder, 8301, inbound);
             gather.End(inbound);
         }
 

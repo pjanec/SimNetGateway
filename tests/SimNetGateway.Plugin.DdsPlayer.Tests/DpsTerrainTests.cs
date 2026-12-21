@@ -92,7 +92,7 @@ public class DpsTerrainTests
     // ---- DD-044 (T-105): a scenario building's panels, openings, floors and stairs ----
 
     /// <summary>A building of <paramref name="panels"/> panels (every third has a door, every fifth also a window) and <paramref name="walkables"/> walkables of 4 vertices and 6 triangle indices each, in HROT's flat runs.</summary>
-    private static HrotBuildingPanels Building(string key, int panels, int walkables, float seed = 0f, string material = "brick", int extraWindows = 0)
+    private static HrotBuildingPanels Building(string key, int panels, int walkables, float seed = 0f, string material = "brick", int extraWindows = 0, int ladders = 0)
     {
         var ps = new List<HrotBuildingPanel>();
         var os = new List<HrotBuildingOpening>();
@@ -131,7 +131,13 @@ public class DpsTerrainTests
             ts.AddRange([0, 1, 2, 0, 2, 3]);
         }
 
-        return new HrotBuildingPanels(key, "H" + key, "house-2f", 1.5f, 2, ps, os, ws, vs, ts);
+        var ls = new List<HrotBuildingLadder>();
+        for (int l = 0; l < ladders; l++)
+        {
+            ls.Add(new HrotBuildingLadder(new HrotVec3(8 + l, 3 + l * 0.5, 1.5), 4.5f + l, -1f, 0f));
+        }
+
+        return new HrotBuildingPanels(key, "H" + key, "house-2f", 1.5f, 2, ps, os, ws, vs, ts, ls);
     }
 
     /// <summary>Rebuilds panels (with their openings) and walkables (with their vertices and triangles) out of the instances of one building, ordered by FirstPanel then by chunk number - the way a client joins them.</summary>
@@ -175,6 +181,11 @@ public class DpsTerrainTests
         var got = Rebuild(instances);
         Assert.Equal(want.Panels, got.Panels);
         Assert.Equal(want.Walkables, got.Walkables);
+        // DD-045: the ladders, field for field, on chunk 0 (or the one instance) only
+        var chunks = instances.OrderBy(c => c.Key, StringComparer.Ordinal).ToList();
+        var wantLadders = (input.Ladders ?? []).Select(l => (l.Foot.X, l.Foot.Y, l.Foot.Z, l.TopZ, l.FacingX, l.FacingY)).ToList();
+        Assert.Equal(wantLadders, chunks.SelectMany(c => c.Ladders ?? []).Select(l => (l.Foot.X, l.Foot.Y, l.Foot.Z, l.TopZ, l.FacingX, l.FacingY)).ToList());
+        Assert.All(chunks.Skip(1), c => Assert.Empty(c.Ladders ?? []));
     }
 
     private static string Stem(string key) => key.Contains('#') ? key[..key.IndexOf('#')] : key;
@@ -232,6 +243,34 @@ public class DpsTerrainTests
         Assert.True(watch.Until(w => w.Alive.Count == 0));
     }
 
+    /// <summary>
+    /// DD-045: a building's ladders arrive field for field on the one instance of a building that fits, and on chunk 0 ONLY (the others carry none) when the building is cut. Mutation: ladders put on every chunk fails the
+    /// "others carry none" rows; ladders left out of Chunk fails the equality.
+    /// </summary>
+    [Fact]
+    public void A_buildings_ladders_arrive_field_for_field_and_a_chunked_building_carries_them_on_chunk_0_only()
+    {
+        uint domain = Watch.NewDomain();
+        using var watch = new Watch.Watch<D.BuildingPanels>(domain, "station-1", b => b.Key);
+        using var rig = new Rig(domain);
+        var one = Building("range/L", 6, 2, ladders: 2);
+        rig.Send(one);
+        Assert.True(watch.Until(w => w.Alive.TryGetValue("range/L", out var b) && b.Ladders is { Count: 2 }));
+        AssertRebuilt(one, watch.Alive.Values);
+        Assert.Equal((8.0, 3.0, 1.5, 4.5f, -1f, 0f), (watch.Alive["range/L"].Ladders[0].Foot.X, watch.Alive["range/L"].Ladders[0].Foot.Y, watch.Alive["range/L"].Ladders[0].Foot.Z, watch.Alive["range/L"].Ladders[0].TopZ, watch.Alive["range/L"].Ladders[0].FacingX, watch.Alive["range/L"].Ladders[0].FacingY));
+
+        var big = Building("range/Big", DpsTerrainOutbound.MaxPanels * 2 + 17, 3, ladders: 3);
+        rig.Send(big);
+        Assert.True(watch.Until(w => w.Alive.Keys.Count(k => k.StartsWith("range/Big#", StringComparison.Ordinal)) == 3));
+        var chunks = watch.Alive.Where(kv => kv.Key.StartsWith("range/Big#", StringComparison.Ordinal)).Select(kv => kv.Value).ToList();
+        Assert.Equal(3, watch.Alive["range/Big#0"].Ladders.Count);
+        AssertRebuilt(big, chunks);
+
+        var tooMany = Building("range/Many", 3, 1, ladders: DpsTerrainOutbound.MaxLadders + 5);
+        var sent = DpsTerrainOutbound.Chunk(tooMany);
+        Assert.Equal(DpsTerrainOutbound.MaxLadders, Assert.Single(sent).Ladders.Count);   // the bound holds (none exists in the content, see DD-045 9)
+    }
+
     [Fact]
     public void An_update_with_fewer_chunks_disposes_the_surplus_ones_and_one_instance_and_chunks_replace_each_other_cleanly()
     {
@@ -273,8 +312,8 @@ public class DpsTerrainTests
             return (int)attr.GetType().GetProperties().First(pr => pr.PropertyType == typeof(int)).GetValue(attr)!;
         }
 
-        Assert.Equal((DpsTerrainOutbound.MaxPanels, DpsTerrainOutbound.MaxOpenings, DpsTerrainOutbound.MaxWalkables, DpsTerrainOutbound.MaxVertices, DpsTerrainOutbound.MaxTriangles),
-            (Bound(nameof(D.BuildingPanels.Panels)), Bound(nameof(D.BuildingPanels.Openings)), Bound(nameof(D.BuildingPanels.Walkables)), Bound(nameof(D.BuildingPanels.Vertices)), Bound(nameof(D.BuildingPanels.Triangles))));
+        Assert.Equal((DpsTerrainOutbound.MaxPanels, DpsTerrainOutbound.MaxOpenings, DpsTerrainOutbound.MaxWalkables, DpsTerrainOutbound.MaxVertices, DpsTerrainOutbound.MaxTriangles, DpsTerrainOutbound.MaxLadders),
+            (Bound(nameof(D.BuildingPanels.Panels)), Bound(nameof(D.BuildingPanels.Openings)), Bound(nameof(D.BuildingPanels.Walkables)), Bound(nameof(D.BuildingPanels.Vertices)), Bound(nameof(D.BuildingPanels.Triangles)), Bound(nameof(D.BuildingPanels.Ladders))));
     }
 
     /// <summary>Content that cannot be sent whole is REPORTED (never silently dropped) and the rest of the building still arrives: a walkable over the vertex bound, and a panel with more openings than the bound.</summary>
