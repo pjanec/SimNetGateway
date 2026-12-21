@@ -434,6 +434,8 @@ public enum HrotTraversalKind : byte
     Ladder,
     Vault,
     Lift,
+    /// <summary>DD-045 section 10: over a boat's side into the water (crouched).</summary>
+    OverSide,
 }
 
 /// <summary>
@@ -459,7 +461,7 @@ public readonly record struct HrotPersonDetail(
     HrotSeatPose SeatPose = HrotSeatPose.Unknown, HrotCarryRole CarryRole = HrotCarryRole.None, int CarryOther = 0, int Partner = 0, double StanceChangedAt = 0.0, float StanceSeconds = 0f,
     int LookTargetId = 0, HrotStance StanceFrom = HrotStance.Unknown, HrotHeldLook HeldLook = HrotHeldLook.Rifle, HrotHeldLook SlungLook = HrotHeldLook.Rifle,
     HrotHeldMarking HeldMarking = HrotHeldMarking.None, HrotTraversalKind LinkKind = HrotTraversalKind.Walk, HrotVec3 LinkFrom = default, HrotVec3 LinkTo = default,
-    double LinkStart = 0.0, float LinkDuration = 0f) : IHrotToGatewayMessage
+    double LinkStart = 0.0, float LinkDuration = 0f, bool Swimming = false) : IHrotToGatewayMessage
 {
     /// <summary><see cref="SeatIndex"/> of a person who is not in a vehicle seat.</summary>
     public const byte NoSeat = 255;

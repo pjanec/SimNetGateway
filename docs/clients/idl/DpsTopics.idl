@@ -157,6 +157,7 @@ module SimNetGateway {
                 SimNetGateway::Protocol::DdsPlayer::Vec3d LinkTo;
                 double LinkStart;
                 float LinkDuration;
+                boolean Swimming;
             };
 
             @topic

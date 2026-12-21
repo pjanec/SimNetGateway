@@ -414,4 +414,44 @@ public class PersonDetailGatherTests
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         Assert.True(allocated == 0L, $"a steady crossing gather allocated {allocated} B in 200 calls");
     }
+
+    /// <summary>DD-045 s10: a man with an OverSide crossing sends LinkKind OverSide at its start (HROT's name, not the Walk fallback).</summary>
+    [Fact]
+    public void An_over_the_side_crossing_is_sent_as_OverSide()
+    {
+        using var h = Live();
+        var e = Soldier(h, 2001);
+        Single(Gather(h, 1.0), 2001);
+        h.World.AddComponent(e, Crossing(TraversalKind.OverSide, 0f, 1.5f, new Vector3(5, 5, 1), new Vector3(6, 5, 0)));
+        var d = Single(Gather(h, 2.0), 2001);
+        Assert.Equal((HrotTraversalKind.OverSide, 1.5f), (d.LinkKind, d.LinkDuration));
+    }
+
+    /// <summary>DD-045 s10: Swimming 0 -> 1 -> 0 is exactly two changes, nothing in between over many frames, 0 B steady.</summary>
+    [Fact]
+    public void Swimming_is_sent_on_change_only_and_a_steady_swimmer_allocates_nothing()
+    {
+        using var h = Live();
+        var e = Soldier(h, 2001);
+        h.World.AddComponent(e, new StanceIntent { TargetStance = StanceId.Standing });
+        h.World.AddComponent(e, new StanceStatus { CurrentStance = StanceId.Standing, Phase = StanceTransitionPhase.Idle });
+        Assert.False(Single(Gather(h, 1.0), 2001).Swimming);
+        for (int i = 0; i < 30; i++) Assert.Empty(Gather(h, 1.1 + i * 0.1));
+        h.World.SetComponent(e, new StanceStatus { CurrentStance = StanceId.Standing, Phase = StanceTransitionPhase.Idle, Swimming = 1 });
+        Assert.True(Single(Gather(h, 10.0), 2001).Swimming);
+        for (int i = 0; i < 100; i++) Assert.Empty(Gather(h, 10.1 + i * 0.1));
+        h.World.SetComponent(e, new StanceStatus { CurrentStance = StanceId.Standing, Phase = StanceTransitionPhase.Idle, Swimming = 0 });
+        Assert.False(Single(Gather(h, 30.0), 2001).Swimming);
+        Assert.Empty(Gather(h, 31.0));
+
+        h.World.SetComponent(e, new StanceStatus { CurrentStance = StanceId.Standing, Phase = StanceTransitionPhase.Idle, Swimming = 1 });
+        var gather = new PersonDetailGather();
+        Assert.True(gather.TryGather(h.World, h.TestTkb, e, 2001, 40.0, out var first));
+        Assert.True(first.Swimming);
+        for (int i = 0; i < 50; i++) gather.TryGather(h.World, h.TestTkb, e, 2001, 40.0 + i, out _);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 200; i++) gather.TryGather(h.World, h.TestTkb, e, 2001, 100.0 + i, out _);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(allocated == 0L, $"a steady swimmer gather allocated {allocated} B");
+    }
 }

@@ -191,3 +191,9 @@ surface, no weapon; 0.5 - 1.2 m he wades on the bed, nothing new on the wire), a
 | **P-6** | `PersonState.Swimming` (bool, appended) = HROT's `StanceStatus.Swimming`, sent on change; the client draws a swimmer with his HEAD at the entity's z (the water surface) |
 | **P-7** | `TraversalKind.OverSide` appended to the pivot and DPS crossing kinds (mirror by name, R-178 P-1); drawn as a man going over a boat's side into the water (crouched, down 1.5 s) |
 
+
+### 10.1 As-built (T-109)
+
+- **P-7** `HrotTraversalKind.OverSide` and DPS `TraversalKind.TraversalKindOverSide` (= 8) appended; the by-name mirror carries it (before, HROT's `OverSide` fell back to Walk). Rails: `PivotEnumTests` pair (every HROT member maps to its name), `DpsRoundFlameTests` member-for-member mirror, `PersonDetailGatherTests.An_over_the_side_crossing_is_sent_as_OverSide`, `DpsRoundFourTests` (it crosses).
+- **P-6** `HrotPersonDetail.Swimming` (optional, last) = `StanceStatus.Swimming != 0`, read in `PersonDetailGather.Read` from the `StanceStatus` component it already reads for the stance (absent component = false); DPS `PersonState.Swimming` last; `DpsOutbound` copies it and `PersonDue` includes it. No deviation. Rails: `PersonDetailGatherTests.Swimming_is_sent_on_change_only_...` (0 -> 1 -> 0 = two changes, nothing over 130 frames, 0 B), `DpsRoundFourTests.Swimming_crosses_and_alone_is_a_change`, `DpsTopicTests` (append order). IDL refreshed.
+- **Mutations red-proved:** flag not copied in the gather; flag missing from the change check; `OverSide` missing from the pivot enum.

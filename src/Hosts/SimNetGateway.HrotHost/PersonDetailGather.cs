@@ -141,6 +141,8 @@ internal sealed class PersonDetailGather
             }
         }
 
+        bool swimming = world.HasComponent<StanceStatus>(e) && world.GetComponentRO<StanceStatus>(e).Swimming != 0;   // DD-045 s10: HROT's walker step writes it
+
         var held = HrotHeldItem.None;
         byte mount = 0;
         if (world.HasComponent<WeaponPosture>(e))
@@ -283,7 +285,7 @@ internal sealed class PersonDetailGather
 
         return new HrotPersonDetail(id, target, progress, held, mount, lookTarget, hasLook, headYaw, gesture, action, actionTarget, actionState, started, seatVehicle,
             seatRole, carry, burning, fear, anger, mode, carriage.SeatIndex, carriage.SeatExposed, carriage.SeatPose, carriage.Role, carriage.Other, carriage.Partner,
-            stanceStart, stanceSeconds, lookTargetId, stanceFrom, heldLook, slungLook, marking, linkKind, linkFrom, linkTo, linkStart, linkDuration);
+            stanceStart, stanceSeconds, lookTargetId, stanceFrom, heldLook, slungLook, marking, linkKind, linkFrom, linkTo, linkStart, linkDuration, swimming);
     }
 
     // HROT's look enums by NAME, so a member HROT appends or reorders is never silently mislabelled (an unknown one falls back to the rifle / none)

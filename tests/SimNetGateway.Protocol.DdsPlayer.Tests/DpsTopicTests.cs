@@ -619,9 +619,10 @@ public class DpsTopicTests
         }, "t108-person");
         Assert.Equal((TraversalKind.TraversalKindLadder, 12.25, 9f, 3.2, 6.0), (p.LinkKind, p.LinkStart, p.LinkDuration, p.LinkTo.Y, p.LinkTo.Z));
         Assert.Equal(HeldMarking.HeldMarkingToy, p.HeldMarking);
-        Assert.Equal(["LinkKind", "LinkFrom", "LinkTo", "LinkStart", "LinkDuration"], typeof(PersonState).GetFields().Select(f => f.Name).TakeLast(5).ToArray());
-        Assert.Equal("HeldMarking", typeof(PersonState).GetFields().Select(f => f.Name).SkipLast(5).Last());
-        Assert.Equal(["TraversalKindWalk", "TraversalKindJump", "TraversalKindClimb", "TraversalKindDoor", "TraversalKindFly", "TraversalKindLadder", "TraversalKindVault", "TraversalKindLift"], Enum.GetNames<TraversalKind>());
+        Assert.Equal("Swimming", typeof(PersonState).GetFields().Last().Name);   // section 10 appended
+        Assert.Equal(["LinkKind", "LinkFrom", "LinkTo", "LinkStart", "LinkDuration"], typeof(PersonState).GetFields().Select(f => f.Name).SkipLast(1).TakeLast(5).ToArray());
+        Assert.Equal("HeldMarking", typeof(PersonState).GetFields().Select(f => f.Name).SkipLast(6).Last());
+        Assert.Equal(["TraversalKindWalk", "TraversalKindJump", "TraversalKindClimb", "TraversalKindDoor", "TraversalKindFly", "TraversalKindLadder", "TraversalKindVault", "TraversalKindLift", "TraversalKindOverSide"], Enum.GetNames<TraversalKind>());
 
         var b = RoundTrip(new BuildingPanels
         {

@@ -359,5 +359,5 @@ public enum BuildingWalkableKind : byte { BuildingWalkableKindUnknown = 0, Build
 /// <summary>What a man is crossing (DD-045): the producer's <c>TraversalKind</c>. Walk = no crossing. Climb = over a trench's lip, Ladder = up or down a ladder; the others are appendable and not sent for a man today. Appendable.</summary>
 public enum TraversalKind : byte
 {
-    TraversalKindWalk = 0, TraversalKindJump, TraversalKindClimb, TraversalKindDoor, TraversalKindFly, TraversalKindLadder, TraversalKindVault, TraversalKindLift,
+    TraversalKindWalk = 0, TraversalKindJump, TraversalKindClimb, TraversalKindDoor, TraversalKindFly, TraversalKindLadder, TraversalKindVault, TraversalKindLift, TraversalKindOverSide,
 }

@@ -209,6 +209,8 @@ public partial struct PersonState
     public double LinkStart;
     /// <summary>The crossing's length in seconds; 0 while <see cref="LinkKind"/> is Walk.</summary>
     public float LinkDuration;
+    /// <summary>DD-045 section 10: he is swimming (deeper than 1.2 m): draw a swimmer with the HEAD at the entity's z, which is the water surface (the waves included); his speed tells swimming from treading water; no weapon. Sent on change only.</summary>
+    public bool Swimming;
 }
 
 /// <summary>

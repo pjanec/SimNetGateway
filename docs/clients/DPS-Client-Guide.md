@@ -423,7 +423,7 @@ HROT lets a man cross a trench's lip or climb a ladder over TIME (a `LinkTravers
 
 | Field | Meaning |
 | --- | --- |
-| `LinkKind` | `TraversalKindWalk` = no crossing (zeros below). `TraversalKindClimb` = over a trench's lip (up out of it or down into it). `TraversalKindLadder` = up or down a ladder. The enum also names Jump, Door, Fly, Vault, Lift (HROT's list); the gateway sends only Climb and Ladder for a man today - **treat any other kind as "do not animate a crossing"**, never guess a clip |
+| `LinkKind` | `TraversalKindWalk` = no crossing (zeros below). `TraversalKindClimb` = over a trench's lip (up out of it or down into it). `TraversalKindLadder` = up or down a ladder. `TraversalKindOverSide` = over a boat's side into the water (crouched, about 1.5 s down; `LinkFrom` at the rail, `LinkTo` in the water): a low vault over the gunwale, then the swim below. The enum also names Jump, Door, Fly, Vault, Lift (HROT's list); the gateway sends only Climb and Ladder for a man today - **treat any other kind as "do not animate a crossing"**, never guess a clip |
 | `LinkFrom`, `LinkTo` | where his feet start and end, in the simulation frame (X east, Y north, Z up). **A climb:** the near and the far side of the lip. **A ladder:** its two STAND POINTS - the lower one 0.6 m out from the wall on the lower floor, the higher one 0.6 m in over the roof edge or on the floor reached; going DOWN the ladder `LinkFrom` is the higher one |
 | `LinkStart` | simulation time the crossing began (HROT's now minus its elapsed seconds). Between two samples it may differ by float rounding - **take the first one you receive for a crossing** and do not treat a change of it as a new crossing |
 | `LinkDuration` | its length in seconds, from HROT's profile: **a climb out 2.5 s, a climb in 1.0 s; a ladder 1 s to mount + the rise at 0.5 m/s + 1 s to dismount** |
@@ -433,6 +433,10 @@ HROT lets a man cross a trench's lip or climb a ladder over TIME (a `LinkTravers
 - **HROT's path** (`LinkTraversals.At`, so you can lay the clip on it): *a climb out (`To.Z > From.Z`)* he RISES over the first 70% of the time close to the wall (a quarter of the way across), then rolls over onto the ground; *a climb in* he slides across and down together, falling faster at the end; *a ladder* he steps from `LinkFrom` to the rung line (35% of the way from the LOWER stand point to the higher one) during the first second, goes straight up (or down) the rungs, and steps off to `LinkTo` during the last second.
 - **How to draw it.** *Ladder:* **upright, facing the rungs** - he faces from the LOWER stand point toward the HIGHER one on the ground plane (the same whether he climbs or descends: he descends facing the ladder, so a descent plays the climbing clip reversed); play a climbing clip with its cycle matched to the rungs of the ladder you draw (below). *Climb:* **LOW** - HROT's profile keeps him crouched (and unable to fire) for the whole crossing: a mantle clip over the lip (out) or a slide-in (in), whatever his `Stance` says. ⛔ **Never guess a clip from the change of his height** - use the kind; a man on a steep slope is `Walk`.
 - A man killed on a ladder or at the lip: HROT ends the crossing, `LinkKind` becomes Walk and `Injury` says what he is; his fall is his ordinary state.
+
+### Swimming: `PersonState.Swimming`
+
+`Swimming` (bool, the last field of `PersonState`; HROT's `StanceStatus.Swimming`, 1 while he swims - deeper than 1.2 m; between 0.5 and 1.2 m he wades on the bed and nothing is sent). Sent on change only. **Draw a swimmer with his HEAD at the entity's z**: his position is on the water's surface, waves included (the surface is `still level + WaveAt`, below), so the body hangs below it. His speed tells swimming from treading water (a stroke clip above a small speed, a tread clip below). **No weapon** is shown or fired while he swims.
 
 ### Ladders on a building: `BuildingPanels.Ladders`
 

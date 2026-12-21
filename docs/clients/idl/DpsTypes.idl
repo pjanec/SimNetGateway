@@ -928,7 +928,8 @@ module SimNetGateway {
                 TraversalKindFly,
                 TraversalKindLadder,
                 TraversalKindVault,
-                TraversalKindLift
+                TraversalKindLift,
+                TraversalKindOverSide
             };
 
         };

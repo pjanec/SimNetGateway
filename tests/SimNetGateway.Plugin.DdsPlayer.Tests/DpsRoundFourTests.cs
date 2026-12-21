@@ -154,6 +154,28 @@ public class DpsRoundFourTests
         Assert.Equal((0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), (end.LinkFrom.X, end.LinkFrom.Y, end.LinkFrom.Z, end.LinkTo.X, end.LinkTo.Y, end.LinkTo.Z, end.LinkStart));
     }
 
+    /// <summary>DD-045 s10: Swimming crosses to the station and alone is a change that is sent (and goes back).</summary>
+    [Fact]
+    public void Swimming_crosses_and_alone_is_a_change()
+    {
+        uint domain = Watch.NewDomain();
+        using var people = new Watch.Watch<D.PersonState>(domain, "station-1", p => p.EntityId.ToString());
+        using var rig = new Rig(domain);
+        rig.Send(Man(1201, 12.0));
+        rig.Send(Detail(1201));
+        int sent = rig.Transport.PersonState.Written;
+        rig.Send(Detail(1201) with { Swimming = true });
+        Assert.Equal(sent + 1, rig.Transport.PersonState.Written);
+        Assert.True(people.Until(w => w.Alive.TryGetValue("1201", out var p) && p.Swimming));
+        rig.Send(Detail(1201) with { Swimming = true });
+        Assert.Equal(sent + 1, rig.Transport.PersonState.Written);
+        rig.Send(Detail(1201));
+        Assert.Equal(sent + 2, rig.Transport.PersonState.Written);
+        Assert.True(people.Until(w => !w.Alive["1201"].Swimming));
+        rig.Send(Detail(1201) with { LinkKind = HrotTraversalKind.OverSide, LinkFrom = new HrotVec3(1, 1, 1), LinkTo = new HrotVec3(2, 1, 0), LinkStart = 12.0, LinkDuration = 1.5f });
+        Assert.True(people.Until(w => w.Alive["1201"].LinkKind == D.TraversalKind.TraversalKindOverSide));
+    }
+
     [Fact]
     public void The_spool_and_the_opening_motion_cross_as_start_target_and_duration()
     {
