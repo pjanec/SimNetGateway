@@ -170,7 +170,7 @@ internal sealed class BuildingDamageGather
             foreach (var e in _breachQuery)
             {
                 ref readonly var d = ref world.GetComponentRO<BuildingDamage>(e);
-                if ((uint)d.Building >= (uint)groups)
+                if (d.FrameId != 0 || (uint)d.Building >= (uint)groups)   // HROT CE-3609: a MOVING building's record (Building 0, the template's own panels) is not the world's - HROT's own table skips it the same way (DD-046)
                 {
                     continue;
                 }

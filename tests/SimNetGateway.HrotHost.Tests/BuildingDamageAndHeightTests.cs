@@ -221,6 +221,25 @@ public class BuildingDamageAndHeightTests
     }
 
     [Fact]
+    public void A_moving_buildings_breach_is_never_sent_as_damage_of_a_world_building()
+    {
+        // HROT CE-3609 slice 2: a breach of a vehicle's layout says Building 0 + FrameId = the vehicle; its panels are the template's, not the world's (DD-046)
+        using var h = new Stage();
+        var frame = h.Breaches(0, new WallBreach(h.Panel(0, 1), 1f, 2f, 0f, 2f, BreachKind.Hole), new WallBreach(h.Panel(0, 2), 1f, 2f, 0f, 2f, BreachKind.Passage));
+        h.World.GetComponentRW<BuildingDamage>(frame).FrameId = 4711;
+        h.World.GetComponentRW<BuildingDamage>(frame).Collapsed = 1;
+
+        Assert.Empty(h.Gather().Of<HrotBuildingDamage>());
+
+        // the world's own building 0 is still sent, and the frame record adds nothing to it
+        h.Breaches(0, new WallBreach(h.Panel(0, 3), 5f, 6f, 0f, 2f, BreachKind.Hole));
+        var sent = Assert.Single(h.Gather(2.0).Of<HrotBuildingDamage>());
+        Assert.Equal("range/H1", sent.Building);
+        Assert.False(sent.Collapsed);
+        Assert.Equal([h.Expect(new WallBreach(h.Panel(0, 3), 5f, 6f, 0f, 2f, BreachKind.Hole))], sent.Breaches);
+    }
+
+    [Fact]
     public void Several_damage_entities_of_one_building_are_merged_and_other_buildings_stay_apart()
     {
         using var h = new Stage();
