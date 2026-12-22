@@ -10,7 +10,8 @@ namespace SimNetGateway.HrotHost;
 /// <c>TerrainWorld.Doors</c> lists every door with its <c>Initial</c> state. The gather builds a key to door-index map ONCE per terrain (a world boundary or another terrain starts it again) and keeps ONE BYTE per door: the state last sent, initialised
 /// to the door's <c>Initial</c> (= "the client has it from the terrain"). Each gather compares the live <c>DoorState</c> of every door entity with that byte and writes a <see cref="HrotDoorState"/> only on a difference, then remembers it - so a door
 /// still in its initial state is never sent, one that returns to it is sent once, and a steady gather sends nothing. The door entity is cached per door (by entity, checked by index and generation), so a steady gather reads no string and allocates
-/// nothing; the key is read from the entity only when it is first seen. Doors are NOT entity rows (T-073 removed them for cost). A door whose entity is not (yet) there sends nothing. Main thread only.
+/// nothing; the key is read from the entity only when it is first seen. DD-046: a moving building's door (key <c>frame/&lt;vehicle&gt;/&lt;index&gt;</c>, not in the terrain) has no terrain initial state the client could know, so its
+/// state is sent when first seen and then on change. Doors are NOT entity rows (T-073 removed them for cost). A door whose entity is not (yet) there sends nothing. Main thread only.
 /// </summary>
 internal sealed class DoorGather
 {
@@ -18,6 +19,8 @@ internal sealed class DoorGather
     private TerrainWorld? _terrain;
     private EntityQuery? _query;
     private readonly Dictionary<string, int> _index = new(StringComparer.Ordinal);
+    private readonly List<string> _frameKeys = new();   // the keys of the moving buildings' doors, in slot order after the terrain's
+    private const byte Never = byte.MaxValue;
     private byte[] _sent = [];
     private Entity[] _entityOf = [];   // per door: the entity last seen carrying its key
     private int[] _slotOf = new int[256];   // per entity index: door index + 1 (0 = unknown)
@@ -32,6 +35,7 @@ internal sealed class DoorGather
         _terrain = null;
         _query = null;
         _index.Clear();
+        _frameKeys.Clear();
         _sent = [];
         _entityOf = [];
         Array.Clear(_slotOf);
@@ -39,7 +43,7 @@ internal sealed class DoorGather
 
     public void Gather(EntityRepository world, InMemoryInbound inbound, double simTime)
     {
-        if (!world.HasSingletonManaged<TerrainWorld>() || world.GetSingletonManaged<TerrainWorld>() is not { } terrain || terrain.Doors.Count == 0)
+        if (!world.HasSingletonManaged<TerrainWorld>() || world.GetSingletonManaged<TerrainWorld>() is not { } terrain)
         {
             return;
         }
@@ -76,7 +80,8 @@ internal sealed class DoorGather
             {
                 _sent[slot] = (byte)live;
                 Sent++;
-                inbound.Enqueue(new HrotDoorState(terrain.Doors[slot].Key, PivotEnum<HrotDoorStateKind>.Of(live), simTime));
+                string key = slot < terrain.Doors.Count ? terrain.Doors[slot].Key : _frameKeys[slot - terrain.Doors.Count];
+                inbound.Enqueue(new HrotDoorState(key, PivotEnum<HrotDoorStateKind>.Of(live), simTime));
             }
         }
     }
@@ -87,6 +92,7 @@ internal sealed class DoorGather
         _terrain = terrain;
         _query = null;
         _index.Clear();
+        _frameKeys.Clear();
         int n = terrain.Doors.Count;
         _sent = new byte[n];
         _entityOf = new Entity[n];
@@ -100,9 +106,20 @@ internal sealed class DoorGather
 
     private int Resolve(EntityRepository world, Entity e)
     {
-        if (!_index.TryGetValue(world.GetComponent<TerrainObjectKey>(e).Key, out int slot))
+        string key = world.GetComponent<TerrainObjectKey>(e).Key;
+        if (!_index.TryGetValue(key, out int slot))
         {
-            return -1;
+            if (!FrameDoors.TryParse(key, out _, out _))
+            {
+                return -1;
+            }
+
+            slot = _sent.Length;
+            Array.Resize(ref _sent, slot + 1);
+            Array.Resize(ref _entityOf, slot + 1);
+            _sent[slot] = Never;
+            _index[key] = slot;
+            _frameKeys.Add(key);
         }
 
         _entityOf[slot] = e;

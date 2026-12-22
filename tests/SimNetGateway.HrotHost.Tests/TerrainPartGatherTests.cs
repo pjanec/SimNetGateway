@@ -322,6 +322,25 @@ public class TerrainPartGatherTests
         Assert.DoesNotContain(buildings, b => b.Label == "B" || b.Key.EndsWith("/B", StringComparison.Ordinal));          // the base terrain's house is the export's
     }
 
+    /// <summary>DD-046: a terrain or scenario building has no merged piece; its openings carry HROT's <c>DoorIndex</c> as HROT gives it.</summary>
+    [Fact]
+    public void A_world_building_has_no_merged_piece_and_HROTs_door_index()
+    {
+        using var h = new Stage();
+        var merged = WithBuildings(BaseWithHouse());
+        h.Terrain(merged);
+        var buildings = Buildings(h.Gather());
+        var records = ScenarioTerrain.BuildingsOf(merged);
+        Assert.NotEmpty(buildings);
+        foreach (var b in buildings)
+        {
+            var r = records.Single(x => x.Key == b.Key);
+            Assert.All(b.Panels, p => Assert.False(p.Merged));
+            Assert.All(b.Walkables, w => Assert.False(w.Merged));
+            Assert.Equal(r.Panels.SelectMany(p => p.Openings).Select(o => o.DoorIndex), b.Openings.Select(o => o.DoorIndex));
+        }
+    }
+
     [Fact]
     public void A_gather_of_the_same_world_sends_nothing_and_an_equal_new_world_resends_no_building_and_a_steady_gather_allocates_0_B()
     {

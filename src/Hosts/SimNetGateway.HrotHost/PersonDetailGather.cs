@@ -11,6 +11,7 @@ using Fdp.Toolkit.Creatures;
 using Fdp.Toolkit.Navigation;
 using Fdp.Toolkit.Perception.Look;
 using Fdp.Toolkit.Replication.Components;
+using Fdp.Toolkit.Terrain;
 using Fdp.Toolkit.Tkb.Domain;
 using Hrot.Look.People;
 using Hrot.UI.Common.Map3D;
@@ -52,6 +53,7 @@ internal sealed class PersonDetailGather
         Ensure<PersonCarrier>(world);
         Ensure<WeaponSystemParams>(world);
         Ensure<LinkTraversal>(world);   // DD-045: a man on a crossing (a climb, a ladder)
+        Ensure<Aboard>(world);   // DD-046: a man standing in a moving building
     }
 
     private static void Ensure<T>(EntityRepository world)
@@ -77,13 +79,29 @@ internal sealed class PersonDetailGather
     private static HrotPersonDetail Normalized(in HrotPersonDetail sent, in HrotPersonDetail now)
     {
         bool headFlip = Math.Abs(sent.HeadYaw) >= HeadOffRadians != Math.Abs(now.HeadYaw) >= HeadOffRadians;
+        bool sameAboard = SameAboard(in sent, in now);
         return now with
         {
+            AboardLocal = sameAboard ? sent.AboardLocal : now.AboardLocal,   // DD-046: below HROT's own send threshold the place aboard has not changed
+            AboardYaw = sameAboard ? sent.AboardYaw : now.AboardYaw,
             StanceProgress = sent.StanceProgress,
             HeadYaw = headFlip ? now.HeadYaw : sent.HeadYaw,
             LookTarget = now.LookTargetId != 0 ? sent.LookTarget : now.LookTarget,
             LinkStart = sent.LinkStart,   // DD-045: drifts by float rounding as Elapsed grows; the kind, ends and duration decide
         };
+    }
+
+    /// <summary>HROT's own rule for a man aboard (its <c>dtAboard</c> egress): the same vehicle, moved by at most 5 cm and turned by at most 2 degrees. On a node that moves him himself his place changes by float noise.</summary>
+    private static bool SameAboard(in HrotPersonDetail a, in HrotPersonDetail b)
+    {
+        if (a.AboardVehicle != b.AboardVehicle)
+        {
+            return false;
+        }
+
+        double dx = a.AboardLocal.X - b.AboardLocal.X, dy = a.AboardLocal.Y - b.AboardLocal.Y, dz = a.AboardLocal.Z - b.AboardLocal.Z;
+        const float move = Hrot.Map.Common.Replication.Egress.EntityAboardEgressTranslator.MoveM, turn = Hrot.Map.Common.Replication.Egress.EntityAboardEgressTranslator.TurnRad;
+        return dx * dx + dy * dy + dz * dz <= move * move && MathF.Abs(MathF.IEEERemainder(a.AboardYaw - b.AboardYaw, 2f * MathF.PI)) <= turn;
     }
 
     /// <summary>True when the person's detail differs from the last one sent (or none was sent); <paramref name="detail"/> is then the new one.</summary>
@@ -283,9 +301,24 @@ internal sealed class PersonDetailGather
             }
         }
 
+        // DD-046: a man standing in a moving building - HROT's Aboard (the vehicle's network id and his place in its frame); not aboard is 0 and zeros
+        int aboardVehicle = 0;
+        var aboardLocal = HrotVec3.Zero;
+        float aboardYaw = 0f;
+        if (world.HasComponent<Aboard>(e))
+        {
+            var aboard = world.GetComponentRO<Aboard>(e);
+            if (aboard.Frame.NetworkId != 0)
+            {
+                aboardVehicle = aboard.Frame.NetworkId;
+                aboardLocal = new HrotVec3(aboard.Local.X, aboard.Local.Y, aboard.Local.Z);
+                aboardYaw = aboard.LocalYaw;
+            }
+        }
+
         return new HrotPersonDetail(id, target, progress, held, mount, lookTarget, hasLook, headYaw, gesture, action, actionTarget, actionState, started, seatVehicle,
             seatRole, carry, burning, fear, anger, mode, carriage.SeatIndex, carriage.SeatExposed, carriage.SeatPose, carriage.Role, carriage.Other, carriage.Partner,
-            stanceStart, stanceSeconds, lookTargetId, stanceFrom, heldLook, slungLook, marking, linkKind, linkFrom, linkTo, linkStart, linkDuration, swimming);
+            stanceStart, stanceSeconds, lookTargetId, stanceFrom, heldLook, slungLook, marking, linkKind, linkFrom, linkTo, linkStart, linkDuration, swimming, aboardVehicle, aboardLocal, aboardYaw);
     }
 
     // HROT's look enums by NAME, so a member HROT appends or reorders is never silently mislabelled (an unknown one falls back to the rifle / none)

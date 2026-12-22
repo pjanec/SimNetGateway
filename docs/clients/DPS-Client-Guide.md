@@ -480,6 +480,20 @@ wave = sum * shoal
 
 Scenarios to watch it with (HROT `scenarios/demos/traversal/`): `lt-trench-climb-out`, `lt-trench-jump-in` (trench edge), `lt-ladder-roof` (the `ladder-house` template's ladder), `lt-placed-ladder` and `lt-ladder-removed` (a placed ladder, then its wall or ladder gone), `lt-tower-lookout`, `lt-tunnel-shaft-exit`.
 
+## Moving buildings: vehicles with insides (DD-046, T-110)
+
+A landing craft, a bus, a ship or a C-130 can carry a BUILDING in its own frame: men walk in it, its walls stop rounds and can be breached. Your vehicle model draws the hull; you draw only what the model does not.
+
+| You get | From | What to do |
+|---|---|---|
+| the vehicle's layout | `VehicleLook.Layout` (empty = none) is the key of a `BuildingPanels` sample `<terrain>/frame/<template>` (`Label` `frame/<template>`), one per template however many vehicles carry it; `#k` chunks as for any building | attach the layout UNDER the vehicle actor: all coordinates are in the vehicle's frame (x forward, z up from the vehicle's origin, metres) |
+| what NOT to draw | `BuildingPanel.Merged`, `BuildingWalkable.Merged` | a merged wall, floor or roof IS the hull: skip it (keep it for collision or cut-outs if you like; a merged wall still says where the vehicle's own openings are). `Merged` is false for every terrain building |
+| doors | `BuildingOpening.DoorIndex` (-1 = none; `DoorKey` is empty in a layout) | the live door is the `DoorState` keyed `frame/<vehicle EntityId>/<DoorIndex>`; it is sent when the gateway first sees the door and on change. (In a terrain building use `DoorKey` and ignore `DoorIndex`) |
+| a man standing in it | `PersonState.AboardVehicleId` (0 = not aboard), `AboardLocal`, `AboardYaw` | draw him at the vehicle's pose x `AboardLocal`, heading = vehicle heading + `AboardYaw` (counter-clockwise from the vehicle's +X). One smoothing: he does not drift on a bobbing deck. `EntityState` still carries his world pose, for a client without the layout. A new sample comes on a move of more than 5 cm or a turn of more than 2 degrees. A man SEATED is `SeatVehicleId`, not this |
+| a breach of its wall | `BuildingDamage` keyed `frame/<vehicle EntityId>`, `Panel` = the layout's panel index (with `FirstPanel`) | cut the hole into that panel under the vehicle actor. `Centre` and `Normal` are in the vehicle's frame (`Blast` is a world point). No collapse, fire or windows. Disposed when the record or the vehicle goes |
+
+The camera inside a hull (cut-away, back faces) is yours. The reference client keeps the layouts, the people and the vehicle looks (`DpsWorld.LayoutOf`, `AboardPositionOf`).
+
 ## Devices: the view through a device, its HUD and the lasers (DD-037, T-088)
 
 HROT simulates the devices a soldier carries or mans (binoculars, a laser rangefinder, a laser target designator, a remote weapon station ...). Each is a network entity with a brain of its own; the trainee looks through one, clicks its HUD and the device answers. **The client never runs device logic**: it draws what it is sent, hit-tests the hit zones it is sent and answers with element presses. Design: [DD-037](../design/DD-037-Dps-Devices-Hud-And-Lasers.md).

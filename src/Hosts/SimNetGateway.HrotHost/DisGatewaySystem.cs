@@ -77,7 +77,7 @@ public sealed class DisGatewaySystem : IEcsModuleSystem, Fdp.Interfaces.IReplayR
         PlayerSeats = stations;
         _seatArray = stations;
         PlayerStation = stations[0];
-        _adapter = new EcsHrotAdapter(services, config);
+        _adapter = new EcsHrotAdapter(services, config, log);
         _allowZeroOrigin = config.Hrot.AllowZeroOrigin;
         _poser = new ReplicaPoser(_allowZeroOrigin);
         _gatherPeriod = 1.0 / Math.Max(0.1, config.Hrot.SampleRateHz);

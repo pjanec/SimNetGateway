@@ -77,9 +77,7 @@ public sealed class DpsWorld : IDisposable
         _frame.GaitMode = D.Gait.GaitRun;   // the new enumeration and the old byte (0 = run) both say run
         _leave = new DdsWriter<D.Leave>(_participant);
         _view = new DdsWriter<D.GizmoView>(_participant);
-        Count<D.PersonState>(DpsProtocol.PersonState);
         Count<D.Appearance>(DpsProtocol.Appearance);
-        Count<D.VehicleLook>(DpsProtocol.VehicleLook);
         Count<D.Fire>(DpsProtocol.Fire, f =>
         {
             if (Slot is { UnitId: > 0 } slot && f.ShooterId == slot.UnitId)
@@ -223,6 +221,15 @@ public sealed class DpsWorld : IDisposable
     /// <summary>The damage of the buildings by their terrain object label.</summary>
     public Dictionary<string, D.BuildingDamage> BuildingDamage { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The persons by entity id (a man aboard a moving building carries <c>AboardVehicleId</c>, DD-046).</summary>
+    public Dictionary<int, D.PersonState> People { get; } = new();
+
+    /// <summary>The vehicles' looks by entity id (<c>Layout</c> names a moving building's layout, DD-046).</summary>
+    public Dictionary<int, D.VehicleLook> VehicleLooks { get; } = new();
+
+    /// <summary>The building records by key: the scenario's buildings and the layouts of moving buildings (<c>.../frame/&lt;template&gt;</c>, DD-046).</summary>
+    public Dictionary<string, D.BuildingPanels> Buildings { get; } = new(StringComparer.Ordinal);
+
     /// <summary>The craters of the ground cells by cell ("cellX,cellY").</summary>
     public Dictionary<string, D.GroundDamage> GroundDamage { get; } = new(StringComparer.Ordinal);
 
@@ -280,6 +287,9 @@ public sealed class DpsWorld : IDisposable
 
     private void SubscribeRoundTwo()
     {
+        Keep(DpsProtocol.PersonState, People, (D.PersonState p) => p.EntityId);
+        Keep(DpsProtocol.VehicleLook, VehicleLooks, (D.VehicleLook v) => v.EntityId);
+        Keep(DpsProtocol.BuildingPanels, Buildings, (D.BuildingPanels b) => b.Key ?? string.Empty);
         Keep(DpsProtocol.PersonAim, Aims, (D.PersonAim a) => a.EntityId);
         Keep(DpsProtocol.Round, Rounds, (D.Round r) => r.EntityId);
         Keep(DpsProtocol.MunitionLook, MunitionLooks, (D.MunitionLook l) => l.MunitionTypeId);
@@ -360,6 +370,38 @@ public sealed class DpsWorld : IDisposable
     /// <summary>The use prompt of the own unit, or null.</summary>
     public string? UsePrompt() => Own is { } own ? DpsHud.UsePrompt(own) : null;
 
+
+    /// <summary>
+    /// DD-046: the layout of a vehicle as this client received it - the chunks of its <c>Layout</c> key in the order of their first panel; empty when the vehicle has none or it has not arrived.
+    /// </summary>
+    public IReadOnlyList<D.BuildingPanels> LayoutOf(int vehicleId)
+    {
+        if (!VehicleLooks.TryGetValue(vehicleId, out var look) || string.IsNullOrEmpty(look.Layout))
+        {
+            return [];
+        }
+
+        string stem = look.Layout + "#";
+        return [.. Buildings.Where(b => b.Key == look.Layout || b.Key.StartsWith(stem, StringComparison.Ordinal)).Select(b => b.Value).OrderBy(b => b.FirstPanel)];
+    }
+
+    /// <summary>
+    /// DD-046: where a man aboard stands at client time <paramref name="now"/>: the vehicle's dead-reckoned position plus <c>AboardLocal</c> turned by the vehicle's orientation. Null when he is not aboard or the vehicle is not known
+    /// (then his own <c>EntityState</c> pose is the answer).
+    /// </summary>
+    public D.Vec3d? AboardPositionOf(int personId, double now)
+    {
+        if (!People.TryGetValue(personId, out var person) || person.AboardVehicleId == 0 || !Entities.TryGetValue(person.AboardVehicleId, out var vehicle) || vehicle.State is not { } state)
+        {
+            return null;
+        }
+
+        var q = state.Orientation;
+        var local = person.AboardLocal;
+        var turned = System.Numerics.Vector3.Transform(new System.Numerics.Vector3((float)local.X, (float)local.Y, (float)local.Z), new System.Numerics.Quaternion((float)q.X, (float)q.Y, (float)q.Z, (float)q.W));
+        var at = vehicle.PositionAt(now);
+        return new D.Vec3d { X = at.X + turned.X, Y = at.Y + turned.Y, Z = at.Z + turned.Z };
+    }
 
     /// <summary>
     /// The point a person aims at, at client time <paramref name="now"/> (DD-020 3.2): with an aim target the target's chest (its dead-reckoned position 1 m up, the

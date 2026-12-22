@@ -278,14 +278,14 @@ public sealed class DpsTerrainOutbound : IGatewayModule
                 c.Panels.Add(new D.BuildingPanel
                 {
                     AX = p.AX, AY = p.AY, BX = p.BX, BY = p.BY, Base = p.Base, Top = p.Top, Thickness = p.Thickness, Storey = p.Storey,
-                    Material = Truncate(p.Material, 32), OpeningsFirst = c.Openings.Count, OpeningsCount = take,
+                    Material = Truncate(p.Material, 32), OpeningsFirst = c.Openings.Count, OpeningsCount = take, Merged = p.Merged,
                 });
                 for (int o = 0; o < take; o++)
                 {
                     var op = m.Openings[p.OpeningsFirst + o];
                     c.Openings.Add(new D.BuildingOpening
                     {
-                        Kind = (D.BuildingOpeningKind)(byte)op.Kind, At = op.At, Width = op.Width, Sill = op.Sill, Head = op.Head, Glazed = op.Glazed, DoorKey = Truncate(op.DoorKey, MaxKey),
+                        Kind = (D.BuildingOpeningKind)(byte)op.Kind, At = op.At, Width = op.Width, Sill = op.Sill, Head = op.Head, Glazed = op.Glazed, DoorKey = Truncate(op.DoorKey, MaxKey), DoorIndex = op.DoorIndex,
                     });
                 }
 
@@ -309,7 +309,7 @@ public sealed class DpsTerrainOutbound : IGatewayModule
 
                 c.Walkables.Add(new D.BuildingWalkable
                 {
-                    Kind = (D.BuildingWalkableKind)(byte)w.Kind, VerticesFirst = c.Vertices.Count, VerticesCount = w.VerticesCount, TrianglesFirst = c.Triangles.Count, TrianglesCount = w.TrianglesCount,
+                    Kind = (D.BuildingWalkableKind)(byte)w.Kind, VerticesFirst = c.Vertices.Count, VerticesCount = w.VerticesCount, TrianglesFirst = c.Triangles.Count, TrianglesCount = w.TrianglesCount, Merged = w.Merged,
                 });
                 for (int v = 0; v < w.VerticesCount; v++)
                 {

@@ -229,7 +229,9 @@ public class BuildingDamageAndHeightTests
         h.World.GetComponentRW<BuildingDamage>(frame).FrameId = 4711;
         h.World.GetComponentRW<BuildingDamage>(frame).Collapsed = 1;
 
-        Assert.Empty(h.Gather().Of<HrotBuildingDamage>());
+        var aboard = Assert.Single(h.Gather().Of<HrotBuildingDamage>());   // DD-046: the vehicle's own instance, nothing under a world building
+        Assert.Equal("frame/4711", aboard.Building);
+        Assert.False(aboard.Collapsed);
 
         // the world's own building 0 is still sent, and the frame record adds nothing to it
         h.Breaches(0, new WallBreach(h.Panel(0, 3), 5f, 6f, 0f, 2f, BreachKind.Hole));

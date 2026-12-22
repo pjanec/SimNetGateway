@@ -357,6 +357,9 @@ public sealed class DpsOutbound : IGatewayModule
             LinkStart = d.LinkStart,
             LinkDuration = d.LinkDuration,
             Swimming = d.Swimming,
+            AboardVehicleId = d.AboardVehicle,   // DD-046
+            AboardLocal = V3d(d.AboardLocal),
+            AboardYaw = d.AboardYaw,
         };
         if (b.HasSentPerson && !PersonDue(b, in person))
         {
@@ -381,7 +384,8 @@ public sealed class DpsOutbound : IGatewayModule
             || p.Burning != o.Burning || p.Fear != o.Fear || p.Anger != o.Anger || p.CivilianMode != o.CivilianMode
             || p.HeldLook != o.HeldLook || p.SlungLook != o.SlungLook || p.HeldMarking != o.HeldMarking
             || p.LinkKind != o.LinkKind || p.LinkFrom.X != o.LinkFrom.X || p.LinkFrom.Y != o.LinkFrom.Y || p.LinkFrom.Z != o.LinkFrom.Z   // DD-045: never the start (it drifts by float rounding)
-            || p.LinkTo.X != o.LinkTo.X || p.LinkTo.Y != o.LinkTo.Y || p.LinkTo.Z != o.LinkTo.Z || p.LinkDuration != o.LinkDuration || p.Swimming != o.Swimming;
+            || p.LinkTo.X != o.LinkTo.X || p.LinkTo.Y != o.LinkTo.Y || p.LinkTo.Z != o.LinkTo.Z || p.LinkDuration != o.LinkDuration || p.Swimming != o.Swimming
+            || p.AboardVehicleId != o.AboardVehicleId || p.AboardLocal.X != o.AboardLocal.X || p.AboardLocal.Y != o.AboardLocal.Y || p.AboardLocal.Z != o.AboardLocal.Z || p.AboardYaw != o.AboardYaw;   // DD-046
     }
 
     // ---- aim and look intent (DD-020 3.2) -----------------------------------------------------------------------------
@@ -477,6 +481,7 @@ public sealed class DpsOutbound : IGatewayModule
             RotorChangedAt = double.IsFinite(m.RotorChangedAt) ? m.RotorChangedAt : 0.0,
             RotorSpoolSeconds = float.IsFinite(m.RotorSpoolSeconds) ? Math.Max(0f, m.RotorSpoolSeconds) : 0f,
             Openings = [.. m.Openings.Take(16).Select(o => OpeningOf(o, crew, motions))],
+            Layout = m.Layout.Length > DpsTerrainOutbound.MaxKey ? m.Layout[..DpsTerrainOutbound.MaxKey] : m.Layout,   // DD-046
         };
         _ports.VehicleLook.Send(new DpsItem<D.VehicleLook>(look));
     }

@@ -15,6 +15,7 @@ namespace SimNetGateway.HrotHost;
 /// <para>DD-030: HROT's own record of WHEN and WHERE FROM travels with what it stamps (<c>MadeAt</c> and the blast point per breach, <c>HitAt</c> per window, <c>CollapsedAt</c>) - copied, the
 /// gateway stamps nothing. <see cref="SavedBuildingDamage"/> unites the shapes but holds no stamps, so a parallel <see cref="Stamps"/> per building follows the same union rules: a breach two
 /// damage entities both hold keeps the later time, a window keeps the stamp of the entry with more hits, the collapse time is the latest.</para>
+/// <para>DD-046: a MOVING building's record (<c>BuildingDamage.FrameId</c>) is keyed <c>frame/&lt;vehicle id&gt;</c>, never under a world building (T-111).</para>
 /// <para>A steady frame (nothing changed) allocates nothing: the per-building scratch (<see cref="Slot"/>) and the keys are kept and reused, the union is compared with what was sent field by field,
 /// and a message is built only when something differs (T-074).</para>
 /// </summary>
@@ -87,6 +88,10 @@ internal sealed class BuildingDamageGather
     private TerrainWorld? _keysFor;
     private Slot?[] _byGroup = [];
     private bool _fireRegistered;
+    private readonly FrameLayoutGather? _layouts;
+    private readonly Dictionary<int, Slot> _frameSlots = new();   // DD-046: moving buildings' slots by the vehicle's network id (also in _slots under frame/<id>)
+
+    public BuildingDamageGather(FrameLayoutGather? layouts = null) => _layouts = layouts;
 
     public void Clear() => _sent.Clear();
 
@@ -170,7 +175,13 @@ internal sealed class BuildingDamageGather
             foreach (var e in _breachQuery)
             {
                 ref readonly var d = ref world.GetComponentRO<BuildingDamage>(e);
-                if (d.FrameId != 0 || (uint)d.Building >= (uint)groups)   // HROT CE-3609: a MOVING building's record (Building 0, the template's own panels) is not the world's - HROT's own table skips it the same way (DD-046)
+                if (d.FrameId != 0)   // HROT CE-3609: a MOVING building's record (Building 0, the template's own panels) is not the world's - HROT's own table skips it the same way (DD-046)
+                {
+                    AddFrame(world, in d);
+                    continue;
+                }
+
+                if ((uint)d.Building >= (uint)groups)
                 {
                     continue;
                 }
@@ -229,6 +240,50 @@ internal sealed class BuildingDamageGather
                     AddWindows(Of(w.Building), in w, terrain, w.Building);
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// DD-046 (D-7): a vehicle's breaches, keyed <c>frame/&lt;id&gt;</c>. The panel is the layout's rank; the centre and outward normal are HROT's own rules on the template's local world, so in the VEHICLE's frame
+    /// (zero while the gateway does not know the vehicle's template). HROT keeps no collapse, fire or window for a frame. A record whose vehicle was here and is gone is not reported, so its instance is disposed.
+    /// </summary>
+    private void AddFrame(EntityRepository world, in BuildingDamage d)
+    {
+        if (_layouts?.Gone(d.FrameId) == true)
+        {
+            return;
+        }
+
+        if (!_frameSlots.TryGetValue(d.FrameId, out var slot))
+        {
+            string key = BuildingDamageSystem.FrameKeyOf(d.FrameId);
+            _slots[key] = slot = new Slot(key);
+            _frameSlots[d.FrameId] = slot;
+        }
+
+        slot.Touched = true;
+        var local = _layouts?.LocalOf(d.FrameId);
+        for (int i = 0; i < d.Count && i < BuildingDamage.Capacity; i++)
+        {
+            var b = d.Get(i);
+            var within = b;
+            Vector3 centre = default;
+            Vector2 normal = default;
+            if (local is not null)
+            {
+                if ((uint)b.Panel >= (uint)local.Panels.Count)
+                {
+                    continue;
+                }
+
+                within = b with { Panel = BuildingPanelIndex.ToLocal(local, b.Panel) };
+                centre = WallGroups.BreachCentre(local, in b);
+                normal = WallGroups.OutwardNormal(local, b.Panel);
+            }
+
+            var origin = d.OriginOf(i);
+            slot.Saved.AddDistinct(within, origin.Cause, origin.ExplosiveKg);
+            slot.Stamps.AddBreach(within, origin.At.Seconds, origin.Blast, origin.Actor, centre, normal);
         }
     }
 

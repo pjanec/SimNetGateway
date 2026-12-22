@@ -211,6 +211,12 @@ public partial struct PersonState
     public float LinkDuration;
     /// <summary>DD-045 section 10: he is swimming (deeper than 1.2 m): draw a swimmer with the HEAD at the entity's z, which is the water surface (the waves included); his speed tells swimming from treading water; no weapon. Sent on change only.</summary>
     public bool Swimming;
+    /// <summary>DD-046: the network id of the vehicle he stands in (walks and fights in its layout; NOT a seat, see <see cref="SeatVehicleId"/>); 0 = not aboard. Draw him at the vehicle's pose times <see cref="AboardLocal"/>; <see cref="EntityState"/> keeps his world pose for a client that does not know layouts. Sent when the simulation's record changes (a move of more than 5 cm or 2 degrees). Appended (T-110).</summary>
+    public int AboardVehicleId;
+    /// <summary>His place in the vehicle's frame, metres (x forward, z up from the vehicle's origin); zero when not aboard. Appended (T-110).</summary>
+    public Vec3d AboardLocal;
+    /// <summary>His heading in the vehicle's frame, radians counter-clockwise from the vehicle's +X; 0 when not aboard. Appended (T-110).</summary>
+    public float AboardYaw;
 }
 
 /// <summary>
@@ -351,6 +357,8 @@ public partial struct VehicleLook
     public bool Airborne;
     /// <summary>What a bridge-laying vehicle does with its span (DD-035): carrying it, laying it out, recovering it; NoSpan for every other vehicle and for an engineer whose span is laid (the laid span is the <see cref="Deck"/>). Appended (T-083).</summary>
     public BridgeLayer BridgeLayer;
+    /// <summary>DD-046: the key of the <see cref="BuildingPanels"/> sample that is this vehicle's layout (a moving building; <c>&lt;terrain&gt;/frame/&lt;template&gt;</c>, coordinates in the vehicle's frame: x forward, z up from the vehicle's origin); empty = none. Appended (T-110).</summary>
+    [MaxLength(96)] public string Layout;
 }
 
 /// <summary>
@@ -2408,6 +2416,8 @@ public partial struct BuildingPanel
     public int Storey;
     [MaxLength(32)] public string Material;
     public int OpeningsFirst, OpeningsCount;
+    /// <summary>DD-046: in a vehicle's layout, this wall IS the vehicle's hull: the vehicle's own model draws it, a client must NOT (its openings still say where the vehicle's own are). False for a terrain building. Appended (T-110).</summary>
+    public bool Merged;
 }
 
 /// <summary>
@@ -2422,6 +2432,8 @@ public partial struct BuildingOpening
     public float At, Width, Sill, Head;
     public bool Glazed;
     [MaxLength(96)] public string DoorKey;
+    /// <summary>DD-046: -1 none. In a vehicle's layout, a door's index in the layout: <see cref="DoorKey"/> is then empty and the live door is the <see cref="DoorState"/> keyed <c>frame/&lt;vehicle EntityId&gt;/&lt;DoorIndex&gt;</c>. In a terrain building the simulation gives its own door number here: use <see cref="DoorKey"/> and ignore it. Appended (T-110).</summary>
+    public int DoorIndex;
 }
 
 /// <summary>
@@ -2433,6 +2445,8 @@ public partial struct BuildingWalkable
 {
     public BuildingWalkableKind Kind;
     public int VerticesFirst, VerticesCount, TrianglesFirst, TrianglesCount;
+    /// <summary>DD-046: in a vehicle's layout, this floor or roof IS the vehicle's hull: the vehicle's own model draws it, a client must NOT (a man still stands on it). False for a terrain building. Appended (T-110).</summary>
+    public bool Merged;
 }
 
 /// <summary>

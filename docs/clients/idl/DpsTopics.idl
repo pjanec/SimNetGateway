@@ -158,6 +158,9 @@ module SimNetGateway {
                 double LinkStart;
                 float LinkDuration;
                 boolean Swimming;
+                int32 AboardVehicleId;
+                SimNetGateway::Protocol::DdsPlayer::Vec3d AboardLocal;
+                float AboardYaw;
             };
 
             @topic
@@ -243,6 +246,7 @@ module SimNetGateway {
                 float RotorSpoolSeconds;
                 boolean Airborne;
                 SimNetGateway::Protocol::DdsPlayer::BridgeLayer BridgeLayer;
+                string<96> Layout;
             };
 
             @topic
@@ -1499,6 +1503,7 @@ module SimNetGateway {
                 string<32> Material;
                 int32 OpeningsFirst;
                 int32 OpeningsCount;
+                boolean Merged;
             };
 
             @appendable
@@ -1510,6 +1515,7 @@ module SimNetGateway {
                 float Head;
                 boolean Glazed;
                 string<96> DoorKey;
+                int32 DoorIndex;
             };
 
             @appendable
@@ -1519,6 +1525,7 @@ module SimNetGateway {
                 int32 VerticesCount;
                 int32 TrianglesFirst;
                 int32 TrianglesCount;
+                boolean Merged;
             };
 
             @appendable

@@ -461,7 +461,7 @@ public readonly record struct HrotPersonDetail(
     HrotSeatPose SeatPose = HrotSeatPose.Unknown, HrotCarryRole CarryRole = HrotCarryRole.None, int CarryOther = 0, int Partner = 0, double StanceChangedAt = 0.0, float StanceSeconds = 0f,
     int LookTargetId = 0, HrotStance StanceFrom = HrotStance.Unknown, HrotHeldLook HeldLook = HrotHeldLook.Rifle, HrotHeldLook SlungLook = HrotHeldLook.Rifle,
     HrotHeldMarking HeldMarking = HrotHeldMarking.None, HrotTraversalKind LinkKind = HrotTraversalKind.Walk, HrotVec3 LinkFrom = default, HrotVec3 LinkTo = default,
-    double LinkStart = 0.0, float LinkDuration = 0f, bool Swimming = false) : IHrotToGatewayMessage
+    double LinkStart = 0.0, float LinkDuration = 0f, bool Swimming = false, int AboardVehicle = 0, HrotVec3 AboardLocal = default, float AboardYaw = 0f) : IHrotToGatewayMessage
 {
     /// <summary><see cref="SeatIndex"/> of a person who is not in a vehicle seat.</summary>
     public const byte NoSeat = 255;
@@ -509,7 +509,7 @@ public readonly record struct HrotVehicleLook(
     int Id, HrotKillKind Destruction, bool TurretThrown, bool Burning, bool Smoking, uint Lights, IReadOnlyList<(byte Part, byte State)> Parts,
     IReadOnlyList<(byte Opening, float Progress)> Openings, float RotorSpeed = 0f, IReadOnlyList<byte>? CrewExposed = null, bool FlailActive = false,
     float RotorTarget = 0f, float RotorFrom = 0f, double RotorChangedAt = 0.0, float RotorSpoolSeconds = 0f, IReadOnlyList<HrotOpeningMotion>? OpeningMotions = null,
-    bool Airborne = false, HrotBridgeLayer BridgeLayer = HrotBridgeLayer.NoSpan) : IHrotToGatewayMessage;
+    bool Airborne = false, HrotBridgeLayer BridgeLayer = HrotBridgeLayer.NoSpan, string Layout = "") : IHrotToGatewayMessage;
 
 /// <summary>One opening's timed motion (DD-020 3.2): it moves at a constant rate to <paramref name="Target"/> (1 open, 0 closed) from the other end, starting at sim time <paramref name="ChangedAt"/> and taking <paramref name="Seconds"/> for the whole way (0 = instant).</summary>
 public readonly record struct HrotOpeningMotion(byte Opening, float Target, double ChangedAt, float Seconds);
@@ -981,14 +981,14 @@ public readonly record struct HrotHeightPatchRemoved(string PatchId) : IHrotToGa
 
 /// <summary>One wall panel of a building (DD-044, T-105): HROT's <c>PanelRecord</c>. Its rank is its index in <see cref="HrotBuildingPanels.Panels"/> (the damage wire's panel number); its openings are the run
 /// <see cref="OpeningsFirst"/> .. +<see cref="OpeningsCount"/> of <see cref="HrotBuildingPanels.Openings"/>.</summary>
-public readonly record struct HrotBuildingPanel(float AX, float AY, float BX, float BY, float Base, float Top, float Thickness, int Storey, string Material, int OpeningsFirst, int OpeningsCount);
+public readonly record struct HrotBuildingPanel(float AX, float AY, float BX, float BY, float Base, float Top, float Thickness, int Storey, string Material, int OpeningsFirst, int OpeningsCount, bool Merged = false);
 
 /// <summary>One opening of a panel (DD-044, T-105): HROT's <c>OpeningRecord</c>; its index within its panel's run is the wire's <c>WindowDamage.Opening</c>. <paramref name="DoorKey"/> is the <c>DoorState</c> key (empty: none).</summary>
-public readonly record struct HrotBuildingOpening(HrotOpeningKind Kind, float At, float Width, float Sill, float Head, bool Glazed, string DoorKey);
+public readonly record struct HrotBuildingOpening(HrotOpeningKind Kind, float At, float Width, float Sill, float Head, bool Glazed, string DoorKey, int DoorIndex = -1);
 
 /// <summary>One walkable of a building (DD-044, T-105): HROT's <c>WalkableRecord</c> - its vertices are the run <see cref="VerticesFirst"/> .. +<see cref="VerticesCount"/> of <see cref="HrotBuildingPanels.Vertices"/> (world frame), its
 /// triangle indices the run <see cref="TrianglesFirst"/> .. +<see cref="TrianglesCount"/> of <see cref="HrotBuildingPanels.Triangles"/>, each index relative to the walkable's own vertex run.</summary>
-public readonly record struct HrotBuildingWalkable(HrotWalkableKind Kind, int VerticesFirst, int VerticesCount, int TrianglesFirst, int TrianglesCount);
+public readonly record struct HrotBuildingWalkable(HrotWalkableKind Kind, int VerticesFirst, int VerticesCount, int TrianglesFirst, int TrianglesCount, bool Merged = false);
 
 /// <summary>
 /// One building the scenario (or the base terrain's placed features) adds, as a client builds it (DD-044, T-105): HROT's <c>BuildingRecord</c> from <c>ScenarioTerrain.BuildingsOf</c>, as flat runs. <paramref name="Key"/> is the

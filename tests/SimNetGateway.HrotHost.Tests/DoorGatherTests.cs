@@ -209,6 +209,26 @@ public class DoorGatherTests
         Assert.Equal(0, inbound.Drain(new Capture(), int.MaxValue));
     }
 
+    /// <summary>DD-046: a vehicle's doors beside the terrain's: each under its own key, stated when first seen, restated for a new terrain object; a re-created door entity of the same key keeps its remembered state.</summary>
+    [Fact]
+    public void A_vehicles_doors_beside_the_terrains_keep_their_own_keys_and_states()
+    {
+        using var h = Range();
+        var a = h.Door("frame/2001/0", TerrainDoorState.Closed);
+        h.Door("frame/2002/1", TerrainDoorState.Open);
+        h.Door("frame/notanumber/1", TerrainDoorState.Open);
+        Assert.Equal([("frame/2001/0", HrotDoorStateKind.Closed), ("frame/2002/1", HrotDoorStateKind.Open)], h.Gather().Select(d => (d.Key, d.State)).OrderBy(d => d.Key, StringComparer.Ordinal));
+        h.Set("range/H1/d2", TerrainDoorState.Open);
+        Assert.Equal("range/H1/d2", Assert.Single(h.Gather()).Key);
+
+        h.World.DestroyEntity(a);
+        h.Steps(2);
+        h.Door("frame/2001/0", TerrainDoorState.Closed);
+        Assert.Empty(h.Gather());   // the same door, the same state
+        h.World.SetSingletonManaged(new TerrainWorld { Name = "range2", Doors = [new TerrainDoorDef { Key = "range/H1/d1", Initial = TerrainDoorState.Closed }] });
+        Assert.Equal(["frame/2001/0", "frame/2002/1"], h.Gather().Select(d => d.Key).Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public void A_door_whose_entity_appears_late_is_sent_when_it_is_there()
     {

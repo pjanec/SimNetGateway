@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved (R-180, 2026-12-22: "yes, approved, build it"); building (T-110) |
+| **Status** | approved (R-180, 2026-12-22: "yes, approved, build it"); built (T-110) |
 | **Tasks** | T-110 (this design and its build), T-111 (the frame-breach fix, done) |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact, the client never re-derives), R-177 (DD-044 building records) |
 | **Related** | HROT `docs/designs/underground/DESIGN_Buried_Buildings_And_Moving_Rooms.md` §7.5a (frame doors and breaches, CE-3609), §7.7 (riders across nodes, CE-3611), §7.8 / §7.8a (the hull and the layout as a client builds it, CE-3787) · HROT `docs/designs/naval/DESIGN_Vehicles_With_Decks.md` (H-1 the type names the layout) · HROT notes `NOTE_UiIntegration_To_Backend_Frame_Interiors_And_Aboard_For_The_IG.md` (the ask, CE-11133) and `NOTE_Backend_To_UnrealIg_Frame_Layouts.md` (the answer) · DD-044 (`BuildingPanels`) · DD-045 (`PersonState` crossings) |
@@ -189,4 +189,17 @@ Success conditions are invariants, checked after every operation in seeded tests
 
 ## 9. As-built notes
 
-*(empty until built)*
+Built in T-110. Deviations and HROT findings:
+
+| design said | as built, and why |
+|---|---|
+| D-4 / block diagram: a frame door's `DoorState` is sent by `DoorGather`, "unchanged" | `DoorGather` only sent the terrain's own doors, so it was extended: a key `frame/<id>/<index>` gets a slot; its state is sent when first seen (the client has no initial state for it) and on change. Not disposed when the vehicle goes (terrain doors are never disposed either) |
+| D-4: in a layout `DoorKey` is empty | HROT's layout record carries a `DoorKey` (`frame:<t>/frame/<doorId>`); the gateway clears it |
+| D-4 / test plan: `DoorIndex` -1 = none | HROT also gives a world door index for the doors of a TERRAIN building (its doc comment says -1); it is passed through as HROT gives it, the client guide says to use `DoorKey` there |
+| D-6: sent when HROT's `Aboard` changes (HROT sends it on a 5 cm / 2 degree move) | on a node that moves the man itself `Aboard` changes by less, so the person gather applies HROT's own thresholds (`EntityAboardEgressTranslator.MoveM` / `TurnRad`, a compile-only reference to `Hrot.Network.NED`): below them the sent place stays |
+| D-7: disposed when the vehicle goes | HROT keeps the damage entity; the gateway remembers the vehicles it saw with a layout and stops reporting the record of one that is gone. A record of a vehicle it never saw is sent (without `Centre` / `Normal`) |
+| D-7: breach centre and normal | HROT's own `WallGroups.BreachCentre` / `OutwardNormal` on the template's local world, so in the VEHICLE's frame; `Blast` stays the world point HROT records |
+| edge case: a template that fails to load | one `dps: warning:` line per template and terrain instance through the host's log |
+| new class | `FrameLayoutGather` is a class of its own, not part of `TerrainPartGather`: it is driven by the vehicles (every tick), the terrain gather by the terrain instance only; it reuses `TerrainPartGather.Map` and `Hash` |
+
+HROT data (measured): `lcm-well` is 3 panels and 1 floor, all merged; `c130-hold` has 8 merged hull panels and a merged roof; its cargo floor, stair and flight deck are not merged, as section 7 says.

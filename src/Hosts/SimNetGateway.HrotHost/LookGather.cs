@@ -225,6 +225,10 @@ internal sealed class VehicleLookGather
     private readonly List<byte> _crew = new();
     private readonly List<HrotOpeningMotion> _motions = new();
 
+    private readonly FrameLayoutGather? _layouts;
+
+    public VehicleLookGather(FrameLayoutGather? layouts = null) => _layouts = layouts;
+
     public void Forget(int id) => _sent.Remove(id);
 
     public void Clear() => _sent.Clear();
@@ -272,18 +276,19 @@ internal sealed class VehicleLookGather
         // sends a message; a spool the rule does not describe this way would stay continuous (every HROT spool is this rule: HeatSource state + Since + spin seconds)
         float rotor = VehicleLook.RotorSpeed(world, e, now);
         var (rotorTarget, rotorFrom, rotorAt, rotorSeconds) = SpoolOf(world, tkb, e, id, now);
+        string layout = _layouts?.KeyOf(id) ?? string.Empty;   // DD-046: the key of the vehicle's moving-building layout
         bool known = _sent.TryGetValue(id, out var previous);
         if (known && previous.Destruction == destruction && previous.TurretThrown == turret && previous.Burning == burning
             && previous.Smoking == smoking && previous.Lights == lights && SameParts(previous.Parts, _parts) && SameMotions(previous.OpeningMotions, _motions)
             && previous.RotorTarget == rotorTarget && previous.RotorFrom == rotorFrom && previous.RotorChangedAt == rotorAt && previous.RotorSpoolSeconds == rotorSeconds
-            && SameCrew(previous.CrewExposed, _crew) && previous.FlailActive == flail && previous.Airborne == airborne && previous.BridgeLayer == bridgeLayer)
+            && SameCrew(previous.CrewExposed, _crew) && previous.FlailActive == flail && previous.Airborne == airborne && previous.BridgeLayer == bridgeLayer && previous.Layout == layout)
         {
             message = default;
             return false;   // the steady path allocates nothing
         }
 
         message = new HrotVehicleLook(id, destruction, turret, burning, smoking, lights, _parts.ToArray(), _openings.ToArray(), rotor, _crew.Count == 0 ? null : _crew.ToArray(), flail,
-            rotorTarget, rotorFrom, rotorAt, rotorSeconds, _motions.ToArray(), airborne, bridgeLayer);
+            rotorTarget, rotorFrom, rotorAt, rotorSeconds, _motions.ToArray(), airborne, bridgeLayer, layout);
         _sent[id] = message;
         return true;
     }

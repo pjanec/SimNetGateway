@@ -59,14 +59,15 @@ public sealed class EcsHrotAdapter
     private readonly Func<int, bool> _isReplica;
     private readonly EffectGather _effects = new();
     private readonly AppearanceGather _appearances = new();
-    private readonly VehicleLookGather _vehicleLooks = new();
+    private readonly VehicleLookGather _vehicleLooks;
     private readonly RoundGather _rounds = new();
     private readonly MunitionLookGather _munitions = new();
     private readonly FlameJetGather _jets = new();
     private readonly FireSpotGather _fireSpots = new();
     private readonly GroundMarkGather _groundMarks = new();
     private readonly HudGather _hud = new();
-    private readonly BuildingDamageGather _buildings = new();
+    private readonly BuildingDamageGather _buildings;
+    private readonly FrameLayoutGather _frameLayouts;
     private readonly SolidCollapseGather _solids = new();
     private readonly GroundDamageGather _craters = new();
     private readonly FelledTreesGather _trees = new();
@@ -96,8 +97,11 @@ public sealed class EcsHrotAdapter
     private EntityRepository? _queryWorld;
     private bool _warnedOwnership;
 
-    public EcsHrotAdapter(HrotServices services, GatewayConfiguration config)
+    public EcsHrotAdapter(HrotServices services, GatewayConfiguration config, Action<string>? log = null)
     {
+        _frameLayouts = new FrameLayoutGather(log);
+        _vehicleLooks = new VehicleLookGather(_frameLayouts);
+        _buildings = new BuildingDamageGather(_frameLayouts);
         _services = services ?? throw new ArgumentNullException(nameof(services));
         _config = config ?? throw new ArgumentNullException(nameof(config));
         _isReplica = _replicas.ContainsKey;
@@ -194,6 +198,7 @@ public sealed class EcsHrotAdapter
         _targetStates.Begin();
         _targetHoles.Begin();
         _hitMarks.Begin();
+        _frameLayouts.Gather(world, inbound);   // DD-046: before the vehicle looks and the breaches, which ask it for a vehicle's layout
         foreach (var e in _hrotQuery!)
         {
             int id = world.GetComponentRO<NetworkIdentity>(e).Value;
@@ -1003,6 +1008,7 @@ public sealed class EcsHrotAdapter
         _solids.Clear();
         _doors.Clear();   // a new world starts again from the terrain (DD-041)
         _terrainParts.Clear();   // … and sends its scenario's parts again (DD-036)
+        _frameLayouts.Clear();   // … and the layouts of its moving buildings (DD-046)
         _thermalModel.Clear();
         _traffic.Clear();
         _types.Clear();

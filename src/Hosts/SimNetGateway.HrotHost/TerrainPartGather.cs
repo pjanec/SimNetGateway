@@ -108,16 +108,16 @@ internal sealed class TerrainPartGather
     }
 
     /// <summary>HROT's record as flat runs (DD-044 3.2): panels in rank order, their openings in panel order, the walkables' vertices and triangle indices one after the other.</summary>
-    private static HrotBuildingPanels Map(BuildingRecord b)
+    internal static HrotBuildingPanels Map(BuildingRecord b, bool layout = false)
     {
         var panels = new List<HrotBuildingPanel>(b.Panels.Count);
         var openings = new List<HrotBuildingOpening>();
         foreach (var p in b.Panels)
         {
-            panels.Add(new HrotBuildingPanel(p.A.X, p.A.Y, p.B.X, p.B.Y, p.Base, p.Top, p.Thickness, p.Storey, p.Material ?? string.Empty, openings.Count, p.Openings.Count));
+            panels.Add(new HrotBuildingPanel(p.A.X, p.A.Y, p.B.X, p.B.Y, p.Base, p.Top, p.Thickness, p.Storey, p.Material ?? string.Empty, openings.Count, p.Openings.Count, p.Merged));
             foreach (var o in p.Openings)
             {
-                openings.Add(new HrotBuildingOpening(OpeningKind(o.Kind), o.At, o.Width, o.Sill, o.Head, o.Glazed, o.DoorKey ?? string.Empty));
+                openings.Add(new HrotBuildingOpening(OpeningKind(o.Kind), o.At, o.Width, o.Sill, o.Head, o.Glazed, layout ? string.Empty : o.DoorKey ?? string.Empty, o.DoorIndex));
             }
         }
 
@@ -126,7 +126,7 @@ internal sealed class TerrainPartGather
         var triangles = new List<int>();
         foreach (var w in b.Walkables)
         {
-            walkables.Add(new HrotBuildingWalkable(w.Kind switch { "slab" => HrotWalkableKind.Slab, "ramp" => HrotWalkableKind.Ramp, _ => HrotWalkableKind.Unknown }, vertices.Count, w.Vertices.Count, triangles.Count, w.Triangles.Count));
+            walkables.Add(new HrotBuildingWalkable(w.Kind switch { "slab" => HrotWalkableKind.Slab, "ramp" => HrotWalkableKind.Ramp, _ => HrotWalkableKind.Unknown }, vertices.Count, w.Vertices.Count, triangles.Count, w.Triangles.Count, w.Merged));
             foreach (var v in w.Vertices)
             {
                 vertices.Add(new HrotVec3(v.X, v.Y, v.Z));
@@ -153,7 +153,7 @@ internal sealed class TerrainPartGather
 
     private static HrotOpeningKind OpeningKind(string? kind) => kind switch { "door" => HrotOpeningKind.Door, "window" => HrotOpeningKind.Window, "gap" => HrotOpeningKind.Gap, _ => HrotOpeningKind.Unknown };
 
-    private static ulong Hash(BuildingRecord b)
+    internal static ulong Hash(BuildingRecord b)
     {
         ulong h = 14695981039346656037UL;
         void Mix(long v) { h = (h ^ (ulong)v) * 1099511628211UL; }
@@ -162,14 +162,14 @@ internal sealed class TerrainPartGather
         MixS(b.Key); MixS(b.Label); MixS(b.Template); MixF(b.BaseZ); Mix(b.Storeys); Mix(b.Panels.Count);
         foreach (var p in b.Panels)
         {
-            MixF(p.A.X); MixF(p.A.Y); MixF(p.B.X); MixF(p.B.Y); MixF(p.Base); MixF(p.Top); MixF(p.Thickness); Mix(p.Storey); MixS(p.Material); Mix(p.Openings.Count);
-            foreach (var o in p.Openings) { MixS(o.Kind); MixF(o.At); MixF(o.Width); MixF(o.Sill); MixF(o.Head); Mix(o.Glazed ? 1 : 0); MixS(o.DoorKey); }
+            MixF(p.A.X); MixF(p.A.Y); MixF(p.B.X); MixF(p.B.Y); MixF(p.Base); MixF(p.Top); MixF(p.Thickness); Mix(p.Storey); MixS(p.Material); Mix(p.Openings.Count); Mix(p.Merged ? 1 : 0);
+            foreach (var o in p.Openings) { MixS(o.Kind); MixF(o.At); MixF(o.Width); MixF(o.Sill); MixF(o.Head); Mix(o.Glazed ? 1 : 0); MixS(o.DoorKey); Mix(o.DoorIndex); }
         }
 
         Mix(b.Walkables.Count);
         foreach (var w in b.Walkables)
         {
-            MixS(w.Kind); Mix(w.Vertices.Count); Mix(w.Triangles.Count);
+            MixS(w.Kind); Mix(w.Vertices.Count); Mix(w.Triangles.Count); Mix(w.Merged ? 1 : 0);
             foreach (var v in w.Vertices) { MixF(v.X); MixF(v.Y); MixF(v.Z); }
             foreach (int t in w.Triangles) { Mix(t); }
         }
