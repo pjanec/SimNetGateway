@@ -932,6 +932,37 @@ module SimNetGateway {
                 TraversalKindOverSide
             };
 
+            @bit_bound(8)
+            enum DescentKind {
+                DescentKindNone,
+                DescentKindFastRope,
+                DescentKindStaticLine,
+                DescentKindFreeFall,
+                DescentKindEjection
+            };
+
+            @bit_bound(8)
+            enum DescentPhase {
+                DescentPhaseExit,
+                DescentPhaseGrip,
+                DescentPhaseSlide,
+                DescentPhaseBrake,
+                DescentPhaseFreeFalling,
+                DescentPhaseDeploying,
+                DescentPhaseCanopy,
+                DescentPhaseFlare,
+                DescentPhaseLanding,
+                DescentPhaseLanded,
+                DescentPhaseFalling
+            };
+
+            @bit_bound(8)
+            enum CanopyKind {
+                CanopyKindNoCanopy,
+                CanopyKindRound,
+                CanopyKindRamAir
+            };
+
         };
     };
 };

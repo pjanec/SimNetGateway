@@ -8,6 +8,7 @@ using Fdp.Toolkit.Civilians;
 using Fdp.Toolkit.Combat;
 using Fdp.Toolkit.Combat.Components;
 using Fdp.Toolkit.Creatures;
+using Fdp.Toolkit.Motion;
 using Fdp.Toolkit.Navigation;
 using Fdp.Toolkit.Perception.Look;
 using Fdp.Toolkit.Replication.Components;
@@ -38,6 +39,9 @@ internal sealed class PersonDetailGather
 
     private readonly Dictionary<int, Book> _book = new();
 
+    // DD-047: HROT's ParachuteModel.Of allocates its merged record, so its OpenSeconds is kept per (TKB template, canopy); a template that is not there yet (or was reloaded) is another key
+    private readonly Dictionary<(Fdp.Interfaces.TkbTemplate?, CanopyKind), float> _openSeconds = new();
+
     /// <summary>Registers the component types the gather reads, so that reading a world that never had one is safe.</summary>
     public static void EnsureRegistered(EntityRepository world)
     {
@@ -54,6 +58,7 @@ internal sealed class PersonDetailGather
         Ensure<WeaponSystemParams>(world);
         Ensure<LinkTraversal>(world);   // DD-045: a man on a crossing (a climb, a ladder)
         Ensure<Aboard>(world);   // DD-046: a man standing in a moving building
+        Ensure<Descent>(world);   // DD-047: a man coming down
     }
 
     private static void Ensure<T>(EntityRepository world)
@@ -67,7 +72,11 @@ internal sealed class PersonDetailGather
 
     public void Forget(int id) => _book.Remove(id);
 
-    public void Clear() => _book.Clear();
+    public void Clear()
+    {
+        _book.Clear();
+        _openSeconds.Clear();
+    }
 
     /// <summary>A head turn smaller than this is "straight on the body" (about 1 degree, radians).</summary>
     private const float HeadOffRadians = 0.02f;
@@ -123,7 +132,7 @@ internal sealed class PersonDetailGather
         return true;
     }
 
-    private static HrotPersonDetail Read(EntityRepository world, ITkbDatabase? tkb, Entity e, int id, double simTime, Book book)
+    private HrotPersonDetail Read(EntityRepository world, ITkbDatabase? tkb, Entity e, int id, double simTime, Book book)
     {
         var target = LogicalStance.Of(world, e) switch
         {
@@ -316,9 +325,50 @@ internal sealed class PersonDetailGather
             }
         }
 
+        // DD-047: a man coming down - HROT's Descent (replicated), its anchor as a network id and the canopy's opening time by HROT's own ParachuteModel; none is None / 0
+        var descentKind = HrotDescentKind.None;
+        var descentPhase = HrotDescentPhase.Exit;
+        var canopy = HrotCanopyKind.NoCanopy;
+        double phaseStart = 0.0;
+        int anchor = 0;
+        byte anchorIndex = 0;
+        float openSeconds = 0f;
+        if (world.HasComponent<Descent>(e))
+        {
+            var d = world.GetComponentRO<Descent>(e);
+            if (d.Kind != DescentKind.None)
+            {
+                descentKind = PivotEnum<HrotDescentKind>.Of(d.Kind);
+                descentPhase = PivotEnum<HrotDescentPhase>.Of(d.Phase);
+                canopy = PivotEnum<HrotCanopyKind>.Of(d.Canopy);
+                phaseStart = d.PhaseSince.Seconds;
+                anchor = NetworkIdOf(world, d.Anchor);
+                anchorIndex = d.AnchorIndex;
+                openSeconds = OpenSecondsOf(world, e, d.Kind, d.Canopy);
+            }
+        }
+
         return new HrotPersonDetail(id, target, progress, held, mount, lookTarget, hasLook, headYaw, gesture, action, actionTarget, actionState, started, seatVehicle,
             seatRole, carry, burning, fear, anger, mode, carriage.SeatIndex, carriage.SeatExposed, carriage.SeatPose, carriage.Role, carriage.Other, carriage.Partner,
-            stanceStart, stanceSeconds, lookTargetId, stanceFrom, heldLook, slungLook, marking, linkKind, linkFrom, linkTo, linkStart, linkDuration, swimming, aboardVehicle, aboardLocal, aboardYaw);
+            stanceStart, stanceSeconds, lookTargetId, stanceFrom, heldLook, slungLook, marking, linkKind, linkFrom, linkTo, linkStart, linkDuration, swimming, aboardVehicle, aboardLocal, aboardYaw,
+            descentKind, descentPhase, canopy, phaseStart, anchor, anchorIndex, openSeconds);
+    }
+
+    private float OpenSecondsOf(EntityRepository world, Entity e, DescentKind kind, CanopyKind canopy)
+    {
+        if (canopy == CanopyKind.NoCanopy || kind == DescentKind.FastRope)
+        {
+            return 0f;
+        }
+
+        Fdp.Toolkit.Combat.CombatTkb.TryGetTemplate(world, e, out var template);
+        var key = (template, canopy);
+        if (!_openSeconds.TryGetValue(key, out float seconds))
+        {
+            _openSeconds[key] = seconds = ParachuteModel.Of(world, e, canopy).OpenSeconds;
+        }
+
+        return seconds;
     }
 
     // HROT's look enums by NAME, so a member HROT appends or reorders is never silently mislabelled (an unknown one falls back to the rifle / none)

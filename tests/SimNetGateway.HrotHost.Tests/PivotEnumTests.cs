@@ -56,6 +56,9 @@ public class PivotEnumTests
         (typeof(Fdp.Toolkit.Terrain.ScenarioPartKind), typeof(HrotTerrainPartKind)),
         (typeof(Hrot.Training.Station.TrainingFlowState), typeof(HrotTrainingFlowState)),
         (typeof(Fdp.Toolkit.Navigation.TraversalKind), typeof(HrotTraversalKind)),
+        (typeof(Fdp.Toolkit.Motion.DescentKind), typeof(HrotDescentKind)),
+        (typeof(Fdp.Toolkit.Motion.DescentPhase), typeof(HrotDescentPhase)),
+        (typeof(Fdp.Toolkit.Motion.CanopyKind), typeof(HrotCanopyKind)),
     ];
 
     /// <summary>The same rows as <c>PivotEnums.Renames</c>, restated here independently so a change of one is noticed.</summary>

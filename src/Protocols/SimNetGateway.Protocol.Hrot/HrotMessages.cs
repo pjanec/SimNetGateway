@@ -423,6 +423,15 @@ public enum HrotCarryRole : byte
     TeamLoadRear,
 }
 
+/// <summary>DD-047: how a man comes down, HROT's <c>DescentKind</c> by name and number. Mirrors the contract's <c>DescentKind</c>.</summary>
+public enum HrotDescentKind : byte { None = 0, FastRope, StaticLine, FreeFall, Ejection }
+
+/// <summary>DD-047: the phase of a descent (the animation key), HROT's <c>DescentPhase</c> by name and number. Mirrors the contract's <c>DescentPhase</c>.</summary>
+public enum HrotDescentPhase : byte { Exit = 0, Grip, Slide, Brake, FreeFalling, Deploying, Canopy, Flare, Landing, Landed, Falling }
+
+/// <summary>DD-047: the canopy a jumper flies, HROT's <c>CanopyKind</c> by name and number. Mirrors the contract's <c>CanopyKind</c>.</summary>
+public enum HrotCanopyKind : byte { NoCanopy = 0, Round, RamAir }
+
 /// <summary>DD-045: what a man is crossing, HROT's <c>TraversalKind</c> by name and order (Walk = no crossing). Mirrors the contract's <c>TraversalKind</c>.</summary>
 public enum HrotTraversalKind : byte
 {
@@ -461,7 +470,9 @@ public readonly record struct HrotPersonDetail(
     HrotSeatPose SeatPose = HrotSeatPose.Unknown, HrotCarryRole CarryRole = HrotCarryRole.None, int CarryOther = 0, int Partner = 0, double StanceChangedAt = 0.0, float StanceSeconds = 0f,
     int LookTargetId = 0, HrotStance StanceFrom = HrotStance.Unknown, HrotHeldLook HeldLook = HrotHeldLook.Rifle, HrotHeldLook SlungLook = HrotHeldLook.Rifle,
     HrotHeldMarking HeldMarking = HrotHeldMarking.None, HrotTraversalKind LinkKind = HrotTraversalKind.Walk, HrotVec3 LinkFrom = default, HrotVec3 LinkTo = default,
-    double LinkStart = 0.0, float LinkDuration = 0f, bool Swimming = false, int AboardVehicle = 0, HrotVec3 AboardLocal = default, float AboardYaw = 0f) : IHrotToGatewayMessage
+    double LinkStart = 0.0, float LinkDuration = 0f, bool Swimming = false, int AboardVehicle = 0, HrotVec3 AboardLocal = default, float AboardYaw = 0f,
+    HrotDescentKind DescentKind = HrotDescentKind.None, HrotDescentPhase DescentPhase = HrotDescentPhase.Exit, HrotCanopyKind Canopy = HrotCanopyKind.NoCanopy, double DescentPhaseStart = 0.0, int DescentAnchor = 0, byte DescentAnchorIndex = 0,
+    float CanopyOpenSeconds = 0f) : IHrotToGatewayMessage
 {
     /// <summary><see cref="SeatIndex"/> of a person who is not in a vehicle seat.</summary>
     public const byte NoSeat = 255;
@@ -509,7 +520,7 @@ public readonly record struct HrotVehicleLook(
     int Id, HrotKillKind Destruction, bool TurretThrown, bool Burning, bool Smoking, uint Lights, IReadOnlyList<(byte Part, byte State)> Parts,
     IReadOnlyList<(byte Opening, float Progress)> Openings, float RotorSpeed = 0f, IReadOnlyList<byte>? CrewExposed = null, bool FlailActive = false,
     float RotorTarget = 0f, float RotorFrom = 0f, double RotorChangedAt = 0.0, float RotorSpoolSeconds = 0f, IReadOnlyList<HrotOpeningMotion>? OpeningMotions = null,
-    bool Airborne = false, HrotBridgeLayer BridgeLayer = HrotBridgeLayer.NoSpan, string Layout = "") : IHrotToGatewayMessage;
+    bool Airborne = false, HrotBridgeLayer BridgeLayer = HrotBridgeLayer.NoSpan, string Layout = "", bool RopesOut = false, float RopeLength = 0f, IReadOnlyList<HrotVec3>? RopeAnchors = null) : IHrotToGatewayMessage;
 
 /// <summary>One opening's timed motion (DD-020 3.2): it moves at a constant rate to <paramref name="Target"/> (1 open, 0 closed) from the other end, starting at sim time <paramref name="ChangedAt"/> and taking <paramref name="Seconds"/> for the whole way (0 = instant).</summary>
 public readonly record struct HrotOpeningMotion(byte Opening, float Target, double ChangedAt, float Seconds);

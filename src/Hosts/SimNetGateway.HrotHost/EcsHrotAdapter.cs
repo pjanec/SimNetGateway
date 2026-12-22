@@ -198,6 +198,7 @@ public sealed class EcsHrotAdapter
         _targetStates.Begin();
         _targetHoles.Begin();
         _hitMarks.Begin();
+        _vehicleLooks.Begin(world);   // DD-047: who is on whose rope, before the looks
         _frameLayouts.Gather(world, inbound);   // DD-046: before the vehicle looks and the breaches, which ask it for a vehicle's layout
         foreach (var e in _hrotQuery!)
         {

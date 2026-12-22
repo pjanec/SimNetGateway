@@ -161,6 +161,13 @@ module SimNetGateway {
                 int32 AboardVehicleId;
                 SimNetGateway::Protocol::DdsPlayer::Vec3d AboardLocal;
                 float AboardYaw;
+                SimNetGateway::Protocol::DdsPlayer::DescentKind DescentKind;
+                SimNetGateway::Protocol::DdsPlayer::DescentPhase DescentPhase;
+                SimNetGateway::Protocol::DdsPlayer::CanopyKind Canopy;
+                double DescentPhaseStart;
+                int32 DescentAnchorId;
+                octet DescentAnchorIndex;
+                float CanopyOpenSeconds;
             };
 
             @topic
@@ -247,6 +254,9 @@ module SimNetGateway {
                 boolean Airborne;
                 SimNetGateway::Protocol::DdsPlayer::BridgeLayer BridgeLayer;
                 string<96> Layout;
+                boolean RopesOut;
+                float RopeLength;
+                sequence<SimNetGateway::Protocol::DdsPlayer::Vec3f, 8> RopeAnchors;
             };
 
             @topic

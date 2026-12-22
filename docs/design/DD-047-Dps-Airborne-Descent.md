@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved (R-181, 2026-12-22: "yes, both approved, build"); building (T-112) |
+| **Status** | approved (R-181, 2026-12-22: "yes, both approved, build"); built (T-112) |
 | **Tasks** | T-112 |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact, the client never re-derives), R-161 (the client runs HROT's model, checked against reference vectors), R-178 (DD-045: a man's movement state on `PersonState`, sent on change) |
 | **Related** | HROT `docs/designs/airborne/DESIGN_Airborne_Insertion.md` (D-1 the replicated `Descent`, D-5 the phase is the animation key and the canopy's bank is the body's roll, §4 the canopies, slice 2 the ejecting pilot) · HROT `docs/DESIGN_Map_3D_Mode.md` §6w (CE-1119: how HROT's own 3-D map draws the rope, the canopies and a pose per phase; `DescentDraw`) · DD-045 (`PersonState` crossings) · DD-046 (`VehicleLook` appended the same way) |
@@ -172,4 +172,15 @@ sequenceDiagram
 
 ## 9. As-built notes
 
-*(empty until built)*
+Built in T-112. Deviations, choices and HROT findings:
+
+| design said | as built, and why |
+|---|---|
+| D-6: the defaults "per index" for a carrier without anchors | **two** places (`DescentRules.DefaultAnchor(0)` and `(1)`): HROT's own map draw and the fast-rope drill both use 2 (`EntityBodyLayer3D` `RopeAnchors.Count : 2`, `AirborneDrillBehaviors` ) |
+| D-6: `RopesOut` while a man is on a rope | "on a rope" = a `FastRope` descent not `Landed` and not `Falling`, anchored to the vehicle (HROT's draw rule, `_ropeUsers`; `AirHolds` also counts a falling man, who has lost his rope). And, as HROT's `TryAnchor`, a dead carrier has no rope |
+| D-6 | `RopeLength` is 0 and `RopeAnchors` empty while `RopesOut` is false; any change of length or places resends, not only `RopesOut` |
+| D-1: `CanopyOpenSeconds` | 0 with no canopy or on a fast rope; `ParachuteModel.Of` allocates, so the seconds are kept per (TKB template, canopy) |
+| D-1: the anchor id | 0 when the anchor entity is gone on this node (not the last id) |
+| D-5: the seat while Ejection + Exit | HROT's `DescentDraw.EjectionSeat` also draws the empty seat falling for 1.2 s into Deploying: stated in the guide as optional |
+| D-3 | the client's formulas are `DpsDescent` in the DPS client; `descent-vectors-v1.json` also records `CollapseSeconds` |
+| (found while building) | the vehicle look's dispose sample left `Layout` (DD-046) unset; it now sends an empty string and empty `RopeAnchors` |

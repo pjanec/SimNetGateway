@@ -217,6 +217,20 @@ public partial struct PersonState
     public Vec3d AboardLocal;
     /// <summary>His heading in the vehicle's frame, radians counter-clockwise from the vehicle's +X; 0 when not aboard. Appended (T-110).</summary>
     public float AboardYaw;
+    /// <summary>DD-047: how he is coming down (None = not). He keeps his pose on <see cref="EntityState"/> (its roll is the canopy's bank). Appended (T-112).</summary>
+    public DescentKind DescentKind;
+    /// <summary>The phase of the descent: the animation key; meaningless while <see cref="DescentKind"/> is None. Sent when it changes. Appended (T-112).</summary>
+    public DescentPhase DescentPhase;
+    /// <summary>The canopy out or to open (NoCanopy on a fast rope). Appended (T-112).</summary>
+    public CanopyKind Canopy;
+    /// <summary>Simulation time the current phase began (the canopy's opening and collapse run from it, see the client guide); 0 while not descending. Appended (T-112).</summary>
+    public double DescentPhaseStart;
+    /// <summary>The network id of the aircraft he hangs from (a rope) or left (a jump); 0 none. Appended (T-112).</summary>
+    public int DescentAnchorId;
+    /// <summary>The rope or door of <see cref="DescentAnchorId"/>: an index into that vehicle's <see cref="VehicleLook.RopeAnchors"/> (modulo their count). Appended (T-112).</summary>
+    public byte DescentAnchorIndex;
+    /// <summary>The seconds his canopy takes to open (0 with no canopy and on a rope). Appended (T-112).</summary>
+    public float CanopyOpenSeconds;
 }
 
 /// <summary>
@@ -359,6 +373,12 @@ public partial struct VehicleLook
     public BridgeLayer BridgeLayer;
     /// <summary>DD-046: the key of the <see cref="BuildingPanels"/> sample that is this vehicle's layout (a moving building; <c>&lt;terrain&gt;/frame/&lt;template&gt;</c>, coordinates in the vehicle's frame: x forward, z up from the vehicle's origin); empty = none. Appended (T-110).</summary>
     [MaxLength(96)] public string Layout;
+    /// <summary>DD-047: fast ropes hang from this vehicle: it holds at a rope stop, or a man is still on one. Draw each of <see cref="RopeAnchors"/> (times the vehicle's pose) straight down to the surface, at most <see cref="RopeLength"/>. Appended (T-112).</summary>
+    public bool RopesOut;
+    /// <summary>The ropes' length in metres; 0 while <see cref="RopesOut"/> is false. Appended (T-112).</summary>
+    public float RopeLength;
+    /// <summary>The ropes' places in the vehicle's frame (x forward, y left, z up from the vehicle's origin); empty while no rope is out. A man's <see cref="PersonState.DescentAnchorIndex"/> picks one, modulo the count. Appended (T-112).</summary>
+    [DdsBound(8)] public List<Vec3f> RopeAnchors;
 }
 
 /// <summary>

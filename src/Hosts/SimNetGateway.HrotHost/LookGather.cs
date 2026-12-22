@@ -5,6 +5,9 @@ using Fdp.Toolkit.Behavior;
 using Fdp.Toolkit.Combat;
 using Fdp.Toolkit.Combat.Contracts;
 using Fdp.Toolkit.Combat.Events;
+using Fdp.Toolkit.Motion;
+using Fdp.Toolkit.Navigation;
+using Fdp.Toolkit.Tkb.Domain;
 using Fdp.Toolkit.Physics.BodyParts;
 using Fdp.Toolkit.Replication.Components;
 using Fdp.Toolkit.Time;
@@ -227,11 +230,115 @@ internal sealed class VehicleLookGather
 
     private readonly FrameLayoutGather? _layouts;
 
+    /// <summary>DD-047: the most rope anchors the contract carries.</summary>
+    public const int MaxRopeAnchors = 8;
+
+    private readonly HashSet<Entity> _ropeUsers = new();   // the carriers a man is on a rope of, this frame
+    private readonly List<HrotVec3> _ropes = new(MaxRopeAnchors);
+    private EntityRepository? _descentWorld;
+    private EntityQuery? _descentQuery;
+
     public VehicleLookGather(FrameLayoutGather? layouts = null) => _layouts = layouts;
 
     public void Forget(int id) => _sent.Remove(id);
 
-    public void Clear() => _sent.Clear();
+    public void Clear()
+    {
+        _sent.Clear();
+        _ropeUsers.Clear();
+        _descentWorld = null;
+        _descentQuery = null;
+    }
+
+    /// <summary>DD-047: once per frame before the looks - who is on whose rope (HROT's own drawing rule: a FastRope descent that is not Landed and not Falling).</summary>
+    public void Begin(EntityRepository world)
+    {
+        _ropeUsers.Clear();
+        if (!ReferenceEquals(_descentWorld, world))
+        {
+            if (!world.IsComponentTypeRegistered<Descent>())
+            {
+                return;
+            }
+
+            _descentWorld = world;
+            _descentQuery = world.Query().With<Descent>().Build();
+        }
+
+        foreach (var man in _descentQuery!)
+        {
+            var d = world.GetComponentRO<Descent>(man);
+            if (d.Kind == DescentKind.FastRope && d.Phase is not (DescentPhase.Landed or DescentPhase.Falling) && !d.Anchor.IsNull)
+            {
+                _ropeUsers.Add(d.Anchor);
+            }
+        }
+    }
+
+    /// <summary>
+    /// DD-047 (D-6): the ropes of a carrier - out while it holds at a Rope stop (<c>NavigationStatus.Phase == Roping</c>) or a man is on one, as long as HROT can anchor one (the carrier alive). Their places in the carrier's frame are
+    /// HROT's: the type's <c>RopeAnchors</c>, else two (one per side door, HROT's own count) at <c>DescentRules.DefaultAnchor</c>. Fills <see cref="_ropes"/>.
+    /// </summary>
+    private bool RopesOf(EntityRepository world, Entity e, out float length)
+    {
+        length = 0f;
+        _ropes.Clear();
+        bool roping = world.IsComponentTypeRegistered<NavigationStatus>() && world.HasComponent<NavigationStatus>(e)
+            && world.GetComponentRO<NavigationStatus>(e).Phase == NavigationPhase.Roping;
+        if (!roping && !_ropeUsers.Contains(e))
+        {
+            return false;
+        }
+
+        if (!DescentRules.TryAnchor(world, new Descent { Anchor = e }, out _, out _, out _))
+        {
+            return false;   // a dead or unplaced carrier has no rope (HROT's own rule)
+        }
+
+        length = DescentRules.RopeLength(world, e);
+        CarrierDefDto? def = null;
+        if (Fdp.Toolkit.Combat.CombatTkb.TryGetTemplate(world, e, out var template))
+        {
+            def = template.GetDescriptor<CarrierDefDto>();
+        }
+
+        if (def is { RopeAnchors.Count: > 0 })
+        {
+            for (int i = 0; i < def.RopeAnchors.Count && i < MaxRopeAnchors; i++)
+            {
+                var a = def.RopeAnchors[i];
+                _ropes.Add(new HrotVec3(a.X, a.Y, a.Z));
+            }
+        }
+        else
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                var a = DescentRules.DefaultAnchor(i);
+                _ropes.Add(new HrotVec3(a.X, a.Y, a.Z));
+            }
+        }
+
+        return true;
+    }
+
+    private static bool SameAnchors(IReadOnlyList<HrotVec3>? a, List<HrotVec3> b)
+    {
+        if ((a?.Count ?? 0) != b.Count)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < b.Count; i++)
+        {
+            if (a![i] != b[i])
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     public bool TryGather(EntityRepository world, ITkbDatabase? tkb, Entity e, int id, double now, out HrotVehicleLook message)
     {
@@ -277,18 +384,20 @@ internal sealed class VehicleLookGather
         float rotor = VehicleLook.RotorSpeed(world, e, now);
         var (rotorTarget, rotorFrom, rotorAt, rotorSeconds) = SpoolOf(world, tkb, e, id, now);
         string layout = _layouts?.KeyOf(id) ?? string.Empty;   // DD-046: the key of the vehicle's moving-building layout
+        bool ropesOut = RopesOf(world, e, out float ropeLength);   // DD-047
         bool known = _sent.TryGetValue(id, out var previous);
         if (known && previous.Destruction == destruction && previous.TurretThrown == turret && previous.Burning == burning
             && previous.Smoking == smoking && previous.Lights == lights && SameParts(previous.Parts, _parts) && SameMotions(previous.OpeningMotions, _motions)
             && previous.RotorTarget == rotorTarget && previous.RotorFrom == rotorFrom && previous.RotorChangedAt == rotorAt && previous.RotorSpoolSeconds == rotorSeconds
-            && SameCrew(previous.CrewExposed, _crew) && previous.FlailActive == flail && previous.Airborne == airborne && previous.BridgeLayer == bridgeLayer && previous.Layout == layout)
+            && SameCrew(previous.CrewExposed, _crew) && previous.FlailActive == flail && previous.Airborne == airborne && previous.BridgeLayer == bridgeLayer && previous.Layout == layout
+            && previous.RopesOut == ropesOut && previous.RopeLength == ropeLength && SameAnchors(previous.RopeAnchors, _ropes))
         {
             message = default;
             return false;   // the steady path allocates nothing
         }
 
         message = new HrotVehicleLook(id, destruction, turret, burning, smoking, lights, _parts.ToArray(), _openings.ToArray(), rotor, _crew.Count == 0 ? null : _crew.ToArray(), flail,
-            rotorTarget, rotorFrom, rotorAt, rotorSeconds, _motions.ToArray(), airborne, bridgeLayer, layout);
+            rotorTarget, rotorFrom, rotorAt, rotorSeconds, _motions.ToArray(), airborne, bridgeLayer, layout, ropesOut, ropeLength, _ropes.Count == 0 ? null : _ropes.ToArray());
         _sent[id] = message;
         return true;
     }

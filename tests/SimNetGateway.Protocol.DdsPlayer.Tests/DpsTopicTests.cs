@@ -590,7 +590,7 @@ public class DpsTopicTests
         }
 
         Assert.Contains("@key int32 EntityId;", Body("Deck"));
-        Assert.EndsWith("boolean Airborne;\nSimNetGateway::Protocol::DdsPlayer::BridgeLayer BridgeLayer;\nstring<96> Layout;", Body("VehicleLook"));   // appended after the member it followed
+        Assert.EndsWith("boolean Airborne;\nSimNetGateway::Protocol::DdsPlayer::BridgeLayer BridgeLayer;\nstring<96> Layout;\nboolean RopesOut;\nfloat RopeLength;\nsequence<SimNetGateway::Protocol::DdsPlayer::Vec3f, 8> RopeAnchors;", Body("VehicleLook"));   // appended after the member it followed
     }
 
     /// <summary>T-084 (DD-035): an obstacle's size survives the wire, is a late-join state keyed by the entity, and its IDL is a whole addition.</summary>
@@ -619,9 +619,9 @@ public class DpsTopicTests
         }, "t108-person");
         Assert.Equal((TraversalKind.TraversalKindLadder, 12.25, 9f, 3.2, 6.0), (p.LinkKind, p.LinkStart, p.LinkDuration, p.LinkTo.Y, p.LinkTo.Z));
         Assert.Equal(HeldMarking.HeldMarkingToy, p.HeldMarking);
-        Assert.Equal(["Swimming", "AboardVehicleId", "AboardLocal", "AboardYaw"], typeof(PersonState).GetFields().Select(f => f.Name).TakeLast(4).ToArray());   // section 10 appended Swimming, DD-046 the men aboard
-        Assert.Equal(["LinkKind", "LinkFrom", "LinkTo", "LinkStart", "LinkDuration"], typeof(PersonState).GetFields().Select(f => f.Name).SkipLast(4).TakeLast(5).ToArray());
-        Assert.Equal("HeldMarking", typeof(PersonState).GetFields().Select(f => f.Name).SkipLast(9).Last());
+        Assert.Equal(["Swimming", "AboardVehicleId", "AboardLocal", "AboardYaw"], typeof(PersonState).GetFields().Select(f => f.Name).SkipLast(7).TakeLast(4).ToArray());   // section 10 appended Swimming, DD-046 the men aboard
+        Assert.Equal(["LinkKind", "LinkFrom", "LinkTo", "LinkStart", "LinkDuration"], typeof(PersonState).GetFields().Select(f => f.Name).SkipLast(11).TakeLast(5).ToArray());
+        Assert.Equal("HeldMarking", typeof(PersonState).GetFields().Select(f => f.Name).SkipLast(16).Last());
         Assert.Equal(["TraversalKindWalk", "TraversalKindJump", "TraversalKindClimb", "TraversalKindDoor", "TraversalKindFly", "TraversalKindLadder", "TraversalKindVault", "TraversalKindLift", "TraversalKindOverSide"], Enum.GetNames<TraversalKind>());
 
         var b = RoundTrip(new BuildingPanels
@@ -647,7 +647,7 @@ public class DpsTopicTests
         Assert.Equal((2001, 1.5, -0.5, 0.27, 0.75f, true), (p.AboardVehicleId, p.AboardLocal.X, p.AboardLocal.Y, p.AboardLocal.Z, p.AboardYaw, p.Swimming));
         var v = RoundTrip(new VehicleLook { EntityId = 7, Parts = [], Openings = [], Layout = "coast/frame/lcm-well" }, "t110-look");
         Assert.Equal("coast/frame/lcm-well", v.Layout);
-        Assert.Equal("Layout", typeof(VehicleLook).GetFields().Last().Name);
+        Assert.Equal("Layout", typeof(VehicleLook).GetFields().SkipLast(3).Last().Name);
         Assert.Equal("Merged", typeof(BuildingPanel).GetFields().Last().Name);
         Assert.Equal("Merged", typeof(BuildingWalkable).GetFields().Last().Name);
         Assert.Equal("DoorIndex", typeof(BuildingOpening).GetFields().Last().Name);
@@ -657,6 +657,22 @@ public class DpsTopicTests
             Walkables = [new BuildingWalkable { Merged = true }], Vertices = [], Triangles = [], Ladders = [],
         }, "t110-building");
         Assert.Equal((true, 2, true), (b.Panels[0].Merged, b.Openings[0].DoorIndex, b.Walkables[0].Merged));
+    }
+
+    [Fact]
+    public void The_DD047_descent_and_rope_fields_round_trip_and_are_appended_after_the_old_ones()
+    {
+        var p = RoundTrip(new PersonState
+        {
+            EntityId = 8, DescentKind = DescentKind.DescentKindEjection, DescentPhase = DescentPhase.DescentPhaseDeploying, Canopy = CanopyKind.CanopyKindRamAir,
+            DescentPhaseStart = 61.5, DescentAnchorId = 2001, DescentAnchorIndex = 3, CanopyOpenSeconds = 3.5f,
+        }, "t112-person");
+        Assert.Equal((DescentKind.DescentKindEjection, DescentPhase.DescentPhaseDeploying, CanopyKind.CanopyKindRamAir, 61.5, 2001, (byte)3, 3.5f),
+            (p.DescentKind, p.DescentPhase, p.Canopy, p.DescentPhaseStart, p.DescentAnchorId, p.DescentAnchorIndex, p.CanopyOpenSeconds));
+        Assert.Equal(["AboardYaw", "DescentKind", "DescentPhase", "Canopy", "DescentPhaseStart", "DescentAnchorId", "DescentAnchorIndex", "CanopyOpenSeconds"], typeof(PersonState).GetFields().Select(f => f.Name).TakeLast(8).ToArray());
+        var v = RoundTrip(new VehicleLook { EntityId = 9, Parts = [], Openings = [], Layout = "", RopesOut = true, RopeLength = 18.3f, RopeAnchors = [new Vec3f { X = 1.5f, Y = -1.6f, Z = 0.4f }] }, "t112-look");
+        Assert.Equal((true, 18.3f, 1.5f, -1.6f, 0.4f), (v.RopesOut, v.RopeLength, v.RopeAnchors[0].X, v.RopeAnchors[0].Y, v.RopeAnchors[0].Z));
+        Assert.Equal(["Layout", "RopesOut", "RopeLength", "RopeAnchors"], typeof(VehicleLook).GetFields().Select(f => f.Name).TakeLast(4).ToArray());
     }
 
     [Fact]

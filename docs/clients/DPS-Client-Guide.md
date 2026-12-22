@@ -494,6 +494,58 @@ A landing craft, a bus, a ship or a C-130 can carry a BUILDING in its own frame:
 
 The camera inside a hull (cut-away, back faces) is yours. The reference client keeps the layouts, the people and the vehicle looks (`DpsWorld.LayoutOf`, `AboardPositionOf`).
 
+## Airborne descent: fast ropes, parachutes, ejection (DD-047, T-112)
+
+A man coming down says so on his `PersonState`; a helicopter's ropes are on its `VehicleLook`. All fields are sent on change only.
+
+| You get | Where | Meaning |
+|---|---|---|
+| `DescentKind` | `PersonState` | `None` (not coming down: ignore the other six), `FastRope`, `StaticLine` (round canopy), `FreeFall` (then ram-air), `Ejection` (rocket seat, then round) |
+| `DescentPhase` | `PersonState` | the animation key, table below |
+| `Canopy` | `PersonState` | `NoCanopy`, `Round`, `RamAir` |
+| `DescentPhaseStart` | `PersonState` | simulation time the phase began |
+| `DescentAnchorId`, `DescentAnchorIndex` | `PersonState` | the aircraft (0 = none) and its rope or door; index modulo the aircraft's `RopeAnchors` count. An aircraft you do not have: draw him without a rope |
+| `CanopyOpenSeconds` | `PersonState` | seconds the canopy takes to open (0 on a rope or without a canopy) |
+| `RopesOut`, `RopeLength`, `RopeAnchors` | `VehicleLook` | ropes hang while true: the carrier holds at a rope stop or a man is still on one. Places are in the vehicle's frame |
+
+His position and roll are on `EntityState` as always: **the roll is the canopy's bank**, and the canopy is drawn in his body frame.
+
+**Pose per phase** (the simulation's map draws exactly these):
+
+| Kind / phase | Pose |
+|---|---|
+| FastRope: Exit, Grip, Slide, Brake | rope slide, hanging on his rope |
+| FastRope: Falling | arch (he lost the rope) |
+| FastRope: Landed | none: a man on his feet |
+| Ejection: Exit | sitting, strapped in the seat |
+| Exit (StaticLine) | tuck |
+| Exit (FreeFall), FreeFalling, Falling | arch |
+| Deploying, Canopy | under canopy |
+| Flare | flare |
+| Landing | landing roll |
+| Landed (a jumper) | sitting out, the canopy behind him |
+
+Blend from the previous pose over 0.3 s; while Deploying over `max(0.2, CanopyOpenSeconds)`; the landing roll over 0.6 s. A jumper's descent ends a while after Landed (`DescentKind` returns to None).
+
+**Canopies** (the look is yours; the sizes are the simulation's): round, about 10 m across, skirt about 6.5 m above his shoulders; ram-air, about 8.5 m span and 3.4 m chord, 4.8 m above. When it has fallen, it lies about 6 m behind him.
+
+**The ejection seat** is not an entity: draw it while `DescentKind` is `Ejection` and `DescentPhase` is `Exit`, with its rocket flame for the first second. (The simulation's map also lets the empty seat tumble away for 1.2 s after Deploying begins; optional.)
+
+**Ropes:** for each `RopeAnchors[i]`, the top is the vehicle's pose x the anchor; the rope hangs straight down to the surface under it (the highest roof or floor at or below the anchor, else the ground), at most `RopeLength`; spare rope lies coiled at the foot. About 5 cm thick. If the helicopter leaves you may keep the last rope lying on the ground.
+
+**The three formulas** run on your clock (they move every frame and are not sent). Check your port against [`descent-vectors-v1.json`](descent-vectors-v1.json) (generated from the simulation's own functions; the C# client's `DpsDescent` reproduces every row):
+
+```
+opening  = -1 if kind == FastRope or canopy == NoCanopy or phase in (Exit, FreeFalling, Falling)
+           clamp((now - start) / max(0.2, openSeconds), 0.05, 1)   if phase == Deploying
+           1                                                        otherwise          (-1 = no canopy out)
+collapse = clamp((now - start) / 1.2, 0, 1) if phase == Landing;  1 if Landed;  else 0      (1 = lying flat)
+rope     : drop = topZ - surfaceZ
+           drop <= 0        -> foot = topZ,          spare = length
+           drop <= length   -> foot = surfaceZ,      spare = length - drop
+           else             -> foot = topZ - length, spare = 0
+```
+
 ## Devices: the view through a device, its HUD and the lasers (DD-037, T-088)
 
 HROT simulates the devices a soldier carries or mans (binoculars, a laser rangefinder, a laser target designator, a remote weapon station ...). Each is a network entity with a brain of its own; the trainee looks through one, clicks its HUD and the device answers. **The client never runs device logic**: it draws what it is sent, hit-tests the hit zones it is sent and answers with element presses. Design: [DD-037](../design/DD-037-Dps-Devices-Hud-And-Lasers.md).

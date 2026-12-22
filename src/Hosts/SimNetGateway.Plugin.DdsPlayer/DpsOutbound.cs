@@ -246,7 +246,7 @@ public sealed class DpsOutbound : IGatewayModule
 
         if (book.HasVehicleLook)
         {
-            _ports.VehicleLook.Send(new DpsItem<D.VehicleLook>(new D.VehicleLook { EntityId = m.Id, Parts = [], Openings = [] }, true));
+            _ports.VehicleLook.Send(new DpsItem<D.VehicleLook>(new D.VehicleLook { EntityId = m.Id, Parts = [], Openings = [], Layout = string.Empty, RopeAnchors = [] }, true));
         }
 
         foreach (int part in book.Parts.Keys)
@@ -360,6 +360,13 @@ public sealed class DpsOutbound : IGatewayModule
             AboardVehicleId = d.AboardVehicle,   // DD-046
             AboardLocal = V3d(d.AboardLocal),
             AboardYaw = d.AboardYaw,
+            DescentKind = (D.DescentKind)(byte)d.DescentKind,   // DD-047: the pivot enums mirror the contract's in order (a rail pins it)
+            DescentPhase = (D.DescentPhase)(byte)d.DescentPhase,
+            Canopy = (D.CanopyKind)(byte)d.Canopy,
+            DescentPhaseStart = d.DescentPhaseStart,
+            DescentAnchorId = d.DescentAnchor,
+            DescentAnchorIndex = d.DescentAnchorIndex,
+            CanopyOpenSeconds = d.CanopyOpenSeconds,
         };
         if (b.HasSentPerson && !PersonDue(b, in person))
         {
@@ -385,7 +392,9 @@ public sealed class DpsOutbound : IGatewayModule
             || p.HeldLook != o.HeldLook || p.SlungLook != o.SlungLook || p.HeldMarking != o.HeldMarking
             || p.LinkKind != o.LinkKind || p.LinkFrom.X != o.LinkFrom.X || p.LinkFrom.Y != o.LinkFrom.Y || p.LinkFrom.Z != o.LinkFrom.Z   // DD-045: never the start (it drifts by float rounding)
             || p.LinkTo.X != o.LinkTo.X || p.LinkTo.Y != o.LinkTo.Y || p.LinkTo.Z != o.LinkTo.Z || p.LinkDuration != o.LinkDuration || p.Swimming != o.Swimming
-            || p.AboardVehicleId != o.AboardVehicleId || p.AboardLocal.X != o.AboardLocal.X || p.AboardLocal.Y != o.AboardLocal.Y || p.AboardLocal.Z != o.AboardLocal.Z || p.AboardYaw != o.AboardYaw;   // DD-046
+            || p.AboardVehicleId != o.AboardVehicleId || p.AboardLocal.X != o.AboardLocal.X || p.AboardLocal.Y != o.AboardLocal.Y || p.AboardLocal.Z != o.AboardLocal.Z || p.AboardYaw != o.AboardYaw   // DD-046
+            || p.DescentKind != o.DescentKind || p.DescentPhase != o.DescentPhase || p.Canopy != o.Canopy || p.DescentPhaseStart != o.DescentPhaseStart || p.DescentAnchorId != o.DescentAnchorId
+            || p.DescentAnchorIndex != o.DescentAnchorIndex || p.CanopyOpenSeconds != o.CanopyOpenSeconds;   // DD-047
     }
 
     // ---- aim and look intent (DD-020 3.2) -----------------------------------------------------------------------------
@@ -482,6 +491,9 @@ public sealed class DpsOutbound : IGatewayModule
             RotorSpoolSeconds = float.IsFinite(m.RotorSpoolSeconds) ? Math.Max(0f, m.RotorSpoolSeconds) : 0f,
             Openings = [.. m.Openings.Take(16).Select(o => OpeningOf(o, crew, motions))],
             Layout = m.Layout.Length > DpsTerrainOutbound.MaxKey ? m.Layout[..DpsTerrainOutbound.MaxKey] : m.Layout,   // DD-046
+            RopesOut = m.RopesOut,   // DD-047
+            RopeLength = m.RopeLength,
+            RopeAnchors = m.RopeAnchors is null ? [] : [.. m.RopeAnchors.Take(8).Select(a => new D.Vec3f { X = (float)a.X, Y = (float)a.Y, Z = (float)a.Z })],
         };
         _ports.VehicleLook.Send(new DpsItem<D.VehicleLook>(look));
     }

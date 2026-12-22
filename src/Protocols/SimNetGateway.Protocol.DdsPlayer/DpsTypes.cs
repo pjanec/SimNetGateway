@@ -361,3 +361,15 @@ public enum TraversalKind : byte
 {
     TraversalKindWalk = 0, TraversalKindJump, TraversalKindClimb, TraversalKindDoor, TraversalKindFly, TraversalKindLadder, TraversalKindVault, TraversalKindLift, TraversalKindOverSide,
 }
+
+/// <summary>How a man comes down (DD-047): the producer's <c>DescentKind</c>; None = he is not coming down. Appendable.</summary>
+public enum DescentKind : byte { DescentKindNone = 0, DescentKindFastRope, DescentKindStaticLine, DescentKindFreeFall, DescentKindEjection }
+
+/// <summary>The phase of a descent (DD-047), the producer's <c>DescentPhase</c>: the animation key (see the client guide's pose table). Appendable.</summary>
+public enum DescentPhase : byte
+{
+    DescentPhaseExit = 0, DescentPhaseGrip, DescentPhaseSlide, DescentPhaseBrake, DescentPhaseFreeFalling, DescentPhaseDeploying, DescentPhaseCanopy, DescentPhaseFlare, DescentPhaseLanding, DescentPhaseLanded, DescentPhaseFalling,
+}
+
+/// <summary>The canopy a jumper flies (DD-047), the producer's <c>CanopyKind</c>. Appendable.</summary>
+public enum CanopyKind : byte { CanopyKindNoCanopy = 0, CanopyKindRound, CanopyKindRamAir }

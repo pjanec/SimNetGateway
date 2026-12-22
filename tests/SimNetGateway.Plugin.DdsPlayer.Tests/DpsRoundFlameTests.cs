@@ -110,6 +110,9 @@ public class DpsRoundFlameTests
         Assert.Equal(Enum.GetNames<HrotHeldLook>().Select(n => "HeldLook" + n), Enum.GetNames<D.HeldLook>());
         Assert.Equal(Enum.GetNames<HrotHeldMarking>().Select(n => "HeldMarking" + n), Enum.GetNames<D.HeldMarking>());
         Assert.Equal(Enum.GetNames<HrotTraversalKind>().Select(n => "TraversalKind" + n), Enum.GetNames<D.TraversalKind>());   // DD-045: the crossing's kind
+        Assert.Equal(Enum.GetNames<HrotDescentKind>().Select(n => "DescentKind" + n), Enum.GetNames<D.DescentKind>());   // DD-047
+        Assert.Equal(Enum.GetNames<HrotDescentPhase>().Select(n => "DescentPhase" + n), Enum.GetNames<D.DescentPhase>());
+        Assert.Equal(Enum.GetNames<HrotCanopyKind>().Select(n => "CanopyKind" + n), Enum.GetNames<D.CanopyKind>());
     }
 
     [Fact]
