@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | review (T-110) |
+| **Status** | approved (R-180, 2026-12-22: "yes, approved, build it"); building (T-110) |
 | **Tasks** | T-110 (this design and its build), T-111 (the frame-breach fix, done) |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact, the client never re-derives), R-177 (DD-044 building records) |
 | **Related** | HROT `docs/designs/underground/DESIGN_Buried_Buildings_And_Moving_Rooms.md` §7.5a (frame doors and breaches, CE-3609), §7.7 (riders across nodes, CE-3611), §7.8 / §7.8a (the hull and the layout as a client builds it, CE-3787) · HROT `docs/designs/naval/DESIGN_Vehicles_With_Decks.md` (H-1 the type names the layout) · HROT notes `NOTE_UiIntegration_To_Backend_Frame_Interiors_And_Aboard_For_The_IG.md` (the ask, CE-11133) and `NOTE_Backend_To_UnrealIg_Frame_Layouts.md` (the answer) · DD-044 (`BuildingPanels`) · DD-045 (`PersonState` crossings) |
@@ -177,7 +177,7 @@ Success conditions are invariants, checked after every operation in seeded tests
 - **0 bytes steady state:** a steady gather of layouts, looks, persons and frame damage allocates nothing.
 - **Mutation checks** (R-065): drop `Merged`, drop the template dedup, send the world pose in `AboardLocal`, key a frame breach as the world's.
 
-## 8. Proposals — awaiting approval
+## 8. Proposals — approved (R-180): *"yes, approved, build it"*
 
 | # | proposal |
 |---|---|
