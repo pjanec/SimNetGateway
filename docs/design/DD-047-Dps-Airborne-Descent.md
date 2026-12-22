@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | review (T-112) |
+| **Status** | approved (R-181, 2026-12-22: "yes, both approved, build"); building (T-112) |
 | **Tasks** | T-112 |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per derived fact, the client never re-derives), R-161 (the client runs HROT's model, checked against reference vectors), R-178 (DD-045: a man's movement state on `PersonState`, sent on change) |
 | **Related** | HROT `docs/designs/airborne/DESIGN_Airborne_Insertion.md` (D-1 the replicated `Descent`, D-5 the phase is the animation key and the canopy's bank is the body's roll, §4 the canopies, slice 2 the ejecting pilot) · HROT `docs/DESIGN_Map_3D_Mode.md` §6w (CE-1119: how HROT's own 3-D map draws the rope, the canopies and a pose per phase; `DescentDraw`) · DD-045 (`PersonState` crossings) · DD-046 (`VehicleLook` appended the same way) |
@@ -161,7 +161,7 @@ sequenceDiagram
 - **0 bytes steady state** with descending men and roping helicopters.
 - **Mutation checks** (R-065): send the phase but not its start; drop the default anchors; compute `RopesOut` from roping only (the last man after the hold loses his rope); swap two phase numbers.
 
-## 8. Proposals — awaiting approval
+## 8. Proposals — approved (R-181): *"yes, both approved, build"*
 
 | # | proposal |
 |---|---|
