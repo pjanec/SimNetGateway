@@ -106,6 +106,35 @@ public class TerrainPartGatherTests
         _ = before;
     }
 
+    /// <summary>HROT CE-5070..5072 (bridge piers are data): a scenario bridge's piers are concrete prisms of its compiled overlay, labelled
+    /// <c>&lt;bridge key&gt;/pier/&lt;k&gt;</c>; they reach the client as <c>Building</c> parts (footprint, base, height, material) with HROT's numbers, like any prism,
+    /// and carry no structure (a pier stands when its deck falls). Exact piers: the polyline's interior points.</summary>
+    [Fact]
+    public void A_scenario_bridges_piers_are_sent_as_concrete_parts_with_HROTs_numbers()
+    {
+        using var h = new Stage();
+        var b = Base();
+        var f = new List<System.Text.Json.Nodes.JsonObject>();
+        f.AddRange(Of(b, TerrainFeature.Bridge, "span", "", 6f, Vector2.Zero, new Vector2(-60, -90), new Vector2(-60, -60), new Vector2(-60, -30), new Vector2(-60, 0)));
+        string doc = OverlayExpansion.WorldDocument(b, f).ToJsonString();
+        var overlay = TerrainWorldParser.Parse(doc, "range", new TerrainAssets(), b.Height);
+        overlay.AttachOverlayJson(doc);
+        var merged = TerrainWorldMerge.Merge(b, overlay);
+        h.Terrain(merged);
+
+        var parts = h.Gather().OfType<HrotTerrainPart>().ToDictionary(p => p.Label);
+        var expected = ScenarioTerrain.PartsOf(merged).Where(p => p.Label.Contains("/pier/", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, expected.Count);                                                                     // the two interior points
+        foreach (var e in expected)
+        {
+            var sent = parts[e.Label];
+            Assert.Equal((HrotTerrainPartKind.Building, "concrete"), (sent.Kind, sent.Material));
+            Assert.Equal((e.BaseZ, e.Height, e.Points.Length), (sent.BaseZ, sent.Height, sent.Points.Count));
+            Assert.True(sent.Height > 0f);
+            Assert.Equal(string.Empty, sent.Structure);                                                      // stands when the deck falls
+        }
+    }
+
     /// <summary>T-104 (R-176; HROT CE-3600): each buried storey of the world goes out as a <c>Buried</c> part with HROT's numbers - the footprint ring at the floor, the floor as <c>BaseZ</c>,
     /// floor to ceiling as <c>Height</c> - and the ground is not touched (no height patch). A world with no buried volume sends none.</summary>
     [Fact]

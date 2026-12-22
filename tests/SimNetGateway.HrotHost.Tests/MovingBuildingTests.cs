@@ -163,7 +163,7 @@ public class MovingBuildingTests
 
         Assert.Equal(3, c130.Walkables.Count(w => !w.Merged));
         Assert.Contains(c130.Walkables, w => w.Kind == HrotWalkableKind.Ramp && !w.Merged);
-        Assert.Contains(c130.Openings, o => o.Kind == HrotOpeningKind.Door && o.DoorIndex == 0);
+        Assert.DoesNotContain(c130.Openings, o => o.Kind == HrotOpeningKind.Door);   // HROT CE-3785: the rear ramp is the aircraft's own opening (VehicleOpenings), no frame door
     }
 
     [Fact]
