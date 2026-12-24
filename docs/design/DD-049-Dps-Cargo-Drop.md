@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | review (T-114) |
+| **Status** | approved (R-183, 2026-12-24: "yes, approved, build it"); building (T-114) |
 | **Tasks** | T-114 |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per fact), R-161 (the client runs HROT's model, checked against vectors), R-181 (DD-047: a descent's fields, its formulas in `descent-vectors-v1.json`) |
 | **Related** | HROT `docs/designs/airborne/DESIGN_Airborne_Insertion.md` §11.12 (CE-13161: `CargoRig`, the cargo descent's states), §11.13 (the drop run) · HROT `Hrot.Presentation/Map3D/EntityBodyLayer3D.cs` `DrawCargoDrop` and `DescentDraw.CargoCanopies` / `CargoCollapse` (CE-13166: HROT's own look) · DD-047 (a man's descent on `PersonState`) · DD-048 (`VehicleLook` appended the same way) |
@@ -116,7 +116,7 @@ sequenceDiagram
 - **0 bytes steady state.**
 - **Mutations:** `CargoRigged` from "has a CargoRig" instead of `Holds`; de-rig progress sent every frame; drop the failed-canopy count.
 
-## 8. Proposals — awaiting approval
+## 8. Proposals — approved (R-183)
 
 | # | proposal |
 |---|---|
