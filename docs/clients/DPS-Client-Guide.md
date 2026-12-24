@@ -500,7 +500,7 @@ A man coming down says so on his `PersonState`; a helicopter's ropes are on its 
 
 | You get | Where | Meaning |
 |---|---|---|
-| `DescentKind` | `PersonState` | `None` (not coming down: ignore the other six), `FastRope`, `StaticLine` (round canopy), `FreeFall` (then ram-air), `Ejection` (rocket seat, then round) |
+| `DescentKind` | `PersonState` | `None` (not coming down: ignore the other six), `FastRope`, `StaticLine` (round canopy), `FreeFall` (then ram-air), `Ejection` (rocket seat, then round), `CargoDrop` (appended: a vehicle under cargo canopies; vehicles carry no `PersonState`, so it is not sent today) |
 | `DescentPhase` | `PersonState` | the animation key, table below |
 | `Canopy` | `PersonState` | `NoCanopy`, `Round`, `RamAir` |
 | `DescentPhaseStart` | `PersonState` | simulation time the phase began |
@@ -545,6 +545,14 @@ rope     : drop = topZ - surfaceZ
            drop <= length   -> foot = surfaceZ,      spare = length - drop
            else             -> foot = topZ - length, spare = 0
 ```
+
+## Display smoke (DD-048, T-113)
+
+The coloured trail of an air show (the MB-339, TKB 419, and any other entity the simulation smokes).
+
+**State, on `VehicleLook`** (sent on change; a late joiner gets it): `DisplaySmokeOn`, `DisplaySmokeRgba` (0xRRGGBBAA), `DisplaySmokeSince` (simulation time of the last change). The colour can change while the smoke stays on, and a switch off and on again shows only as a new `Since`: **start a new stretch of trail at `Since`, where the old one ends**. A trail needs the aircraft's position and rotation (a loop turns it through every attitude). After a replay seek, rebuild the trail or start it fresh. As a reference only, the simulation's own map fades a puff over 45 s, from 0.5 m to about 11 m half width. Nozzle place and look are yours.
+
+**Command, on `ControlFrame`:** set `SmokeTarget` (EntityId; 0 = your own vehicle), `SmokeOn`, `SmokeRgba` (0 = the aircraft's own colour) and increment `SmokeSeq` (a byte, wraps). One changed counter is one request with the newest values (lost frames collapse); the first control frame only sets the baseline. Any joined client, also an observer, may switch any entity's smoke. The answer is the look: the simulation node that moves the aircraft switches it. An unknown or destroyed target does nothing. The reference client: `DpsWorld.SwitchSmoke`.
 
 ## Devices: the view through a device, its HUD and the lasers (DD-037, T-088)
 

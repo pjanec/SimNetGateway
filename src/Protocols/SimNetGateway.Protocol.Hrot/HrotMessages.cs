@@ -424,7 +424,7 @@ public enum HrotCarryRole : byte
 }
 
 /// <summary>DD-047: how a man comes down, HROT's <c>DescentKind</c> by name and number. Mirrors the contract's <c>DescentKind</c>.</summary>
-public enum HrotDescentKind : byte { None = 0, FastRope, StaticLine, FreeFall, Ejection }
+public enum HrotDescentKind : byte { None = 0, FastRope, StaticLine, FreeFall, Ejection, CargoDrop }
 
 /// <summary>DD-047: the phase of a descent (the animation key), HROT's <c>DescentPhase</c> by name and number. Mirrors the contract's <c>DescentPhase</c>.</summary>
 public enum HrotDescentPhase : byte { Exit = 0, Grip, Slide, Brake, FreeFalling, Deploying, Canopy, Flare, Landing, Landed, Falling }
@@ -520,7 +520,8 @@ public readonly record struct HrotVehicleLook(
     int Id, HrotKillKind Destruction, bool TurretThrown, bool Burning, bool Smoking, uint Lights, IReadOnlyList<(byte Part, byte State)> Parts,
     IReadOnlyList<(byte Opening, float Progress)> Openings, float RotorSpeed = 0f, IReadOnlyList<byte>? CrewExposed = null, bool FlailActive = false,
     float RotorTarget = 0f, float RotorFrom = 0f, double RotorChangedAt = 0.0, float RotorSpoolSeconds = 0f, IReadOnlyList<HrotOpeningMotion>? OpeningMotions = null,
-    bool Airborne = false, HrotBridgeLayer BridgeLayer = HrotBridgeLayer.NoSpan, string Layout = "", bool RopesOut = false, float RopeLength = 0f, IReadOnlyList<HrotVec3>? RopeAnchors = null) : IHrotToGatewayMessage;
+    bool Airborne = false, HrotBridgeLayer BridgeLayer = HrotBridgeLayer.NoSpan, string Layout = "", bool RopesOut = false, float RopeLength = 0f, IReadOnlyList<HrotVec3>? RopeAnchors = null,
+    bool DisplaySmokeOn = false, uint DisplaySmokeRgba = 0u, double DisplaySmokeSince = 0.0) : IHrotToGatewayMessage;
 
 /// <summary>One opening's timed motion (DD-020 3.2): it moves at a constant rate to <paramref name="Target"/> (1 open, 0 closed) from the other end, starting at sim time <paramref name="ChangedAt"/> and taking <paramref name="Seconds"/> for the whole way (0 = instant).</summary>
 public readonly record struct HrotOpeningMotion(byte Opening, float Target, double ChangedAt, float Seconds);

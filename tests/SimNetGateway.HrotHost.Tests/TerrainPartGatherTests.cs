@@ -32,8 +32,8 @@ public class TerrainPartGatherTests
         int n = 201; var h = new float[n * n];
         for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) h[y * n + x] = 0.05f * x;   // a gentle slope east
         var flat = new TerrainWorld { Name = "range", BoundsMin = new Vector2(-100f), BoundsMax = new Vector2(100f), Height = new TerrainHeightGrid(new Vector2(-100f), 1f, n, n, h) };
-        var b = TerrainWorldParser.Parse("{\"type\":\"FeatureCollection\",\"hrot\":{\"schemaVersion\":1,\"bounds\":[-100,-100,100,100],\"groundZ\":0},\"features\":[" + House("B") + "]}", "range", new TerrainAssets(), flat.Height);
-        return new TerrainWorld { Name = "range", BoundsMin = new Vector2(-100f), BoundsMax = new Vector2(100f), Height = flat.Height, Buildings = b.Buildings, Prisms = b.Prisms, Panels = b.Panels, Walkables = b.Walkables, Doors = b.Doors };
+        var b = TerrainWorldParser.Parse("{\"type\":\"FeatureCollection\",\"hrot\":{\"schemaVersion\":1,\"bounds\":[-100,-100,100,100],\"groundZ\":0},\"features\":[" + House("B") + "]}", "range", new TerrainAssets(), flat);
+        return new TerrainWorld { Name = "range", BoundsMin = new Vector2(-100f), BoundsMax = new Vector2(100f), Height = flat.OneGridOrFlat("test"), Buildings = b.Buildings, Prisms = b.Prisms, Panels = b.Panels, Walkables = b.Walkables, Doors = b.Doors };
     }
 
     private static System.Collections.Generic.IReadOnlyList<System.Text.Json.Nodes.JsonObject> Of(TerrainWorld b, byte kind, string key, string template, float pad, Vector2 at, params Vector2[] points)
@@ -49,7 +49,7 @@ public class TerrainPartGatherTests
         f.AddRange(Of(b, TerrainFeature.Ground, "low", "lower", 1.5f, Vector2.Zero, new Vector2(-60, 0), new Vector2(-20, 0), new Vector2(-20, 40), new Vector2(-60, 40)));
         if (withDitch) f.AddRange(Of(b, TerrainFeature.Ground, "dit", "ditch", 0f, Vector2.Zero, new Vector2(10, -50), new Vector2(40, -50)));
         string doc = OverlayExpansion.WorldDocument(b, f).ToJsonString();
-        var overlay = TerrainWorldParser.Parse(doc, "range", new TerrainAssets(), b.Height);
+        var overlay = TerrainWorldParser.Parse(doc, "range", new TerrainAssets(), b);
         overlay.AttachOverlayJson(doc);
         return TerrainWorldMerge.Merge(b, overlay);
     }
@@ -117,7 +117,7 @@ public class TerrainPartGatherTests
         var f = new List<System.Text.Json.Nodes.JsonObject>();
         f.AddRange(Of(b, TerrainFeature.Bridge, "span", "", 6f, Vector2.Zero, new Vector2(-60, -90), new Vector2(-60, -60), new Vector2(-60, -30), new Vector2(-60, 0)));
         string doc = OverlayExpansion.WorldDocument(b, f).ToJsonString();
-        var overlay = TerrainWorldParser.Parse(doc, "range", new TerrainAssets(), b.Height);
+        var overlay = TerrainWorldParser.Parse(doc, "range", new TerrainAssets(), b);
         overlay.AttachOverlayJson(doc);
         var merged = TerrainWorldMerge.Merge(b, overlay);
         h.Terrain(merged);
@@ -145,7 +145,7 @@ public class TerrainPartGatherTests
         var ring = new[] { new Vector2(10, 10), new Vector2(14, 10), new Vector2(14, 13), new Vector2(10, 13) };
         var world = new TerrainWorld
         {
-            Name = "range", BoundsMin = b.BoundsMin, BoundsMax = b.BoundsMax, Height = b.Height, Buildings = b.Buildings, Prisms = b.Prisms, Panels = b.Panels, Walkables = b.Walkables, Doors = b.Doors,
+            Name = "range", BoundsMin = b.BoundsMin, BoundsMax = b.BoundsMax, Height = b.OneGridOrFlat("test"), Buildings = b.Buildings, Prisms = b.Prisms, Panels = b.Panels, Walkables = b.Walkables, Doors = b.Doors,
             Buried = [BuriedVolume.Make(ring, -2.5f, -0.5f, 0, "dug", 0), BuriedVolume.Make(ring, -5f, -2.5f, 0, "dug", 1)],
         };
         h.Terrain(world);
@@ -231,8 +231,8 @@ public class TerrainPartGatherTests
     {
         int n = 201; var h = new float[n * n]; Array.Fill(h, 2f);
         var flat = new TerrainWorld { Name = "range", BoundsMin = new Vector2(-100f), BoundsMax = new Vector2(100f), Height = new TerrainHeightGrid(new Vector2(-100f), 1f, n, n, h) };
-        var b = TerrainWorldParser.Parse("{\"type\":\"FeatureCollection\",\"hrot\":{\"schemaVersion\":1,\"bounds\":[-100,-100,100,100],\"groundZ\":2},\"features\":[" + House("B") + "]}", "range", new TerrainAssets(), flat.Height);
-        return new TerrainWorld { Name = "range", BoundsMin = new Vector2(-100f), BoundsMax = new Vector2(100f), Height = flat.Height, Buildings = b.Buildings, Prisms = b.Prisms, Panels = b.Panels, Walkables = b.Walkables, Doors = b.Doors };
+        var b = TerrainWorldParser.Parse("{\"type\":\"FeatureCollection\",\"hrot\":{\"schemaVersion\":1,\"bounds\":[-100,-100,100,100],\"groundZ\":2},\"features\":[" + House("B") + "]}", "range", new TerrainAssets(), flat);
+        return new TerrainWorld { Name = "range", BoundsMin = new Vector2(-100f), BoundsMax = new Vector2(100f), Height = flat.OneGridOrFlat("test"), Buildings = b.Buildings, Prisms = b.Prisms, Panels = b.Panels, Walkables = b.Walkables, Doors = b.Doors };
     }
 
     private static JsonObject ScenarioHouse(string label, float x, float y, string template = "house-2f") => new()
@@ -257,7 +257,7 @@ public class TerrainPartGatherTests
 
         if (f.Count == 0) return b;
         string doc = OverlayExpansion.WorldDocument(b, f).ToJsonString();
-        var overlay = TerrainWorldParser.Parse(doc, "range", assets, b.Height);
+        var overlay = TerrainWorldParser.Parse(doc, "range", assets, b);
         overlay.AttachOverlayJson(doc);
         return TerrainWorldMerge.Merge(b, overlay);
     }

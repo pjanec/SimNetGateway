@@ -455,6 +455,17 @@ public sealed class DpsWorld : IDisposable
         _lastUseLabel = own.UseLabel ?? string.Empty;
     }
 
+    /// <summary>
+    /// DD-048: asks to switch the display smoke of an entity (0 = the player's own vehicle) to on / off in a colour 0xRRGGBBAA (0 = the aircraft's own): the counter changes, the next control frames carry it. The state comes back on the vehicle's <c>VehicleLook</c>.
+    /// </summary>
+    public void SwitchSmoke(int target, bool on, uint rgba = 0)
+    {
+        _frame.SmokeSeq = unchecked((byte)(_frame.SmokeSeq + 1));
+        _frame.SmokeTarget = target;
+        _frame.SmokeOn = on;
+        _frame.SmokeRgba = rgba;
+    }
+
     /// <summary>Takes what the gateway published since the last call.</summary>
     public void Pump()
     {

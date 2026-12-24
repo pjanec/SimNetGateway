@@ -161,13 +161,15 @@ public readonly record struct PlayerUnitStatus(
 /// (<see cref="ShotSeq"/>, <see cref="CancelSeq"/>, <see cref="AmmoSeq"/>, <see cref="UseSeq"/>) are passed through unchanged. DD-040: <see cref="SeatSeq"/> is the seat press counter (a change moves the seat to the vehicle's next seat; the station
 /// acts on it, it is not forwarded), <see cref="RoundPickSeq"/> / <see cref="RoundPickSlot"/> / <see cref="RoundPickIndex"/> the round pick (forwarded into HROT's operator frame). <see cref="Lean"/> is 0 none,
 /// 1 left, 2 right; <see cref="Stance"/> is the wanted stance + 1 (0 = no request).
+/// DD-048: <see cref="SmokeSeq"/> is the display smoke press counter - a change asks the node that moves <see cref="SmokeTarget"/> (network id; 0 = the seat's vehicle) to switch it <see cref="SmokeOn"/> in <see cref="SmokeRgba"/> (0xRRGGBBAA; 0 = the aircraft's own colour).
 /// <see cref="Verb"/> is the use verb the client asked for as the pivot's enum (None = use the number <see cref="UseVerb"/>); the host maps it to HROT's verb by member name and answers NotOffered for one HROT has no such verb for (DD-020 3.3, T-081).
 /// </summary>
 public readonly record struct PlayerControl(
     uint Seq, float Forward, float Lateral, float Steer, float Yaw, float Vertical, byte Gait, bool Trigger, byte Mount, HrotVec3 AimPoint, byte Stance,
     byte ShotSeq, byte CancelSeq, byte AmmoSeq, int ShotTarget, byte UseSeq, byte UseVerb, int UseTarget, float Lean, bool Binoculars, HrotVec3 LookFrom,
     HrotVec3 LookDir, byte FirePref, HrotUseVerb Verb = HrotUseVerb.None, int ViewedDevice = 0, IReadOnlyList<DevicePress>? DevicePresses = null,
-    byte SeatSeq = 0, byte RoundPickSeq = 0, byte RoundPickSlot = 0, byte RoundPickIndex = 0);
+    byte SeatSeq = 0, byte RoundPickSeq = 0, byte RoundPickSlot = 0, byte RoundPickIndex = 0,
+    byte SmokeSeq = 0, int SmokeTarget = 0, bool SmokeOn = false, uint SmokeRgba = 0);
 
 /// <summary>
 /// One element of a device's HUD the client pressed (DD-037): <see cref="PressCount"/> is a wrapping COUNTER per (device, kind, element); the station presses the difference to the count it last applied. <see cref="DeviceId"/> is the

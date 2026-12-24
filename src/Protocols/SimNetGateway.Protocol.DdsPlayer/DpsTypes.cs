@@ -90,8 +90,8 @@ public enum GizmoTextStyle : byte { GizmoTextStylePlain = 0, GizmoTextStyleHalo,
 /// <summary>The condition of a vehicle part (intact, damaged or destroyed).</summary>
 public enum PartCondition : byte { PartConditionIntact = 0, PartConditionDamaged, PartConditionDestroyed }
 
-/// <summary>How a vehicle was destroyed (the producer's destruction kinds): None = not destroyed; Unknown = destroyed in a way this contract does not name.</summary>
-public enum KillKind : byte { KillKindNone = 0, KillKindKnockedOut, KillKindBurntOut, KillKindCatastrophic, KillKindUnknown }
+/// <summary>How a vehicle was destroyed (the producer's destruction kinds): None = not destroyed; Unknown = destroyed in a way this contract does not name; Crushed = driven over, draw it flat (appended).</summary>
+public enum KillKind : byte { KillKindNone = 0, KillKindKnockedOut, KillKindBurntOut, KillKindCatastrophic, KillKindUnknown, KillKindCrushed }
 
 /// <summary>The effect's category; None = a kind this contract does not name (the effect's TKB <c>EffectType</c> still identifies it).</summary>
 public enum EffectKind : byte { EffectKindNone = 0, EffectKindMuzzleFlash, EffectKindExplosion, EffectKindGroundMark, EffectKindWreckFlame, EffectKindWreckSmoke }
@@ -363,7 +363,7 @@ public enum TraversalKind : byte
 }
 
 /// <summary>How a man comes down (DD-047): the producer's <c>DescentKind</c>; None = he is not coming down. Appendable.</summary>
-public enum DescentKind : byte { DescentKindNone = 0, DescentKindFastRope, DescentKindStaticLine, DescentKindFreeFall, DescentKindEjection }
+public enum DescentKind : byte { DescentKindNone = 0, DescentKindFastRope, DescentKindStaticLine, DescentKindFreeFall, DescentKindEjection, DescentKindCargoDrop }
 
 /// <summary>The phase of a descent (DD-047), the producer's <c>DescentPhase</c>: the animation key (see the client guide's pose table). Appendable.</summary>
 public enum DescentPhase : byte

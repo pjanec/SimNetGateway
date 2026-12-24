@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved (R-182, 2026-12-24: "Yes"); building (T-113) |
+| **Status** | approved (R-182, 2026-12-24: "Yes"); built (T-113) |
 | **Tasks** | T-113 |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per fact; the client never re-derives) |
 | **Related** | HROT `docs/designs/air-show/DESIGN_Air_Show.md` (owns the figures, the smoke, the display flight) · HROT notes `NOTE_UnrealIg_To_Coordinator_MB339_And_Display_Smoke.md` (the ask, S-1..S-6) and `NOTE_Acro_To_UnrealIg_And_Gateway_MB339_And_Display_Smoke.md` (the answer: S-4 / S-5 are the gateway's) · DD-046 / DD-047 (`VehicleLook` appended the same way) · DD-020 (`ControlFrame` sequence counters, `UseSeq`) |
@@ -128,4 +128,14 @@ sequenceDiagram
 
 ## 9. As-built notes
 
-*(empty until built)*
+Built in T-113. Deviations and findings:
+
+| design said | as built, and why |
+|---|---|
+| D-3 / D-4: any joined client | the station reads the smoke counter BEFORE its "seat is playing" check, so an observing client drives the show too; target 0 without a seat unit is unknown (one warning) |
+| D-3: target 0 = the seat vehicle | the vehicle the seat's man rides (`IsEmbarkedTag`), else the unit itself; the actor is the seat's unit (none for an observer) |
+| D-5: unknown or dead | "dead" is `Health.Current <= 0` or an entity no longer alive; the warned targets are forgotten at leave and at a world boundary |
+| section 6: smoke on a non-vehicle | only entities that get a `VehicleLook` (platforms) show it; others are not sent (none is built in HROT) |
+| (the HROT merge) | HROT had moved (coordinator merge): the gateway was adapted before this build would pass: `KillKind` + `Crushed` and `DescentKind` + `CargoDrop` appended (contract mirrors, R-133); `descent-vectors-v1.json` regenerated (more rows, same formulas); tests follow the new c130 / LCM layouts and the insets' `TerrainWorld` constructor |
+
+**Open for a next design:** a vehicle's `CargoDrop` descent (three cargo canopies, `DescentDraw.CargoCanopies`) is not sent: vehicles have no `PersonState` and `VehicleLook` carries no descent.

@@ -14,7 +14,7 @@ internal static class DescentVectors
     public const double Tolerance = 0.0005;
 
     /// <summary>The HROT commit the vectors were generated on (a note for the reader; the check is the functions themselves).</summary>
-    public const string HrotSha = "bdd70fb04e";
+    public const string HrotSha = "99276efdb4";
 
     /// <summary>The canopy's opening (-1 = none out) for a phase that began at <see cref="PhaseStart"/>, at sim time <see cref="Now"/>. Kind, Phase and Canopy are the simulation's numbers (the contract's enums).</summary>
     public sealed class OpeningCase

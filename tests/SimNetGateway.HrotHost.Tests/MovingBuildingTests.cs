@@ -163,7 +163,7 @@ public class MovingBuildingTests
 
         Assert.Equal(3, c130.Walkables.Count(w => !w.Merged));
         Assert.Contains(c130.Walkables, w => w.Kind == HrotWalkableKind.Ramp && !w.Merged);
-        Assert.DoesNotContain(c130.Openings, o => o.Kind == HrotOpeningKind.Door);   // HROT CE-3785: the rear ramp is the aircraft's own opening (VehicleOpenings), no frame door
+        Assert.Equal([0, 1], c130.Openings.Where(o => o.Kind == HrotOpeningKind.Door).Select(o => o.DoorIndex));   // HROT CE-13159: the two para doors (the rear ramp is the aircraft's own opening, CE-3785)
     }
 
     [Fact]
@@ -337,12 +337,12 @@ public class MovingBuildingTests
         h.Vehicle(2001, "c130-hold");
         h.Gather();
         var local = FramePieces.Of(Assets(), "c130-hold").Local;
-        var damage = h.Damage(2001, Hole(3, 1f, 2f), Hole(5, 4f, 6f));
+        var damage = h.Damage(2001, Hole(0, 1f, 2f), Hole(2, 1f, 2f));
         var sent = Assert.Single(h.Gather().Of<HrotBuildingDamage>());
         Assert.Equal("frame/2001", sent.Building);
         Assert.False(sent.Collapsed);
         Assert.Empty(sent.Windows);
-        Assert.Equal([3, 5], sent.Breaches.Select(b => b.Panel));
+        Assert.Equal([0, 2], sent.Breaches.Select(b => b.Panel));
         foreach (var b in sent.Breaches)
         {
             int global = BuildingPanelIndex.ToGlobal(local, 0, b.Panel);
@@ -354,8 +354,8 @@ public class MovingBuildingTests
         Assert.Empty(h.Gather().Of<HrotBuildingDamage>());
 
         // the second damage entity of the same vehicle adds its own and a duplicate merges, as HROT's world slots do
-        h.Damage(2001, Hole(3, 1f, 2f), Hole(0, 0f, 1f));
-        Assert.Equal([0, 3, 5], Assert.Single(h.Gather().Of<HrotBuildingDamage>()).Breaches.Select(b => b.Panel));
+        h.Damage(2001, Hole(0, 1f, 2f), Hole(1, 0f, 1f));
+        Assert.Equal([0, 1, 2], Assert.Single(h.Gather().Of<HrotBuildingDamage>()).Breaches.Select(b => b.Panel));
 
         // the vehicle goes: its record is disposed once, although the damage entity stays
         h.RemoveHrotEntity(h.Map.TryGetEntity(2001, out var vehicle) ? vehicle : default);

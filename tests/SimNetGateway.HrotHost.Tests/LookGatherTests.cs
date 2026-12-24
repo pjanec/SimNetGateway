@@ -368,7 +368,7 @@ public class LookGatherTests
         Assert.Equal(["MuzzleFlash", "Explosion", "Decal", "Tracer", "Fire", "Smoke", "Flare", "Chaff", "FlameJet"], Enum.GetNames<Fdp.Toolkit.Tkb.Domain.EffectKind>());
         Assert.Equal(["Small", "Medium", "Large", "Huge"], Enum.GetNames<Hrot.Core.Tkb.EffectTkbCatalog.CalibreClass>());
         Assert.Equal(["Ground", "Water", "Building", "Vehicle", "Person", "Air"], Enum.GetNames<Hrot.Look.Effects.EffectSurface>());
-        Assert.Equal(["None", "KnockedOut", "BurntOut", "Catastrophic"], Enum.GetNames<DestructionKind>());
+        Assert.Equal(["None", "KnockedOut", "BurntOut", "Catastrophic", "Crushed"], Enum.GetNames<DestructionKind>());
     }
 
     /// <summary>

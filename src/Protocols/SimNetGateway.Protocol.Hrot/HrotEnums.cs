@@ -184,7 +184,7 @@ public enum HrotImpactKind : byte
 /// <summary>Mirrors the DPS <c>KillKind</c> (T-080).</summary>
 public enum HrotKillKind : byte
 {
-    None = 0, KnockedOut, BurntOut, Catastrophic, Unknown,
+    None = 0, KnockedOut, BurntOut, Catastrophic, Unknown, Crushed,
 }
 
 /// <summary>Mirrors the DPS <c>EffectKind</c> (T-080). <c>Omitted</c> (pivot only, last) = a kind DPS deliberately does not carry (tracer, flare, chaff): the effect is not sent.</summary>

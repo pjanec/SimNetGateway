@@ -257,7 +257,8 @@ module SimNetGateway {
                 KillKindKnockedOut,
                 KillKindBurntOut,
                 KillKindCatastrophic,
-                KillKindUnknown
+                KillKindUnknown,
+                KillKindCrushed
             };
 
             @bit_bound(8)
@@ -938,7 +939,8 @@ module SimNetGateway {
                 DescentKindFastRope,
                 DescentKindStaticLine,
                 DescentKindFreeFall,
-                DescentKindEjection
+                DescentKindEjection,
+                DescentKindCargoDrop
             };
 
             @bit_bound(8)

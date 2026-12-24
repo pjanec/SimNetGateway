@@ -97,6 +97,9 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
     // DD-040: the seat press counter last seen (null = none yet: the first frame only sets the baseline), the unit the seat was playing when it switched (0 = no switch to settle), and the client's press
     // counters at that moment - the NEW unit's brain counts presses from 0, so the counters it is sent are the client's minus these (a press made before the switch is never replayed on the gunner)
     private byte? _clientSeatSeq;
+    // DD-048: the display smoke counter last seen (null = none yet: the first frame only adopts it) and the targets already warned about for this client
+    private byte? _clientSmokeSeq;
+    private readonly HashSet<int> _smokeWarned = new();
     private int _switchedFrom;
     private byte _baseShot, _baseCancel, _baseAmmo, _basePick;
     private readonly List<Entity> _seats = new();
@@ -387,7 +390,13 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
 
     public void Control(in PlayerControl frame)
     {
-        if (_detached || _flow.State != PlayerSlotState.Playing || _orders is null)
+        if (_detached)
+        {
+            return;
+        }
+
+        SmokePress(in frame);   // DD-048: any joined client, also one that only observes, may switch a display's smoke
+        if (_flow.State != PlayerSlotState.Playing || _orders is null)
         {
             return;
         }
@@ -477,6 +486,52 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
         _log?.Invoke($"player seat {Station}: seat switch {_flow.UnitId} -> {id}");
     }
 
+    /// <summary>
+    /// DD-048 (D-3, D-4, D-5): a NEW <c>SmokeSeq</c> asks HROT's <c>DisplaySmoke.Request</c> once with the frame's latest values - the node that moves the entity switches it, the gateway never writes the component. The first frame
+    /// only adopts the counter. Target 0 is the seat's vehicle (the unit itself when it walks or drives no vehicle) and the actor is the seat's unit. A target that is unknown or dead, or a request HROT does not take, does nothing but one
+    /// warning per target.
+    /// </summary>
+    private void SmokePress(in PlayerControl frame)
+    {
+        bool press = _clientSmokeSeq is { } seen && frame.SmokeSeq != seen;
+        _clientSmokeSeq = frame.SmokeSeq;
+        if (!press)
+        {
+            return;
+        }
+
+        var world = _world;
+        var map = _services.EntityMap;
+        var actor = world is null ? Entity.Null : HeldBody(world);
+        var target = Entity.Null;
+        if (world is not null && map is not null)
+        {
+            if (frame.SmokeTarget != 0)
+            {
+                map.TryGetEntity(frame.SmokeTarget, out target);
+            }
+            else if (!actor.IsNull)
+            {
+                target = world.IsComponentTypeRegistered<IsEmbarkedTag>() && world.HasComponent<IsEmbarkedTag>(actor) ? world.GetComponentRO<IsEmbarkedTag>(actor).VehicleEntity : actor;
+            }
+        }
+
+        if (world is not null && !target.IsNull && world.IsAlive(target) && !IsDead(world, target)
+            && Fdp.Toolkit.Motion.DisplaySmoke.Request(world, target, frame.SmokeOn, frame.SmokeRgba, actor))
+        {
+            return;
+        }
+
+        if (_smokeWarned.Add(frame.SmokeTarget))
+        {
+            _log?.Invoke($"dps: warning: player seat {Station}: the display smoke of entity {frame.SmokeTarget} cannot be switched (unknown or destroyed, or this node has no smoke switching)");
+        }
+    }
+
+    private static bool IsDead(EntityRepository world, Entity e) =>
+        world.IsComponentTypeRegistered<Fdp.Toolkit.Combat.Components.Health>() && world.HasComponent<Fdp.Toolkit.Combat.Components.Health>(e)
+        && world.GetComponentRO<Fdp.Toolkit.Combat.Components.Health>(e).Current <= 0f;
+
     /// <summary>Wall seconds since the last step, through the seat's own clock (<see cref="NowMs"/>: tests move it), into HROT's hand-over (DD-029 D-1).</summary>
     private void StepHandOver(bool running)
     {
@@ -495,6 +550,8 @@ public sealed class HrotPlayerStation : IPlayerStation, IGizmoSource
         _clientUseSeq = 0;
         _fwdUseSeq = 0;
         _clientSeatSeq = null;
+        _clientSmokeSeq = null;
+        _smokeWarned.Clear();
         _switchedFrom = 0;
         _seatReason = string.Empty;
         _baseShot = _baseCancel = _baseAmmo = _basePick = 0;

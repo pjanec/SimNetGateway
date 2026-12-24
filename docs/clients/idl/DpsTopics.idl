@@ -257,6 +257,9 @@ module SimNetGateway {
                 boolean RopesOut;
                 float RopeLength;
                 sequence<SimNetGateway::Protocol::DdsPlayer::Vec3f, 8> RopeAnchors;
+                boolean DisplaySmokeOn;
+                uint32 DisplaySmokeRgba;
+                double DisplaySmokeSince;
             };
 
             @topic
@@ -866,6 +869,10 @@ module SimNetGateway {
                 octet SeatSeq;
                 octet RoundPickSeq;
                 SimNetGateway::Protocol::DdsPlayer::RoundPick RoundPick;
+                octet SmokeSeq;
+                int32 SmokeTarget;
+                boolean SmokeOn;
+                uint32 SmokeRgba;
             };
 
             @topic

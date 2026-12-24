@@ -493,6 +493,9 @@ public sealed class DpsOutbound : IGatewayModule
             Layout = m.Layout.Length > DpsTerrainOutbound.MaxKey ? m.Layout[..DpsTerrainOutbound.MaxKey] : m.Layout,   // DD-046
             RopesOut = m.RopesOut,   // DD-047
             RopeLength = m.RopeLength,
+            DisplaySmokeOn = m.DisplaySmokeOn,   // DD-048
+            DisplaySmokeRgba = m.DisplaySmokeRgba,
+            DisplaySmokeSince = double.IsFinite(m.DisplaySmokeSince) ? m.DisplaySmokeSince : 0.0,
             RopeAnchors = m.RopeAnchors is null ? [] : [.. m.RopeAnchors.Take(8).Select(a => new D.Vec3f { X = (float)a.X, Y = (float)a.Y, Z = (float)a.Z })],
         };
         _ports.VehicleLook.Send(new DpsItem<D.VehicleLook>(look));

@@ -385,19 +385,32 @@ internal sealed class VehicleLookGather
         var (rotorTarget, rotorFrom, rotorAt, rotorSeconds) = SpoolOf(world, tkb, e, id, now);
         string layout = _layouts?.KeyOf(id) ?? string.Empty;   // DD-046: the key of the vehicle's moving-building layout
         bool ropesOut = RopesOf(world, e, out float ropeLength);   // DD-047
+        // DD-048: the display smoke, HROT's replicated state; OwnRgba only resolves a switch inside HROT and is never sent
+        bool smokeOn = false;
+        uint smokeRgba = 0u;
+        double smokeSince = 0.0;
+        if (world.IsComponentTypeRegistered<DisplaySmoke>() && world.HasComponent<DisplaySmoke>(e))
+        {
+            var smoke = world.GetComponentRO<DisplaySmoke>(e);
+            smokeOn = smoke.On != 0;
+            smokeRgba = smoke.Rgba;
+            smokeSince = smoke.Since;
+        }
+
         bool known = _sent.TryGetValue(id, out var previous);
         if (known && previous.Destruction == destruction && previous.TurretThrown == turret && previous.Burning == burning
             && previous.Smoking == smoking && previous.Lights == lights && SameParts(previous.Parts, _parts) && SameMotions(previous.OpeningMotions, _motions)
             && previous.RotorTarget == rotorTarget && previous.RotorFrom == rotorFrom && previous.RotorChangedAt == rotorAt && previous.RotorSpoolSeconds == rotorSeconds
             && SameCrew(previous.CrewExposed, _crew) && previous.FlailActive == flail && previous.Airborne == airborne && previous.BridgeLayer == bridgeLayer && previous.Layout == layout
-            && previous.RopesOut == ropesOut && previous.RopeLength == ropeLength && SameAnchors(previous.RopeAnchors, _ropes))
+            && previous.RopesOut == ropesOut && previous.RopeLength == ropeLength && SameAnchors(previous.RopeAnchors, _ropes)
+            && previous.DisplaySmokeOn == smokeOn && previous.DisplaySmokeRgba == smokeRgba && previous.DisplaySmokeSince == smokeSince)
         {
             message = default;
             return false;   // the steady path allocates nothing
         }
 
         message = new HrotVehicleLook(id, destruction, turret, burning, smoking, lights, _parts.ToArray(), _openings.ToArray(), rotor, _crew.Count == 0 ? null : _crew.ToArray(), flail,
-            rotorTarget, rotorFrom, rotorAt, rotorSeconds, _motions.ToArray(), airborne, bridgeLayer, layout, ropesOut, ropeLength, _ropes.Count == 0 ? null : _ropes.ToArray());
+            rotorTarget, rotorFrom, rotorAt, rotorSeconds, _motions.ToArray(), airborne, bridgeLayer, layout, ropesOut, ropeLength, _ropes.Count == 0 ? null : _ropes.ToArray(), smokeOn, smokeRgba, smokeSince);
         _sent[id] = message;
         return true;
     }

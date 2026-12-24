@@ -379,6 +379,12 @@ public partial struct VehicleLook
     public float RopeLength;
     /// <summary>The ropes' places in the vehicle's frame (x forward, y left, z up from the vehicle's origin); empty while no rope is out. A man's <see cref="PersonState.DescentAnchorIndex"/> picks one, modulo the count. Appended (T-112).</summary>
     [DdsBound(8)] public List<Vec3f> RopeAnchors;
+    /// <summary>DD-048: the coloured display smoke is emitting. Appended (T-113).</summary>
+    public bool DisplaySmokeOn;
+    /// <summary>The smoke's colour now, 0xRRGGBBAA (0 = never switched). A change while on starts a new stretch of the trail. Appended (T-113).</summary>
+    public uint DisplaySmokeRgba;
+    /// <summary>Simulation time of the last change (on, off or colour); the trail of the current stretch starts here. Appended (T-113).</summary>
+    public double DisplaySmokeSince;
 }
 
 /// <summary>
@@ -1328,6 +1334,14 @@ public partial struct ControlFrame
     /// <summary>DD-040 D-4: the round pick press counter (wraps): a change asks the weapon in <see cref="RoundPick"/>.Slot to load the round at <see cref="RoundPick"/>.Index of its <see cref="AmmoEntry.RoundList"/>.</summary>
     public byte RoundPickSeq;
     public RoundPick RoundPick;
+    /// <summary>DD-048: the display smoke press counter (wraps): a change asks the simulation to switch the smoke of <see cref="SmokeTarget"/> to <see cref="SmokeOn"/> / <see cref="SmokeRgba"/> (one request with the newest values). The first frame only sets the baseline. Appended (T-113).</summary>
+    public byte SmokeSeq;
+    /// <summary>The entity whose smoke to switch (EntityId); 0 = the player's own vehicle. Any joined client may switch any entity. Appended (T-113).</summary>
+    public int SmokeTarget;
+    /// <summary>Appended (T-113).</summary>
+    public bool SmokeOn;
+    /// <summary>0xRRGGBBAA; 0 = the aircraft's own colour. Appended (T-113).</summary>
+    public uint SmokeRgba;
 }
 
 /// <summary>A round pick (DD-040 D-4): the weapon (its <see cref="AmmoEntry.Slot"/>, the frame's <see cref="ControlFrame.Mount"/> numbering) and the round (an index into its <see cref="AmmoEntry.RoundList"/>).</summary>
