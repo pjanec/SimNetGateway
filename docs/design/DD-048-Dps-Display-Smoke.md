@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | review (T-113) |
+| **Status** | approved (R-182, 2026-12-24: "Yes"); building (T-113) |
 | **Tasks** | T-113 |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per fact; the client never re-derives) |
 | **Related** | HROT `docs/designs/air-show/DESIGN_Air_Show.md` (owns the figures, the smoke, the display flight) · HROT notes `NOTE_UnrealIg_To_Coordinator_MB339_And_Display_Smoke.md` (the ask, S-1..S-6) and `NOTE_Acro_To_UnrealIg_And_Gateway_MB339_And_Display_Smoke.md` (the answer: S-4 / S-5 are the gateway's) · DD-046 / DD-047 (`VehicleLook` appended the same way) · DD-020 (`ControlFrame` sequence counters, `UseSeq`) |
@@ -118,7 +118,7 @@ sequenceDiagram
 - **0 bytes steady state.**
 - **Mutations:** send `OwnRgba` instead of `Rgba`; request on every frame (not on a counter change); drop `Since` from the change check.
 
-## 8. Proposals — awaiting approval
+## 8. Proposals — approved (R-182)
 
 | # | proposal |
 |---|---|
