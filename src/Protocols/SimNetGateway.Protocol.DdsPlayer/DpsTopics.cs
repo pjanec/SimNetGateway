@@ -385,6 +385,22 @@ public partial struct VehicleLook
     public uint DisplaySmokeRgba;
     /// <summary>Simulation time of the last change (on, off or colour); the trail of the current stretch starts here. Appended (T-113).</summary>
     public double DisplaySmokeSince;
+    /// <summary>DD-049: the vehicle's own descent (a cargo drop); None = not coming down. See the client guide's "Cargo drop". Appended (T-114).</summary>
+    public DescentKind DescentKind;
+    /// <summary>The phase of that descent; meaningless while <see cref="DescentKind"/> is None. Appended (T-114).</summary>
+    public DescentPhase DescentPhase;
+    /// <summary>Simulation time the phase began; 0 while not descending. Appended (T-114).</summary>
+    public double DescentPhaseStart;
+    /// <summary>The seconds the cargo canopies take to open (0 while not a cargo drop). Appended (T-114).</summary>
+    public float CanopyOpenSeconds;
+    /// <summary>The vehicle is lashed to its airdrop platform (rigged and not yet freed). Appended (T-114).</summary>
+    public bool CargoRigged;
+    /// <summary>Of its three cargo canopies, those that do not open (streamers). Appended (T-114).</summary>
+    public byte CargoFailedCanopies;
+    /// <summary>How far the crew has freed it from its platform: 0 rigged .. 1 free; sent in steps of 0.05 and on reaching 1. Appended (T-114).</summary>
+    public float CargoDeRig01;
+    /// <summary>It has touched down. The platform is drawn while it comes down, and after this while <see cref="CargoRigged"/>. Appended (T-114).</summary>
+    public bool CargoTouchedDown;
 }
 
 /// <summary>

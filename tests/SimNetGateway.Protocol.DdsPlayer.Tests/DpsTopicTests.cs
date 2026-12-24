@@ -590,7 +590,7 @@ public class DpsTopicTests
         }
 
         Assert.Contains("@key int32 EntityId;", Body("Deck"));
-        Assert.EndsWith("boolean Airborne;\nSimNetGateway::Protocol::DdsPlayer::BridgeLayer BridgeLayer;\nstring<96> Layout;\nboolean RopesOut;\nfloat RopeLength;\nsequence<SimNetGateway::Protocol::DdsPlayer::Vec3f, 8> RopeAnchors;\nboolean DisplaySmokeOn;\nuint32 DisplaySmokeRgba;\ndouble DisplaySmokeSince;", Body("VehicleLook"));   // appended after the member it followed
+        Assert.EndsWith("boolean Airborne;\nSimNetGateway::Protocol::DdsPlayer::BridgeLayer BridgeLayer;\nstring<96> Layout;\nboolean RopesOut;\nfloat RopeLength;\nsequence<SimNetGateway::Protocol::DdsPlayer::Vec3f, 8> RopeAnchors;\nboolean DisplaySmokeOn;\nuint32 DisplaySmokeRgba;\ndouble DisplaySmokeSince;\nSimNetGateway::Protocol::DdsPlayer::DescentKind DescentKind;\nSimNetGateway::Protocol::DdsPlayer::DescentPhase DescentPhase;\ndouble DescentPhaseStart;\nfloat CanopyOpenSeconds;\nboolean CargoRigged;\noctet CargoFailedCanopies;\nfloat CargoDeRig01;\nboolean CargoTouchedDown;", Body("VehicleLook"));   // appended after the member it followed
     }
 
     /// <summary>T-084 (DD-035): an obstacle's size survives the wire, is a late-join state keyed by the entity, and its IDL is a whole addition.</summary>
@@ -647,7 +647,7 @@ public class DpsTopicTests
         Assert.Equal((2001, 1.5, -0.5, 0.27, 0.75f, true), (p.AboardVehicleId, p.AboardLocal.X, p.AboardLocal.Y, p.AboardLocal.Z, p.AboardYaw, p.Swimming));
         var v = RoundTrip(new VehicleLook { EntityId = 7, Parts = [], Openings = [], Layout = "coast/frame/lcm-well" }, "t110-look");
         Assert.Equal("coast/frame/lcm-well", v.Layout);
-        Assert.Equal("Layout", typeof(VehicleLook).GetFields().SkipLast(6).Last().Name);
+        Assert.Equal("Layout", typeof(VehicleLook).GetFields().SkipLast(14).Last().Name);
         Assert.Equal("Merged", typeof(BuildingPanel).GetFields().Last().Name);
         Assert.Equal("Merged", typeof(BuildingWalkable).GetFields().Last().Name);
         Assert.Equal("DoorIndex", typeof(BuildingOpening).GetFields().Last().Name);
@@ -672,7 +672,7 @@ public class DpsTopicTests
         Assert.Equal(["AboardYaw", "DescentKind", "DescentPhase", "Canopy", "DescentPhaseStart", "DescentAnchorId", "DescentAnchorIndex", "CanopyOpenSeconds"], typeof(PersonState).GetFields().Select(f => f.Name).TakeLast(8).ToArray());
         var v = RoundTrip(new VehicleLook { EntityId = 9, Parts = [], Openings = [], Layout = "", RopesOut = true, RopeLength = 18.3f, RopeAnchors = [new Vec3f { X = 1.5f, Y = -1.6f, Z = 0.4f }] }, "t112-look");
         Assert.Equal((true, 18.3f, 1.5f, -1.6f, 0.4f), (v.RopesOut, v.RopeLength, v.RopeAnchors[0].X, v.RopeAnchors[0].Y, v.RopeAnchors[0].Z));
-        Assert.Equal(["Layout", "RopesOut", "RopeLength", "RopeAnchors"], typeof(VehicleLook).GetFields().Select(f => f.Name).SkipLast(3).TakeLast(4).ToArray());
+        Assert.Equal(["Layout", "RopesOut", "RopeLength", "RopeAnchors"], typeof(VehicleLook).GetFields().Select(f => f.Name).SkipLast(11).TakeLast(4).ToArray());
     }
 
     [Fact]
@@ -680,10 +680,24 @@ public class DpsTopicTests
     {
         var v = RoundTrip(new VehicleLook { EntityId = 12, Parts = [], Openings = [], Layout = "", RopeAnchors = [], DisplaySmokeOn = true, DisplaySmokeRgba = 0x00A000FFu, DisplaySmokeSince = 41.5 }, "t113-look");
         Assert.Equal((true, 0x00A000FFu, 41.5), (v.DisplaySmokeOn, v.DisplaySmokeRgba, v.DisplaySmokeSince));
-        Assert.Equal(["RopeAnchors", "DisplaySmokeOn", "DisplaySmokeRgba", "DisplaySmokeSince"], typeof(VehicleLook).GetFields().Select(f => f.Name).TakeLast(4).ToArray());
+        Assert.Equal(["RopeAnchors", "DisplaySmokeOn", "DisplaySmokeRgba", "DisplaySmokeSince"], typeof(VehicleLook).GetFields().Select(f => f.Name).SkipLast(8).TakeLast(4).ToArray());
         var c = RoundTrip(new ControlFrame { ClientId = 3, Seq = 1, SmokeSeq = 4, SmokeTarget = 2001, SmokeOn = true, SmokeRgba = 0xFF0000FFu, DevicePresses = [] }, "t113-control");
         Assert.Equal(((byte)4, 2001, true, 0xFF0000FFu), (c.SmokeSeq, c.SmokeTarget, c.SmokeOn, c.SmokeRgba));
         Assert.Equal(["RoundPick", "SmokeSeq", "SmokeTarget", "SmokeOn", "SmokeRgba"], typeof(ControlFrame).GetFields().Select(f => f.Name).TakeLast(5).ToArray());
+    }
+
+    [Fact]
+    public void The_DD049_cargo_drop_fields_round_trip_and_are_appended_after_the_old_ones()
+    {
+        var v = RoundTrip(new VehicleLook
+        {
+            EntityId = 13, Parts = [], Openings = [], Layout = "", RopeAnchors = [], DescentKind = DescentKind.DescentKindCargoDrop, DescentPhase = DescentPhase.DescentPhaseLanded,
+            DescentPhaseStart = 12.5, CanopyOpenSeconds = 4f, CargoRigged = true, CargoFailedCanopies = 2, CargoDeRig01 = 0.35f, CargoTouchedDown = true,
+        }, "t114-look");
+        Assert.Equal((DescentKind.DescentKindCargoDrop, DescentPhase.DescentPhaseLanded, 12.5, 4f, true, (byte)2, 0.35f, true),
+            (v.DescentKind, v.DescentPhase, v.DescentPhaseStart, v.CanopyOpenSeconds, v.CargoRigged, v.CargoFailedCanopies, v.CargoDeRig01, v.CargoTouchedDown));
+        Assert.Equal(["DisplaySmokeSince", "DescentKind", "DescentPhase", "DescentPhaseStart", "CanopyOpenSeconds", "CargoRigged", "CargoFailedCanopies", "CargoDeRig01", "CargoTouchedDown"],
+            typeof(VehicleLook).GetFields().Select(f => f.Name).TakeLast(9).ToArray());
     }
 
     [Fact]

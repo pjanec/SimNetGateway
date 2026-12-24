@@ -500,7 +500,7 @@ A man coming down says so on his `PersonState`; a helicopter's ropes are on its 
 
 | You get | Where | Meaning |
 |---|---|---|
-| `DescentKind` | `PersonState` | `None` (not coming down: ignore the other six), `FastRope`, `StaticLine` (round canopy), `FreeFall` (then ram-air), `Ejection` (rocket seat, then round), `CargoDrop` (appended: a vehicle under cargo canopies; vehicles carry no `PersonState`, so it is not sent today) |
+| `DescentKind` | `PersonState` | `None` (not coming down: ignore the other six), `FastRope`, `StaticLine` (round canopy), `FreeFall` (then ram-air), `Ejection` (rocket seat, then round), `CargoDrop` (a vehicle under cargo canopies: on its `VehicleLook`, see "Cargo drop") |
 | `DescentPhase` | `PersonState` | the animation key, table below |
 | `Canopy` | `PersonState` | `NoCanopy`, `Round`, `RamAir` |
 | `DescentPhaseStart` | `PersonState` | simulation time the phase began |
@@ -545,6 +545,24 @@ rope     : drop = topZ - surfaceZ
            drop <= length   -> foot = surfaceZ,      spare = length - drop
            else             -> foot = topZ - length, spare = 0
 ```
+
+### Cargo drop: a vehicle under its canopies (DD-049, T-114)
+
+A rigged vehicle air-dropped from a C-130 says so on its `VehicleLook` (vehicles have no `PersonState`):
+
+| Field | Meaning |
+|---|---|
+| `DescentKind`, `DescentPhase`, `DescentPhaseStart`, `CanopyOpenSeconds` | the vehicle's descent, as a man's: `CargoDrop`, phases Exit (rolling off the ramp), Deploying, Canopy, Landed; `None` when not coming down. `CanopyOpenSeconds` is 4 |
+| `CargoRigged` | lashed to its platform: rigged and not yet freed by its crew |
+| `CargoFailedCanopies` | 0..3 canopies that do not open |
+| `CargoDeRig01` | 0 rigged .. 1 free, in steps of 0.05 |
+| `CargoTouchedDown` | it has hit the ground |
+
+**Platform** (the simulation map's rule): draw it under the vehicle while `DescentKind` is `CargoDrop`, or while `CargoTouchedDown` and `CargoRigged`. A rigged vehicle still in the hold has no platform drawn. About 1 m longer and 0.6 m wider than the vehicle, 0.35 m thick, its top the deck.
+
+**Canopies** only while `DescentKind` is `CargoDrop`: opening is the formula above with `Canopy` = Round and `CanopyOpenSeconds` (none out at Exit); collapse is `cargoCollapse = clamp((now - start) / 1.2, 0, 1) if phase == Landed, else 0` (the man's collapse runs in Landing; a load's runs in Landed; in `descent-vectors-v1.json`, `CargoCollapses`). The descent ends about 2 s after touchdown: the canopies then go with it.
+
+**Their shape** (the simulation's look; yours to match): three round canopies of about 10 m radius, 120 degrees apart with one ahead, their skirts about 20 m over the deck and their centres 11.6 m out from the middle; eight lines from each to one confluence about 5 m over the deck, and four slings from the confluence to the deck's corners. Failed canopies (the last `CargoFailedCanopies` of the three) stay thin streamers. Collapsing, each falls flat behind the platform, side by side, and the lines go.
 
 ## Display smoke (DD-048, T-113)
 

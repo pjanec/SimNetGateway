@@ -521,7 +521,9 @@ public readonly record struct HrotVehicleLook(
     IReadOnlyList<(byte Opening, float Progress)> Openings, float RotorSpeed = 0f, IReadOnlyList<byte>? CrewExposed = null, bool FlailActive = false,
     float RotorTarget = 0f, float RotorFrom = 0f, double RotorChangedAt = 0.0, float RotorSpoolSeconds = 0f, IReadOnlyList<HrotOpeningMotion>? OpeningMotions = null,
     bool Airborne = false, HrotBridgeLayer BridgeLayer = HrotBridgeLayer.NoSpan, string Layout = "", bool RopesOut = false, float RopeLength = 0f, IReadOnlyList<HrotVec3>? RopeAnchors = null,
-    bool DisplaySmokeOn = false, uint DisplaySmokeRgba = 0u, double DisplaySmokeSince = 0.0) : IHrotToGatewayMessage;
+    bool DisplaySmokeOn = false, uint DisplaySmokeRgba = 0u, double DisplaySmokeSince = 0.0,
+    HrotDescentKind DescentKind = HrotDescentKind.None, HrotDescentPhase DescentPhase = HrotDescentPhase.Exit, double DescentPhaseStart = 0.0, float CanopyOpenSeconds = 0f,
+    bool CargoRigged = false, byte CargoFailedCanopies = 0, float CargoDeRig01 = 0f, bool CargoTouchedDown = false) : IHrotToGatewayMessage;
 
 /// <summary>One opening's timed motion (DD-020 3.2): it moves at a constant rate to <paramref name="Target"/> (1 open, 0 closed) from the other end, starting at sim time <paramref name="ChangedAt"/> and taking <paramref name="Seconds"/> for the whole way (0 = instant).</summary>
 public readonly record struct HrotOpeningMotion(byte Opening, float Target, double ChangedAt, float Seconds);

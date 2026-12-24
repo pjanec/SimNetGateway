@@ -220,6 +220,7 @@ internal sealed class AppearanceGather
 internal sealed class VehicleLookGather
 {
     private const float ProgressSteps = 50f;
+    private const float DeRigStep = 0.05f;
 
     private readonly Dictionary<int, HrotVehicleLook> _sent = new();
     private readonly BrakeLights _brakes = new();
@@ -397,20 +398,53 @@ internal sealed class VehicleLookGather
             smokeSince = smoke.Since;
         }
 
+        // DD-049: a vehicle's own descent (DD-047's enums) and its cargo rig, HROT's replicated Descent and CargoRig; none is None / false / 0
+        var descentKind = HrotDescentKind.None;
+        var descentPhase = HrotDescentPhase.Exit;
+        double phaseStart = 0.0;
+        float canopyOpenSeconds = 0f;
+        if (world.IsComponentTypeRegistered<Descent>() && world.HasComponent<Descent>(e))
+        {
+            var d = world.GetComponentRO<Descent>(e);
+            if (d.Kind != DescentKind.None)
+            {
+                descentKind = PivotEnum<HrotDescentKind>.Of(d.Kind);
+                descentPhase = PivotEnum<HrotDescentPhase>.Of(d.Phase);
+                phaseStart = d.PhaseSince.Seconds;
+                canopyOpenSeconds = d.Kind == DescentKind.CargoDrop ? CargoDrop.OpenSeconds : 0f;
+            }
+        }
+
+        bool rigged = CargoRig.Holds(world, e), touchedDown = false;
+        byte failedCanopies = 0;
+        float deRig = 0f;
+        if (world.IsComponentTypeRegistered<CargoRig>() && world.HasComponent<CargoRig>(e))
+        {
+            var rig = world.GetComponentRO<CargoRig>(e);
+            failedCanopies = rig.FailedCanopies;
+            deRig = rig.DeRigged01;
+            touchedDown = rig.TouchdownMps > 0f;
+        }
+
         bool known = _sent.TryGetValue(id, out var previous);
+        // the de-rigging creeps over minutes: sent in steps of DeRigStep; reaching 1 flips CargoRigged (HROT's Holds), so the last bit is sent too
+        bool deRigMoved = known && MathF.Abs(deRig - previous.CargoDeRig01) >= DeRigStep - 1e-5f;
         if (known && previous.Destruction == destruction && previous.TurretThrown == turret && previous.Burning == burning
             && previous.Smoking == smoking && previous.Lights == lights && SameParts(previous.Parts, _parts) && SameMotions(previous.OpeningMotions, _motions)
             && previous.RotorTarget == rotorTarget && previous.RotorFrom == rotorFrom && previous.RotorChangedAt == rotorAt && previous.RotorSpoolSeconds == rotorSeconds
             && SameCrew(previous.CrewExposed, _crew) && previous.FlailActive == flail && previous.Airborne == airborne && previous.BridgeLayer == bridgeLayer && previous.Layout == layout
             && previous.RopesOut == ropesOut && previous.RopeLength == ropeLength && SameAnchors(previous.RopeAnchors, _ropes)
-            && previous.DisplaySmokeOn == smokeOn && previous.DisplaySmokeRgba == smokeRgba && previous.DisplaySmokeSince == smokeSince)
+            && previous.DisplaySmokeOn == smokeOn && previous.DisplaySmokeRgba == smokeRgba && previous.DisplaySmokeSince == smokeSince
+            && previous.DescentKind == descentKind && previous.DescentPhase == descentPhase && previous.DescentPhaseStart == phaseStart && previous.CanopyOpenSeconds == canopyOpenSeconds
+            && previous.CargoRigged == rigged && previous.CargoFailedCanopies == failedCanopies && previous.CargoTouchedDown == touchedDown && !deRigMoved)
         {
             message = default;
             return false;   // the steady path allocates nothing
         }
 
         message = new HrotVehicleLook(id, destruction, turret, burning, smoking, lights, _parts.ToArray(), _openings.ToArray(), rotor, _crew.Count == 0 ? null : _crew.ToArray(), flail,
-            rotorTarget, rotorFrom, rotorAt, rotorSeconds, _motions.ToArray(), airborne, bridgeLayer, layout, ropesOut, ropeLength, _ropes.Count == 0 ? null : _ropes.ToArray(), smokeOn, smokeRgba, smokeSince);
+            rotorTarget, rotorFrom, rotorAt, rotorSeconds, _motions.ToArray(), airborne, bridgeLayer, layout, ropesOut, ropeLength, _ropes.Count == 0 ? null : _ropes.ToArray(), smokeOn, smokeRgba, smokeSince,
+            descentKind, descentPhase, phaseStart, canopyOpenSeconds, rigged, failedCanopies, deRig, touchedDown);
         _sent[id] = message;
         return true;
     }

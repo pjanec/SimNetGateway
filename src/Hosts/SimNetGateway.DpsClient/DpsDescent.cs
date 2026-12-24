@@ -3,7 +3,7 @@ using D = SimNetGateway.Protocol.DdsPlayer;
 namespace SimNetGateway.DpsClient;
 
 /// <summary>
-/// DD-047 (R-161): the three lines of the simulation's drawing arithmetic a client repeats every frame - the canopy's opening, its collapse after landing and a rope's foot - as the client guide states them. The reference vectors
+/// DD-047 (R-161): the lines of the simulation's drawing arithmetic a client repeats every frame - the canopy's opening, its collapse after landing (a man's and a cargo load's) and a rope's foot - as the client guide states them. The reference vectors
 /// <c>docs/clients/descent-vectors-v1.json</c> (generated from HROT's own functions) pin them; a test reproduces every row.
 /// </summary>
 public static class DpsDescent
@@ -34,6 +34,10 @@ public static class DpsDescent
         D.DescentPhase.DescentPhaseLanded => 1f,
         _ => 0f,
     };
+
+    /// <summary>DD-049: how far a landed cargo load's canopies have fallen (0 flying, 1 lying): over <see cref="CollapseSeconds"/> from the touchdown (the Landed phase), 0 in every other phase.</summary>
+    public static float CargoCollapse(D.DescentPhase phase, double phaseStart, double now) =>
+        phase == D.DescentPhase.DescentPhaseLanded ? Math.Clamp((float)(now - phaseStart) / CollapseSeconds, 0f, 1f) : 0f;
 
     /// <summary>A rope hanging from height <paramref name="topZ"/> over the surface at <paramref name="surfaceZ"/>: the height of its foot, and the spare length coiled there (0 when it hangs free).</summary>
     public static (float BottomZ, float Spare) Rope(float topZ, float surfaceZ, float length)

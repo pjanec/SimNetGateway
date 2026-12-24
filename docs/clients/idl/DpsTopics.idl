@@ -260,6 +260,14 @@ module SimNetGateway {
                 boolean DisplaySmokeOn;
                 uint32 DisplaySmokeRgba;
                 double DisplaySmokeSince;
+                SimNetGateway::Protocol::DdsPlayer::DescentKind DescentKind;
+                SimNetGateway::Protocol::DdsPlayer::DescentPhase DescentPhase;
+                double DescentPhaseStart;
+                float CanopyOpenSeconds;
+                boolean CargoRigged;
+                octet CargoFailedCanopies;
+                float CargoDeRig01;
+                boolean CargoTouchedDown;
             };
 
             @topic

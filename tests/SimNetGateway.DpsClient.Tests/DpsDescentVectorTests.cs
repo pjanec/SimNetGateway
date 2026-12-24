@@ -48,6 +48,15 @@ public class DpsDescentVectorTests
             rows++;
         }
 
+        int cargo = 0;
+        foreach (var c in f.GetProperty("CargoCollapses").EnumerateArray())
+        {
+            float got = DpsDescent.CargoCollapse((D.DescentPhase)c.GetProperty("Phase").GetInt32(), c.GetProperty("PhaseStart").GetDouble(), c.GetProperty("Now").GetDouble());
+            Assert.True(Math.Abs(got - c.GetProperty("Collapse").GetSingle()) <= tolerance, $"cargo collapse {c.GetRawText()}: {got}");
+            cargo++;
+        }
+
+        Assert.True(cargo > 100, "cargo rows: " + cargo);
         Assert.True(rows > 500, "rows: " + rows);
     }
 }

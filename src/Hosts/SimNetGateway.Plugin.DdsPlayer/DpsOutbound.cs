@@ -496,6 +496,14 @@ public sealed class DpsOutbound : IGatewayModule
             DisplaySmokeOn = m.DisplaySmokeOn,   // DD-048
             DisplaySmokeRgba = m.DisplaySmokeRgba,
             DisplaySmokeSince = double.IsFinite(m.DisplaySmokeSince) ? m.DisplaySmokeSince : 0.0,
+            DescentKind = (D.DescentKind)(byte)m.DescentKind,   // DD-049: the pivot enums mirror the contract's in order (a rail pins it)
+            DescentPhase = (D.DescentPhase)(byte)m.DescentPhase,
+            DescentPhaseStart = double.IsFinite(m.DescentPhaseStart) ? m.DescentPhaseStart : 0.0,
+            CanopyOpenSeconds = m.CanopyOpenSeconds,
+            CargoRigged = m.CargoRigged,
+            CargoFailedCanopies = m.CargoFailedCanopies,
+            CargoDeRig01 = Unit(m.CargoDeRig01),
+            CargoTouchedDown = m.CargoTouchedDown,
             RopeAnchors = m.RopeAnchors is null ? [] : [.. m.RopeAnchors.Take(8).Select(a => new D.Vec3f { X = (float)a.X, Y = (float)a.Y, Z = (float)a.Z })],
         };
         _ports.VehicleLook.Send(new DpsItem<D.VehicleLook>(look));

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved (R-183, 2026-12-24: "yes, approved, build it"); building (T-114) |
+| **Status** | approved (R-183, 2026-12-24: "yes, approved, build it"); built (T-114) |
 | **Tasks** | T-114 |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (one HROT rule per fact), R-161 (the client runs HROT's model, checked against vectors), R-181 (DD-047: a descent's fields, its formulas in `descent-vectors-v1.json`) |
 | **Related** | HROT `docs/designs/airborne/DESIGN_Airborne_Insertion.md` §11.12 (CE-13161: `CargoRig`, the cargo descent's states), §11.13 (the drop run) · HROT `Hrot.Presentation/Map3D/EntityBodyLayer3D.cs` `DrawCargoDrop` and `DescentDraw.CargoCanopies` / `CargoCollapse` (CE-13166: HROT's own look) · DD-047 (a man's descent on `PersonState`) · DD-048 (`VehicleLook` appended the same way) |
@@ -126,4 +126,13 @@ sequenceDiagram
 
 ## 9. As-built notes
 
-*(empty until built)*
+Built in T-114. Deviations and findings:
+
+| design said | as built, and why |
+|---|---|
+| D-2 / section 7: `CargoDeRig01` sent on a change of 0.05 and on reaching 1 | only the 0.05 step is a rule of its own: reaching 1 flips `CargoRigged` (`Holds`), which already sends the look with the value 1 (a separate clause could not be made to fail a test, so it was removed) |
+| D-1: the vehicle's descent | the four descent fields are sent for whatever kind HROT sets on a vehicle; `CanopyOpenSeconds` only for `CargoDrop` |
+| D-3: the canopies' opening | the look carries no canopy kind: HROT's cargo descent is always Round, stated in the guide |
+| D-3: collapse | `DpsDescent.CargoCollapse` in the DPS client; `descent-vectors-v1.json` has a `CargoCollapses` section (every phase, so "only in Landed" is pinned) |
+
+No HROT drift this time (HROT 559a0edf7a). One run of the mutation set saw an unrelated `DpsRenderHostTests` rail fail once (not repeatable; it passed alone and in the full runs).

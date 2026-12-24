@@ -62,5 +62,8 @@ public class DescentConformanceTests
         Assert.Contains(f.Ropes, r => r.Spare > 0f && r.BottomZ == r.SurfaceZ);   // coiled on the surface
         Assert.Contains(f.Ropes, r => r.Spare == 0f && r.BottomZ > r.SurfaceZ);   // hanging free
         Assert.Contains(f.Ropes, r => r.TopZ <= r.SurfaceZ);                       // anchor at or under the surface
+        Assert.Contains(f.CargoCollapses, c => c.Collapse > 0f && c.Collapse < 1f);
+        Assert.Contains(f.CargoCollapses, c => c.Collapse == 1f);
+        Assert.All(f.CargoCollapses.Where(c => c.Phase != (int)Fdp.Toolkit.Motion.DescentPhase.Landed), c => Assert.Equal(0f, c.Collapse));
     }
 }
