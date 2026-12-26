@@ -425,6 +425,52 @@ sequenceDiagram
 
 The picture shows what prose hid: the review's ONE clock event per seek (the epoch) takes the place of the step, and the barrier is untouched.
 
+### 3j. A REVIEW's clock follows the world's time (rev 9, `2026-12-26`, R-184, T-115)
+
+**Why.** 🔒 User: *"During action review the entities in unreal fly wildly as if the dead reckoning was failing somehow when originally in live sim
+were moving normally."* 3i measured it already: *"`SimClock.AnchorSimTime` is NOT the world's sim time in a review (offsets of 1.04 s and 4.32 s
+seen)"*. Every state carries the WORLD's time (`EntityState.SimTime` = `SimClock.Of(world).TotalTime`, `DisGatewaySystem.cs:205`; HROT's
+`GlobalTime` is recorded and restored in a review), while `SimClock` mirrors HROT's time CONTROLLER (3b). A live client computes
+`sim(now)` from `SimClock` and dead-reckons each state from its `SimTime` (§3.6c) ⇒ in a review every moving entity is pushed ahead by speed ×
+the offset (an aircraft at 200 m/s: ~860 m), and the offset changes at each seek. Live, the two are one clock.
+
+```mermaid
+sequenceDiagram
+    participant W as HROT world (restored GlobalTime)
+    participant G as HrotClockGather
+    participant D as DPS SimClock
+    participant U as client
+    Note over G: live - anchors mirror the controller (3b, unchanged)
+    W->>G: replaying - world time Tw at wall Ww, each frame
+    G->>G: predicted = T0 + (Ww - W0) x scale
+    alt the first replay frame, a new TimelineEpoch, or abs(predicted - Tw) > 0.1 s
+        G->>D: anchor (Ww, Tw, scale = the world's own rate, epoch)
+    end
+    D->>U: sim(now) = Tw + elapsed x scale
+    U->>U: dead reckoning from EntityState.SimTime - the same time base
+```
+
+*What the picture shows: nothing changes for a client — the formula and the fields stay; in a review the anchor's two inputs come from the clock the
+states carry, so they agree by construction.*
+
+| # | decision | rejected (one line each) |
+|---|---|---|
+| D-R1 | **while the node replays** (the `replaying` flag `DisGatewaySystem` already computes: `ClusterStates.IsReplaying` · `ReplayState.IsActive` · an own recording restoring), the gateway's anchor is **(wall now, the world's `TotalTime`, the world's rate)** — never the controller's time | re-stamping the states in controller time — every start time on the wire (stance, crossing, descent, smoke) is world time; HROT unifying its two clocks first — larger blast radius (a note to backend, not a blocker) |
+| D-R2 | **re-anchor** on the first replay frame, on a new `TimelineEpoch` (a seek), on a pause / resume of the world's time, and whenever the predicted time drifts more than **0.1 s** from the world's | an anchor every frame — a `SimClock` stream for a discrete topic; a smaller tolerance — a restored world advances in recorded-frame steps |
+| D-R3 | **the rate** = the world's own advance over wall time, measured over the last ≥ 0.25 s of frames, taken as the controller's scale when within 5 % of it, 0 when the world's time stood still | the controller's scale alone — its time is the wrong base in a review, its rate unproven (not measured at 2× / 4×) |
+| D-R4 | **leaving the replay** (live again) returns to 3b's controller anchors at once (one anchor from the controller, as a late gateway does) | — |
+| D-R5 | **render jobs (3e, 3i)** are unchanged: steps and jump steps keep their rules; the anchors they see are the world-based ones | — |
+
+| proposal (approved R-184: *"yes, write it and build it"*) | |
+|---|---|
+| **P-1** | in a replay `SimClock` anchors to the world's time and rate (D-R1 .. D-R4) |
+| **P-2** | the client guide states it: a review's `SimClock` and its states share one time base; nothing changes for the client |
+
+**Test plan.** A world whose restored time is offset from the controller's by 4.32 s and advances at 1× / 2× / paused / seeks back: after every
+frame, `sim(now)` from the published anchor minus the world's time stays within 0.1 s; a moving entity dead-reckoned from its newest state by the
+guide's formula stays within speed × 0.1 s of its true position; live frames still mirror the controller exactly (3b's tests unchanged); leaving the
+replay gives one controller anchor. Mutations: anchor from the controller in a replay; no re-anchor on drift; rate from the controller only.
+
 ## 4. Class diagram
 
 ```mermaid
