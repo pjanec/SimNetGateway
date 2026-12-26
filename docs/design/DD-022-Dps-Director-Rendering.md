@@ -837,6 +837,20 @@ Deviations, all argued by the tests:
 
 Tests (extend `DpsRenderHostTests`): one jump step per new epoch in a job; Samples = states received for it; no counted write between a ClockStep and its FrameDone; a frame owning k jumps follows exactly k jump steps; the old-epoch anchor of a pair yields none; outside a job none; a stills-like job over 3 seeks moves the world in the client's view every frame.
 
+### §3j as built (T-115, R-184, 2026-12-26)
+
+Built: `HrotClockGather.Read(inbound, replaying, worldSimTime)` owns the anchor; `DisGatewaySystem` only passes the `replaying` flag and `SimClock.Of(world).TotalTime`.
+
+| design said | as built |
+|---|---|
+| D-R2: re-anchor on the first replay frame, a new epoch, a pause / resume, a drift over 0.1 s | as said; a world time that stays unchanged for 0.15 s is a pause (a recording's frames can leave a shorter gap), a seek while paused keeps rate 0; a world time that goes back or jumps more than 1 s without an epoch restarts the rate window |
+| D-R3: rate over the last >= 0.25 s, snapped to the controller's scale within 5 % | as said (a window of 0.25 to 0.5 s of wall time). Before the window has measured, the controller's scale is used (1 if 0): the drift rule keeps the clock within 0.1 s meanwhile |
+| D-R1 | the controller's `SwitchTimeModeEvent` anchors are not forwarded in a replay; the anchor is always `ClockModeContinuous` (a paused review is rate 0, not Stepped) |
+| D-R4 | leaving the replay sends one controller anchor (or the event anchor of that frame), then 3b as before |
+| D-R5 | steps and jump steps unchanged |
+
+Tests (`DpsClockTests` in `HrotHost.Tests`): a review offset by 4.32 s through 1x, 2x, pause, resume, seek and seek while paused; seeded random reviews with a recording's frame steps; one controller anchor on leaving; 0 B steady. The invariant (clock within 0.1 s, a 200 m/s entity dead-reckoned within 20 m) is checked after every frame. Mutations red: anchor from the controller in a replay, no drift re-anchor, rate from the controller only, no pause detection, no anchor on leaving.
+
 ### P-8 as built: the director's fade and subtitle on the live View (T-067, 2026-11-22)
 
 HROT pin moved from `e2b43ab4c` to `a36176252`. Sources there: `CameraSuggestion` (`Fade`, `CaptionSerial`, `CaptionPosition`, `CaptionAlpha`) and the `FilmCaption` managed singleton (`Hrot/Engine/Hrot.Core/Components/Map/CameraSuggestion.cs`). Contract and IDL unchanged.

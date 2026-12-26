@@ -190,7 +190,7 @@ public sealed class DisGatewaySystem : IEcsModuleSystem, Fdp.Interfaces.IReplayR
         GatherTerrain(world, runtime.HrotIn);
         GatherScenarioClock(world, runtime.HrotIn);
         PublishFrame(runtime, phase, clock, _services.GeoReference());
-        _clockGather.Read(runtime.HrotIn);
+        _clockGather.Read(runtime.HrotIn, replaying, clock.TotalTime);
         double now = runtime.Clock.Now;
         if (phase != ClusterPhase.Idle)
         {

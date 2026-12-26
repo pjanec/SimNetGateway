@@ -1,6 +1,8 @@
 using System.Numerics;
 using Fdp.Core;
 using Fdp.Toolkit.Time.Controllers;
+using SimNetGateway.Engine;
+using SimNetGateway.Engine.InMemory;
 using SimNetGateway.Plugin.DdsPlayer;
 using SimNetGateway.Protocol.Hrot;
 using D = SimNetGateway.Protocol.DdsPlayer;
@@ -54,6 +56,17 @@ public class DpsClockTests
         public List<D.ClockStep> Steps { get; } = new();
 
         public long Ticks => _ticks;
+
+        /// <summary>One host frame of a REVIEW (DD-022 3j): the controller keeps its own time, the world's restored time is what the recording holds at this frame.</summary>
+        public void ReviewFrame(long advanceTicks, double worldTime)
+        {
+            _ticks += advanceTicks;
+            Controller.Update();
+            _h.World.Bus.SwapBuffers();
+            _h.Advancing = false;
+            _h.SimTime = worldTime;
+            _h.Step((float)(advanceTicks / (double)TimeSpan.TicksPerSecond));
+        }
 
         /// <summary>One host frame: time passes (the controller updates, publishing its events), the bus is swapped as the kernel does, then the gateway's frame runs.</summary>
         public void Frame(long advanceTicks)
@@ -252,6 +265,230 @@ public class DpsClockTests
         Assert.Contains("step", order);
         Assert.Contains("state", order);
         Assert.True(order.LastIndexOf("state") < order.IndexOf("step"), "ClockStep written before the state of its step: " + string.Join(",", order));
+    }
+
+    // ---- DD-022 3j: a review's clock follows the world's time -------------------------------------------------------------------------
+
+    private const double Speed = 200.0;   // an aircraft: any offset between the clock and the states is metres
+
+    /// <summary>A review driven the way the node runs it: the world's restored time (offset from the controller's by 4.32 s) advances at a rate of its own, the moving entity is where that time puts it, and after EVERY frame a client
+    /// fed only <c>SimClock</c> and <c>EntityState</c> is within 0.1 s of the world.</summary>
+    private sealed class Review : IDisposable
+    {
+        public readonly Rig R;
+        public readonly List<D.EntityState> States = new();
+        private readonly Entity _plane;
+        public double World;
+
+        public Review(string partition)
+        {
+            R = new Rig(partition);
+            R.Harness.RegisterTemplate(100, 1);
+            _plane = R.Harness.AddHrotEntity(2001, Vector3.Zero, tkb: 100);
+            R.Controller.SwitchToContinuous();
+            for (int i = 0; i < 30; i++)
+            {
+                R.Frame(Frame60);
+            }
+
+            R.Transport.EntityState.Tap = States.Add;
+            World = R.Controller.GetCurrentState().TotalTime + 4.32;
+            Place();
+            R.Harness.State = Fdp.Toolkit.Orchestration.ClusterState.OperatingReplay;
+        }
+
+        private void Place()
+        {
+            R.Harness.World.SetComponent(_plane, new SimTransform { Position = new Vector3((float)(World * Speed), 0, 0), Rotation = Quaternion.Identity });
+            R.Harness.World.SetComponent(_plane, new SimVelocity { Linear = new Vector3((float)Speed, 0, 0) });
+        }
+
+        /// <summary>One frame: the world advances by <paramref name="worldDelta"/> seconds (0 = paused), wall time by <paramref name="ticks"/>.</summary>
+        public void Frame(double worldDelta, long ticks = Frame60)
+        {
+            World += worldDelta;
+            Place();
+            R.ReviewFrame(ticks, World);
+            Check();
+        }
+
+        public void Seek(double to)
+        {
+            World = to;
+            Place();
+            // a landed seek is a new TimelineEpoch of the controller; its own time is another base, 4.32 s apart
+            R.Controller.SnapAndPause(new GlobalTime { TotalTime = to - 4.32, TotalWallTicks = R.Ticks, TimeScale = 1f });
+            R.ReviewFrame(Frame60, World);
+            Check();
+        }
+
+        private void Check()
+        {
+            var clock = R.Clocks[^1];
+            double now = DpsClockFormula.SimTime(in clock, R.Ticks);
+            Assert.True(Math.Abs(now - World) <= 0.1 + 1e-6, $"the clock gives {now:R}, the world is {World:R} (rate {clock.TimeScale})");
+            if (States.Count > 0)
+            {
+                var s = States[^1];
+                double predicted = s.Position.X + s.LinearVelocity.X * (now - s.SimTime);
+                Assert.True(Math.Abs(predicted - World * Speed) <= Speed * 0.1 + 0.5, $"dead reckoning is {predicted - World * Speed:F1} m off");
+            }
+        }
+
+        public void Dispose() => R.Dispose();
+    }
+
+    private static void Run(Review v, double rate, int frames)
+    {
+        for (int i = 0; i < frames; i++)
+        {
+            v.Frame(rate / 60.0);
+        }
+    }
+
+    [Fact]
+    public void A_review_anchors_the_clock_to_the_worlds_time_and_rate_through_1x_2x_pause_and_a_seek_back()
+    {
+        using var v = new Review("clock-review");
+        var r = v.R;
+        v.Frame(1.0 / 60);
+        var first = r.Clocks[^1];
+        Assert.True(Math.Abs(first.AnchorSimTime - r.Controller.GetCurrentState().TotalTime) > 4.0, "the anchor is still in the controller's time");
+
+        int before = r.Clocks.Count;
+        Run(v, 1.0, 180);
+        Assert.Equal(before, r.Clocks.Count);   // a steady 1x replay: no anchor a frame (a discrete topic)
+        Assert.Equal((D.ClockMode.ClockModeContinuous, 1f), (r.Clocks[^1].Mode, r.Clocks[^1].TimeScale));
+
+        Run(v, 2.0, 60);
+        before = r.Clocks.Count;
+        Run(v, 2.0, 180);
+        Assert.Equal(before, r.Clocks.Count);
+        Assert.InRange(r.Clocks[^1].TimeScale, 1.95f, 2.05f);   // the world's own rate: the controller still says 1
+
+        Run(v, 0.0, 60);
+        Assert.Equal(0f, r.Clocks[^1].TimeScale);
+        before = r.Clocks.Count;
+        Run(v, 0.0, 120);
+        Assert.Equal(before, r.Clocks.Count);
+
+        before = r.Clocks.Count;
+        v.Frame(1.0 / 60);   // resume: one new anchor
+        Assert.Equal(before + 1, r.Clocks.Count);
+        Assert.True(r.Clocks[^1].TimeScale > 0f);
+        Run(v, 1.0, 60);
+
+        ulong epochs = (ulong)r.Controller.TimelineEpoch;
+        v.Seek(v.World - 7.5);
+        Assert.Equal((long)epochs + 1, r.Clocks[^1].TimelineEpoch);
+        Assert.Equal(v.World, r.Clocks[^1].AnchorSimTime);
+        Run(v, 1.0, 60);
+        before = r.Clocks.Count;
+        Run(v, 1.0, 120);
+        Assert.Equal(before, r.Clocks.Count);
+
+        Run(v, 0.0, 30);
+        v.Seek(v.World - 3.0);   // a seek while paused stays paused
+        Assert.Equal((0f, v.World), (r.Clocks[^1].TimeScale, r.Clocks[^1].AnchorSimTime));
+        before = r.Clocks.Count;
+        Run(v, 0.0, 60);
+        Assert.Equal(before, r.Clocks.Count);
+    }
+
+    /// <summary>A review whose world advances in recorded-frame steps (20 Hz recording), at random frame lengths and rates, with pauses and seeks: the invariant holds after every frame.</summary>
+    [Fact]
+    public void Seeded_random_reviews_stay_within_a_tenth_of_a_second_after_every_frame_and_anchor_rarely()
+    {
+        int frames = 0, anchors = 0;
+        for (int seed = 1; seed <= 8; seed++)
+        {
+            var rnd = new Random(seed);
+            using var v = new Review("clock-review-rnd-" + seed);
+            double[] rates = [0.0, 0.5, 1.0, 1.0, 2.0, 4.0];
+            double rate = 1.0, owed = 0.0;
+            v.Frame(0);
+            int start = v.R.Clocks.Count;
+            for (int i = 0; i < 600; i++)
+            {
+                if (rnd.Next(90) == 0)
+                {
+                    rate = rates[rnd.Next(rates.Length)];
+                }
+
+                if (rnd.Next(150) == 0)
+                {
+                    v.Seek(Math.Max(1.0, v.World - 20.0 + rnd.NextDouble() * 25.0));
+                    continue;
+                }
+
+                long ticks = TimeSpan.TicksPerMillisecond * rnd.Next(10, 25);
+                owed += rate * ticks / TimeSpan.TicksPerSecond;
+                double step = seed % 2 == 0 ? Math.Floor(owed * 20.0) / 20.0 : owed;   // every other review: the recording's frames
+                owed -= step;
+                v.Frame(step, ticks);
+                frames++;
+            }
+
+            anchors += v.R.Clocks.Count - start;
+        }
+
+        Assert.True(anchors < frames / 10, $"{anchors} anchors in {frames} frames");
+    }
+
+    [Fact]
+    public void Live_again_gives_exactly_one_controller_anchor()
+    {
+        using var v = new Review("clock-review-leave");
+        Run(v, 1.0, 30);
+        var r = v.R;
+        int before = r.Clocks.Count;
+        r.Harness.State = Fdp.Toolkit.Orchestration.ClusterState.OperatingLive;
+        r.Harness.Advancing = true;
+        r.Frame(Frame60);
+        Assert.Equal(before + 1, r.Clocks.Count);
+        Assert.Equal(r.Controller.GetCurrentState().TotalTime, DpsClockFormula.SimTime(r.Clocks[^1], r.Ticks), 6);
+        for (int i = 0; i < 30; i++)
+        {
+            r.Frame(Frame60);
+        }
+
+        Assert.Equal(before + 1, r.Clocks.Count);
+    }
+
+    [Fact]
+    public void A_steady_review_anchor_allocates_0_B()
+    {
+        long ticks = BaseTicks;
+        var bus = new FdpEventBus();
+        var controller = new MasterSyncController(bus, tickSource: () => ticks);
+        var gather = new HrotClockGather(new HrotServices { EventBus = bus, TimeController = () => controller, WallTicks = () => ticks });
+        var inbound = new InMemoryInbound(new SourceId(99), "steady");
+        double world = 50.0;
+        void Frames(int n)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                ticks += Frame60;
+                world += 1.0 / 60;
+                gather.Read(inbound, replaying: true, world);
+                gather.Flush(inbound, world);
+            }
+        }
+
+        Frames(120);
+        inbound.Drain(new DropAll(), int.MaxValue);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        Frames(300);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(allocated == 0L, $"a steady review clock allocated {allocated} B in 300 frames");
+        Assert.Equal(0, inbound.Drain(new DropAll(), int.MaxValue));
+    }
+
+    private sealed class DropAll : IIngressSink
+    {
+        public void Deliver<T>(in T message, double? receivedAt = null)
+        {
+        }
     }
 
     [Fact]
