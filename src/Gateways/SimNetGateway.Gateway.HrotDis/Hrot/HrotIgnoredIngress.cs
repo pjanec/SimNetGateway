@@ -25,6 +25,8 @@ public sealed class HrotIgnoredIngress : IGatewayModule
         Ignored<HrotMunitionLook>(),
         Ignored<HrotFlameJet>(),
         Ignored<HrotFlameJetRemoved>(),
+        Ignored<HrotLiquidStream>(),   // DD-050: a hose's or flamethrower's arc is a client's; DIS has no place for it
+        Ignored<HrotLiquidStreamRemoved>(),
         Ignored<HrotFireSpots>(),
         Ignored<HrotGroundMarks>(),
         Ignored<HrotManDowned>(),

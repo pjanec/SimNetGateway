@@ -28,6 +28,7 @@ internal sealed class DpsPorts
         MunitionLook = b.RequireOutbound<DpsItem<MunitionLook>>("dps.MunitionLook");
         FlameJet = b.RequireOutbound<DpsItem<FlameJet>>("dps.FlameJet");
         FireSpots = b.RequireOutbound<DpsItem<FireSpots>>("dps.FireSpots");
+        LiquidStream = b.RequireOutbound<DpsItem<LiquidStream>>("dps.LiquidStream");
         GroundMarks = b.RequireOutbound<DpsItem<GroundMarks>>("dps.GroundMarks");
         Animal = b.RequireOutbound<DpsItem<Animal>>("dps.Animal");
         BuildingDamage = b.RequireOutbound<DpsItem<BuildingDamage>>("dps.BuildingDamage");
@@ -102,6 +103,7 @@ internal sealed class DpsPorts
     public IOutboundChannel<DpsItem<FlameJet>> FlameJet { get; }
 
     public IOutboundChannel<DpsItem<FireSpots>> FireSpots { get; }
+    public IOutboundChannel<DpsItem<LiquidStream>> LiquidStream { get; }
 
     public IOutboundChannel<DpsItem<GroundMarks>> GroundMarks { get; }
 
@@ -189,6 +191,7 @@ internal sealed class DpsPorts
         b.BindOutbound<DpsItem<MunitionLook>>("dps.MunitionLook", t.MunitionLook);
         b.BindOutbound<DpsItem<FlameJet>>("dps.FlameJet", t.FlameJet);
         b.BindOutbound<DpsItem<FireSpots>>("dps.FireSpots", t.FireSpots);
+        b.BindOutbound<DpsItem<LiquidStream>>("dps.LiquidStream", t.LiquidStream);
         b.BindOutbound<DpsItem<GroundMarks>>("dps.GroundMarks", t.GroundMarks);
         b.BindOutbound<DpsItem<Animal>>("dps.Animal", t.Animal);
         b.BindOutbound<DpsItem<BuildingDamage>>("dps.BuildingDamage", t.BuildingDamage);

@@ -208,6 +208,9 @@ public sealed class DpsWorld : IDisposable
 
     public Dictionary<int, D.FireSpots> FireSpots { get; } = new();
 
+    /// <summary>The liquid streams by thrower (DD-050): draw the arc while <c>Active</c>.</summary>
+    public Dictionary<int, D.LiquidStream> Streams { get; } = new();
+
     public Dictionary<int, D.GroundMarks> GroundMarks { get; } = new();
 
     public Dictionary<int, D.Animal> Animals { get; } = new();
@@ -295,6 +298,7 @@ public sealed class DpsWorld : IDisposable
         Keep(DpsProtocol.MunitionLook, MunitionLooks, (D.MunitionLook l) => l.MunitionTypeId);
         Keep(DpsProtocol.FlameJet, FlameJets, (D.FlameJet j) => (j.EntityId, j.Mount));
         Keep(DpsProtocol.FireSpots, FireSpots, (D.FireSpots s) => s.EntityId);
+        Keep(DpsProtocol.LiquidStream, Streams, (D.LiquidStream s) => s.EntityId);
         Keep(DpsProtocol.GroundMarks, GroundMarks, (D.GroundMarks m) => m.EntityId);
         Keep(DpsProtocol.Animal, Animals, (D.Animal a) => a.EntityId);
         Keep(DpsProtocol.EntityStatus, EntityStatuses, (D.EntityStatus s) => s.EntityId);

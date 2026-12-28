@@ -16,7 +16,7 @@ public static class DpsClientProgram
     private static readonly string[] SummaryTopics =
         [DpsProtocol.Entity, DpsProtocol.EntityState, DpsProtocol.PersonState, DpsProtocol.PersonAim, DpsProtocol.Appearance, DpsProtocol.VehicleLook, DpsProtocol.Fire, DpsProtocol.Detonation,
          DpsProtocol.Effect, DpsProtocol.Articulation,
-         DpsProtocol.Round, DpsProtocol.MunitionLook, DpsProtocol.FlameJet, DpsProtocol.FireSpots, DpsProtocol.GroundMarks, DpsProtocol.Animal, DpsProtocol.TkbType,
+         DpsProtocol.Round, DpsProtocol.MunitionLook, DpsProtocol.FlameJet, DpsProtocol.LiquidStream, DpsProtocol.FireSpots, DpsProtocol.GroundMarks, DpsProtocol.Animal, DpsProtocol.TkbType,
          DpsProtocol.BuildingDamage, DpsProtocol.BuildingPanels, DpsProtocol.GroundDamage, DpsProtocol.Carried, DpsProtocol.Cloud, DpsProtocol.Deck, DpsProtocol.Obstacle, DpsProtocol.ManDowned, DpsProtocol.PlayerMessage, DpsProtocol.Status, DpsProtocol.Exercise, DpsProtocol.Mover, DpsProtocol.MoverTracks,
          DpsProtocol.TrafficLights];
 

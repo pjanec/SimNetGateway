@@ -309,6 +309,7 @@ public sealed class DpsTransport : IDisposable
             Round = Add(new DpsChannel<Round>(_participant, hold: Hold<Round>(DpsCountKind.Keyed, key: e => e.EntityId)));
             MunitionLook = Add(new DpsChannel<MunitionLook>(_participant, hold: Hold<MunitionLook>(DpsCountKind.Keyed, key: e => e.MunitionTypeId)));
             FlameJet = Add(new DpsChannel<FlameJet>(_participant, hold: Hold<FlameJet>(DpsCountKind.Keyed, key: j => ((long)j.EntityId << 32) | (uint)j.Mount)));
+            LiquidStream = Add(new DpsChannel<LiquidStream>(_participant, hold: Hold<LiquidStream>(DpsCountKind.Keyed, key: s => s.EntityId)));   // DD-050
             FireSpots = Add(new DpsChannel<FireSpots>(_participant, hold: Hold<FireSpots>(DpsCountKind.Keyed, key: e => e.EntityId)));
             GroundMarks = Add(new DpsChannel<GroundMarks>(_participant, hold: Hold<GroundMarks>(DpsCountKind.Keyed, key: e => e.EntityId)));
             Animal = Add(new DpsChannel<Animal>(_participant, hold: Hold<Animal>(DpsCountKind.Keyed, key: e => e.EntityId)));
@@ -474,6 +475,7 @@ public sealed class DpsTransport : IDisposable
     internal DpsChannel<FlameJet> FlameJet { get; } = null!;
 
     internal DpsChannel<FireSpots> FireSpots { get; } = null!;
+    internal DpsChannel<LiquidStream> LiquidStream { get; } = null!;
 
     internal DpsChannel<GroundMarks> GroundMarks { get; } = null!;
 

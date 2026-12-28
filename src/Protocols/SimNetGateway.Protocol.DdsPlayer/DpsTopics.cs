@@ -474,6 +474,48 @@ public partial struct FlameJet
     public float BurnSeconds;
 }
 
+/// <summary>
+/// A thrower's liquid stream (DD-050, T-116): a fire hose's water or a flamethrower's burning fuel, as ONE ballistic arc the simulation traced once:
+/// <c>P(t) = Origin + Velocity t - 1/2 (0, 0, 9.81) t^2</c> for t in [0, <see cref="FlightSeconds"/>]; <c>P(FlightSeconds)</c> = <see cref="Landing"/>. Do not trace further: the producer already stopped it. Keyed by the thrower
+/// (a man, a vehicle, an aircraft); sent when it changes, <see cref="Active"/> false included (the other fields keep the last stream); disposed when the thrower goes.
+/// </summary>
+[DpsRate(DpsRateClass.Discrete)]
+[DdsTopic(DpsProtocol.LiquidStream)]
+[DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.TransientLocal, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1)]
+[DdsManaged]
+public partial struct LiquidStream
+{
+    [DdsKey] public int EntityId;
+    /// <summary>True while it flows.</summary>
+    public bool Active;
+    public StreamKind Kind;
+    /// <summary>The weapon mount (0 = primary).</summary>
+    public byte Mount;
+    public StreamLanding LandedOn;
+    /// <summary>The nozzle, world metres.</summary>
+    public Vec3d Origin;
+    /// <summary>Launch velocity, m/s.</summary>
+    public Vec3f Velocity;
+    /// <summary>Seconds of flight from the nozzle to <see cref="Landing"/>.</summary>
+    public float FlightSeconds;
+    /// <summary>Where the stream ends: the splash, the fire, the steam.</summary>
+    public Vec3d Landing;
+    /// <summary>The building it came down in or against, the key <see cref="BuildingPanels"/> and <see cref="BuildingDamage"/> use; empty = none.</summary>
+    [MaxLength(96)] public string Building;
+    /// <summary>Inside a building: the room (the producer's index); -1 = none.</summary>
+    public int Room;
+    /// <summary>Water: litres per second (flame 0).</summary>
+    public float FlowLps;
+    /// <summary>Radius it wets, or splashes burning fuel, where it lands (m).</summary>
+    public float SplashRadiusM;
+    /// <summary>Flame: 0..1 how hard it burns (water 0).</summary>
+    public float Intensity;
+    /// <summary>Flame: how long what it lights burns, s (water 0).</summary>
+    public float BurnSeconds;
+    /// <summary>The stream's spread: its width grows by tan(this) per metre along the arc (radians).</summary>
+    public float HalfAngleRad;
+}
+
 /// <summary>One burning spot, in world coordinates.</summary>
 [DdsStruct]
 public partial struct FireSpot

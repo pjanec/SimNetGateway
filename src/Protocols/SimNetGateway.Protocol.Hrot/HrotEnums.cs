@@ -124,7 +124,7 @@ public enum HrotCivilianMode : byte
 /// <summary>Mirrors the DPS <c>WeaponCategory</c> (T-080).</summary>
 public enum HrotWeaponCategory : byte
 {
-    Unknown = 0, SmallArms, MachineGun, Autocannon, TankGun, Atgm, Mortar, Grenade, Bomb, Rocket, Howitzer, Sam, Countermeasure, AirToAir, Bow, SmokeDischarger, Flamethrower,
+    Unknown = 0, SmallArms, MachineGun, Autocannon, TankGun, Atgm, Mortar, Grenade, Bomb, Rocket, Howitzer, Sam, Countermeasure, AirToAir, Bow, SmokeDischarger, Flamethrower, WaterCannon,
 }
 
 /// <summary>Mirrors the DPS <c>MunitionShape</c> (T-080).</summary>

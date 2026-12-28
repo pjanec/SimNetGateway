@@ -701,6 +701,21 @@ public class DpsTopicTests
     }
 
     [Fact]
+    public void The_DD050_liquid_stream_round_trips_and_is_appended_last()
+    {
+        var s = RoundTrip(new LiquidStream
+        {
+            EntityId = 14, Active = true, Kind = StreamKind.StreamKindWater, Mount = 2, LandedOn = StreamLanding.StreamLandingInside, Origin = new Vec3d { X = 1.5, Y = 2, Z = 1.2 }, Velocity = new Vec3f { X = 10, Y = 0, Z = 4 },
+            FlightSeconds = 0.9f, Landing = new Vec3d { X = 10.5, Y = 2, Z = 0.8 }, Building = "range/H2", Room = 3, FlowLps = 8f, SplashRadiusM = 1.5f, Intensity = 0.5f, BurnSeconds = 12f, HalfAngleRad = 0.05f,
+        }, "t116-stream");
+        Assert.Equal((14, true, StreamKind.StreamKindWater, (byte)2, StreamLanding.StreamLandingInside, 1.2, 4f, 0.9f, 10.5, "range/H2", 3, 8f, 1.5f, 0.5f, 12f, 0.05f),
+            (s.EntityId, s.Active, s.Kind, s.Mount, s.LandedOn, s.Origin.Z, s.Velocity.Z, s.FlightSeconds, s.Landing.X, s.Building, s.Room, s.FlowLps, s.SplashRadiusM, s.Intensity, s.BurnSeconds, s.HalfAngleRad));
+        Assert.Equal("DPS_LiquidStream", DpsProtocol.AllTopics[^1]);
+        Assert.Equal(DpsRateClass.Discrete, typeof(LiquidStream).GetCustomAttribute<DpsRateAttribute>()!.RateClass);
+        Assert.Equal("WeaponCategoryWaterCannon", Enum.GetNames<WeaponCategory>()[^1]);
+    }
+
+    [Fact]
     public void The_traffic_topics_round_trip_with_the_compact_knot_units()
     {
         var mover = RoundTrip(new Mover { MoverId = 101, Kind = MoverKind.MoverKindCar, TypeId = 8851, ColourRgba = 0xB02A2AFF, Seed = 205, Length = 4.5f, Width = 1.8f, Source = MoverSource.MoverSourceSumo }, "t2-mover");
@@ -800,7 +815,7 @@ public class DpsTopicTests
             var type = topic["DPS_".Length..];
             Assert.Contains($"struct {type} ", idl);
         }
-        Assert.Equal(74, DpsProtocol.AllTopics.Count);   // + BuildingPanels (DD-044), FelledTrees (DD-042), SolidCollapse (DD-043), TerrainPart, HeightPatch (DD-036), DoorState (DD-041), TargetState, TargetHoles, HitMarks (DD-039), Utterance, Report, Order, Ambience, Weather (DD-026, DD-028), GroundDamage (DD-030), Carried (DD-032), Cloud (DD-033), Deck, Obstacle (DD-035), DeviceList, DeviceView, DeviceHud, Laser (DD-037), ThermalModel, ThermalType, ThermalForcing, HeatDrivers (DD-038)
+        Assert.Equal(75, DpsProtocol.AllTopics.Count);   // + LiquidStream (DD-050), BuildingPanels (DD-044), FelledTrees (DD-042), SolidCollapse (DD-043), TerrainPart, HeightPatch (DD-036), DoorState (DD-041), TargetState, TargetHoles, HitMarks (DD-039), Utterance, Report, Order, Ambience, Weather (DD-026, DD-028), GroundDamage (DD-030), Carried (DD-032), Cloud (DD-033), Deck, Obstacle (DD-035), DeviceList, DeviceView, DeviceHud, Laser (DD-037), ThermalModel, ThermalType, ThermalForcing, HeatDrivers (DD-038)
         Assert.Contains("DPS_Deck", DpsProtocol.AllTopics);
         Assert.Contains("DPS_Cloud", DpsProtocol.AllTopics);
         Assert.Contains("DPS_Carried", DpsProtocol.AllTopics);
@@ -1228,7 +1243,7 @@ public class DpsDeviceTopicTests
     [Fact]
     public void The_four_topics_are_appended_and_state_their_rate_classes()
     {
-        Assert.Equal(["DPS_DeviceList", "DPS_DeviceView", "DPS_DeviceHud", "DPS_Laser"], DpsProtocol.AllTopics.SkipLast(13).TakeLast(4).ToArray());   // appended: the old order did not move (DD-038 appended four and DD-039 three more after them)
+        Assert.Equal(["DPS_DeviceList", "DPS_DeviceView", "DPS_DeviceHud", "DPS_Laser"], DpsProtocol.AllTopics.SkipLast(14).TakeLast(4).ToArray());   // appended: the old order did not move (DD-038 appended four and DD-039 three more after them)
         Assert.Equal(DpsRateClass.Discrete, typeof(DeviceList).GetCustomAttribute<DpsRateAttribute>()!.RateClass);
         Assert.Equal(DpsRateClass.Continuous, typeof(DeviceView).GetCustomAttribute<DpsRateAttribute>()!.RateClass);
         Assert.Equal(DpsRateClass.Discrete, typeof(DeviceHud).GetCustomAttribute<DpsRateAttribute>()!.RateClass);

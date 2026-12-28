@@ -553,6 +553,19 @@ public readonly record struct HrotFlameJet(
 /// <summary>The jet of mount <see cref="Mount"/> of entity <see cref="Id"/> went out.</summary>
 public readonly record struct HrotFlameJetRemoved(int Id, int Mount) : IHrotToGatewayMessage;
 
+/// <summary>DD-050: what a stream throws, HROT's <c>FlameJets.StreamKind</c> by name and number. Mirrors the contract's <c>StreamKind</c>.</summary>
+public enum HrotStreamKind : byte { Flame = 0, Water }
+
+/// <summary>DD-050: where a stream came down, HROT's <c>StreamLanding</c> by name and number. Mirrors the contract's <c>StreamLanding</c>.</summary>
+public enum HrotStreamLanding : byte { None = 0, Ground, Wall, Inside, Aim, Water }
+
+/// <summary>DD-050: a thrower's liquid stream, HROT's <c>LiquidStream</c> field for field (<paramref name="Building"/> as the client's building key, empty = none). Sent when HROT says it changed, <paramref name="Active"/> false included.</summary>
+public readonly record struct HrotLiquidStream(int Id, bool Active, HrotStreamKind Kind, byte Mount, HrotStreamLanding LandedOn, HrotVec3 Origin, HrotVec3 Velocity, float FlightSeconds, HrotVec3 Landing,
+    string Building, int Room, float FlowLps, float SplashRadiusM, float Intensity, float BurnSeconds, float HalfAngleRad) : IHrotToGatewayMessage;
+
+/// <summary>DD-050: the thrower or its stream component is gone.</summary>
+public readonly record struct HrotLiquidStreamRemoved(int Id) : IHrotToGatewayMessage;
+
 /// <summary>One burning spot in local ENU metres (the host applied the holder's transform); <see cref="Since"/> is sim time, <see cref="Seconds"/> how long it burns.</summary>
 public readonly record struct HrotFireSpot(HrotVec3 Position, float Radius, float Intensity, double Since, float Seconds);
 

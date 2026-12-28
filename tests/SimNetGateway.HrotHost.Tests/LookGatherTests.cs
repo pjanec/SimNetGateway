@@ -365,7 +365,7 @@ public class LookGatherTests
     [Fact]
     public void The_look_enumerations_the_plugins_map_by_name_are_unchanged()
     {
-        Assert.Equal(["MuzzleFlash", "Explosion", "Decal", "Tracer", "Fire", "Smoke", "Flare", "Chaff", "FlameJet"], Enum.GetNames<Fdp.Toolkit.Tkb.Domain.EffectKind>());
+        Assert.Equal(["MuzzleFlash", "Explosion", "Decal", "Tracer", "Fire", "Smoke", "Flare", "Chaff", "FlameJet", "WaterStream"], Enum.GetNames<Fdp.Toolkit.Tkb.Domain.EffectKind>());
         Assert.Equal(["Small", "Medium", "Large", "Huge"], Enum.GetNames<Hrot.Core.Tkb.EffectTkbCatalog.CalibreClass>());
         Assert.Equal(["Ground", "Water", "Building", "Vehicle", "Person", "Air"], Enum.GetNames<Hrot.Look.Effects.EffectSurface>());
         Assert.Equal(["None", "KnockedOut", "BurntOut", "Catastrophic", "Crushed"], Enum.GetNames<DestructionKind>());
@@ -382,7 +382,7 @@ public class LookGatherTests
             Enum.GetNames<Fdp.Toolkit.Civilians.CivilianMode>());
         Assert.Equal(
             ["Unknown", "SmallArms", "MachineGun", "Autocannon", "TankGun", "Atgm", "Mortar", "Grenade", "Bomb", "Rocket", "Howitzer", "Sam", "Countermeasure", "AirToAir", "Bow",
-                "SmokeDischarger", "Flamethrower"],
+                "SmokeDischarger", "Flamethrower", "WaterCannon"],
             Enum.GetNames<Fdp.Toolkit.Tkb.Domain.WeaponCategory>());
         Assert.Equal(["NoMark", "VehicleStand", "BurnedArea", "BodyImprint"], Enum.GetNames<Fdp.Toolkit.Terrain.HeatMarkKind>());
         Assert.Equal(["NoHotEnd", "Front", "Rear"], Enum.GetNames<Fdp.Toolkit.Terrain.HeatMarkEnd>());

@@ -573,6 +573,25 @@ The coloured trail of an air show (the MB-339, TKB 419, and any other entity the
 
 **Command, on `ControlFrame`:** set `SmokeTarget` (EntityId; 0 = your own vehicle), `SmokeOn`, `SmokeRgba` (0 = the aircraft's own colour) and increment `SmokeSeq` (a byte, wraps). One changed counter is one request with the newest values (lost frames collapse); the first control frame only sets the baseline. Any joined client, also an observer, may switch any entity's smoke. The answer is the look: the simulation node that moves the aircraft switches it. An unknown or destroyed target does nothing. The reference client: `DpsWorld.SwitchSmoke`.
 
+## Liquid stream: a hose's water and a flamethrower's fuel (DD-050, T-116)
+
+`LiquidStream` (key `EntityId` = the thrower; Discrete, `TransientLocal`) is one ballistic arc, traced once by the simulation. Draw water **and** flame from it (`Kind` decides the look). `FlameJet` is kept for the aim or target and for older clients: draw one of the two, not both.
+
+| Field | Meaning |
+|---|---|
+| `Active` | the stream flows; false = shut (the other fields keep the last stream) |
+| `Kind` | `Flame` or `Water` |
+| `Mount` | the thrower's weapon mount |
+| `Origin`, `Velocity`, `FlightSeconds`, `Landing` | the arc: `P(t) = Origin + Velocity t - 1/2 (0, 0, 9.81) t^2`, `t` in `[0, FlightSeconds]`, z up, world metres; `P(FlightSeconds)` = `Landing`. **Never trace it further**: the simulation already stopped it |
+| `LandedOn` | `Ground`, `Wall` (stopped outside a building or obstacle), `Inside` (through a window, door or breach), `Aim` (reached its aim in the open), `Water`; `None` for no stream |
+| `Building`, `Room` | for `Wall` and `Inside`: the key `BuildingPanels` / `BuildingDamage` use (empty = none) and, inside, the room (-1 none) |
+| `FlowLps` | water litres per second (flame 0) |
+| `SplashRadiusM` | the radius it wets, or splashes burning fuel, at `Landing` |
+| `Intensity`, `BurnSeconds` | flame only: 0..1, and how long what it lights burns |
+| `HalfAngleRad` | the spread: the width grows by `tan(HalfAngleRad)` per metre along the arc (keep it a rod: the simulation caps a stream's radius at about 1.5 m) |
+
+A new sample comes only when the stream changes (aim, nozzle, on, off). The instance is disposed when the thrower goes.
+
 ## Devices: the view through a device, its HUD and the lasers (DD-037, T-088)
 
 HROT simulates the devices a soldier carries or mans (binoculars, a laser rangefinder, a laser target designator, a remote weapon station ...). Each is a network entity with a brain of its own; the trainee looks through one, clicks its HUD and the device answers. **The client never runs device logic**: it draws what it is sent, hit-tests the hit zones it is sent and answers with element presses. Design: [DD-037](../design/DD-037-Dps-Devices-Hud-And-Lasers.md).

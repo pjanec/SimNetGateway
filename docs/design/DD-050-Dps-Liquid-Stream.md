@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved (R-185, 2026-12-28: "yes, approved, build it"); building (T-116) |
+| **Status** | approved (R-185, 2026-12-28: "yes, approved, build it"); built (T-116) |
 | **Tasks** | T-116 |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (HROT computes the arc and its end once; the client never re-traces) |
 | **Related** | HROT `docs/designs/weapons/DESIGN_Flame_Weapons.md` §9.8 (CE-3909, R-3136: the stream law, `LiquidStream`) and §10 (CE-3906: a house burns room by room) · HROT note `NOTE_Backend_To_UnrealIg_Liquid_Stream.md` (the field list, "the gateway forwards it") · DD-018 (`FlameJet`, kept) · DD-044 (`BuildingPanels` keys) |
@@ -128,4 +128,11 @@ sequenceDiagram
 
 ## 9. As-built notes
 
-*(empty until built)*
+Built in T-116. Deviations and findings:
+
+| design said | as built, and why |
+|---|---|
+| class diagram: `BuildingDamageGather` gives the key rule | the rule is HROT's `BuildingDamages.KeyOf` for the current terrain (what that gather calls too), made once per building and terrain; an index the terrain does not have is an empty key |
+| D-2 | a new terrain instance re-sends a stream only when its building key changed |
+| section 7 "one dispose" | the outbound remembers what it wrote, so a lost component and a removed entity dispose once |
+| (HROT merge) | HROT appended `WeaponCategory.WaterCannon` and `EffectKind.WaterStream`: `WeaponCategoryWaterCannon` appended to the contract (mirror, R-133); `EffectKind.WaterStream` has no name mapping, like `FlameJet`: both fall back to `None` (DPS effects carry no stream kind; the stream is this topic) |

@@ -313,6 +313,27 @@ module SimNetGateway {
                 float BurnSeconds;
             };
 
+            @topic
+            @appendable
+            struct LiquidStream {
+                @key int32 EntityId;
+                boolean Active;
+                SimNetGateway::Protocol::DdsPlayer::StreamKind Kind;
+                octet Mount;
+                SimNetGateway::Protocol::DdsPlayer::StreamLanding LandedOn;
+                SimNetGateway::Protocol::DdsPlayer::Vec3d Origin;
+                SimNetGateway::Protocol::DdsPlayer::Vec3f Velocity;
+                float FlightSeconds;
+                SimNetGateway::Protocol::DdsPlayer::Vec3d Landing;
+                string<96> Building;
+                int32 Room;
+                float FlowLps;
+                float SplashRadiusM;
+                float Intensity;
+                float BurnSeconds;
+                float HalfAngleRad;
+            };
+
             @appendable
             struct FireSpot {
                 SimNetGateway::Protocol::DdsPlayer::Vec3d Position;

@@ -117,7 +117,7 @@ public enum WeaponCategory : byte
 {
     WeaponCategoryUnknown = 0, WeaponCategorySmallArms, WeaponCategoryMachineGun, WeaponCategoryAutocannon, WeaponCategoryTankGun, WeaponCategoryAtgm,
     WeaponCategoryMortar, WeaponCategoryGrenade, WeaponCategoryBomb, WeaponCategoryRocket, WeaponCategoryHowitzer, WeaponCategorySam,
-    WeaponCategoryCountermeasure, WeaponCategoryAirToAir, WeaponCategoryBow, WeaponCategorySmokeDischarger, WeaponCategoryFlamethrower,
+    WeaponCategoryCountermeasure, WeaponCategoryAirToAir, WeaponCategoryBow, WeaponCategorySmokeDischarger, WeaponCategoryFlamethrower, WeaponCategoryWaterCannon,
 }
 
 /// <summary>The form of a round; Unknown = a shape this contract does not name.</summary>
@@ -361,6 +361,12 @@ public enum TraversalKind : byte
 {
     TraversalKindWalk = 0, TraversalKindJump, TraversalKindClimb, TraversalKindDoor, TraversalKindFly, TraversalKindLadder, TraversalKindVault, TraversalKindLift, TraversalKindOverSide,
 }
+
+/// <summary>What a liquid stream throws (DD-050), the producer's kinds. Appendable.</summary>
+public enum StreamKind : byte { StreamKindFlame = 0, StreamKindWater }
+
+/// <summary>Where a liquid stream came down (DD-050), the producer's kinds. Appendable.</summary>
+public enum StreamLanding : byte { StreamLandingNone = 0, StreamLandingGround, StreamLandingWall, StreamLandingInside, StreamLandingAim, StreamLandingWater }
 
 /// <summary>How a man comes down (DD-047): the producer's <c>DescentKind</c>; None = he is not coming down. Appendable.</summary>
 public enum DescentKind : byte { DescentKindNone = 0, DescentKindFastRope, DescentKindStaticLine, DescentKindFreeFall, DescentKindEjection, DescentKindCargoDrop }

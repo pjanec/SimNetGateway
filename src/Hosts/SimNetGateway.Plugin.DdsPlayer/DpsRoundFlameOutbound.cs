@@ -5,7 +5,7 @@ using D = SimNetGateway.Protocol.DdsPlayer;
 namespace SimNetGateway.Plugin.DdsPlayer;
 
 /// <summary>
-/// Maps rounds, munition looks, flame jets, burning spots and ground heat marks (DD-018 3.3, 3.4) to their state topics, beside <see cref="DpsOutbound"/>. It
+/// Maps rounds, munition looks, flame jets, liquid streams (DD-050), burning spots and ground heat marks (DD-018 3.3, 3.4) to their state topics, beside <see cref="DpsOutbound"/>. It
 /// remembers which instances it wrote so that each is disposed when HROT's thing goes away (a round or holder with its entity, a jet when it goes out, a set that
 /// became empty); the world boundary ends the rest with the transport's writers. One instance per gateway runtime.
 /// </summary>
@@ -18,6 +18,7 @@ public sealed class DpsRoundFlameOutbound : IGatewayModule
     private readonly HashSet<(int Id, int Mount)> _jets = new();
     private readonly HashSet<int> _spots = new();
     private readonly HashSet<int> _marks = new();
+    private readonly HashSet<int> _streams = new();
 
     internal DpsRoundFlameOutbound(DpsPorts ports) => _ports = ports;
 
@@ -30,6 +31,8 @@ public sealed class DpsRoundFlameOutbound : IGatewayModule
         setup.OnMessage<HrotFlameJet>(OnFlameJet);
         setup.OnMessage<HrotFlameJetRemoved>(OnFlameJetRemoved);
         setup.OnMessage<HrotFireSpots>(OnFireSpots);
+        setup.OnMessage<HrotLiquidStream>(OnStream);
+        setup.OnMessage<HrotLiquidStreamRemoved>(OnStreamRemoved);
         setup.OnMessage<HrotGroundMarks>(OnGroundMarks);
         setup.OnMessage<HrotEntityRemoved>(OnRemoved);
     }
@@ -98,6 +101,45 @@ public sealed class DpsRoundFlameOutbound : IGatewayModule
         if (_jets.Remove((m.Id, m.Mount)))
         {
             _ports.FlameJet.Send(new DpsItem<D.FlameJet>(new D.FlameJet { EntityId = m.Id, Mount = m.Mount }, true));
+        }
+    }
+
+    private void OnStream(in HrotLiquidStream m, IngressContext ctx)
+    {
+        if (!Finite(m.Origin) || !Finite(m.Velocity) || !Finite(m.Landing) || !float.IsFinite(m.FlightSeconds))
+        {
+            return;
+        }
+
+        _streams.Add(m.Id);
+        _ports.LiquidStream.Send(new DpsItem<D.LiquidStream>(new D.LiquidStream
+        {
+            EntityId = m.Id,
+            Active = m.Active,
+            Kind = (D.StreamKind)(byte)m.Kind,   // DD-050: the pivot enums mirror the contract's in order (a rail pins it)
+            Mount = m.Mount,
+            LandedOn = (D.StreamLanding)(byte)m.LandedOn,
+            Origin = V3d(m.Origin),
+            Velocity = new D.Vec3f { X = (float)m.Velocity.X, Y = (float)m.Velocity.Y, Z = (float)m.Velocity.Z },
+            FlightSeconds = m.FlightSeconds,
+            Landing = V3d(m.Landing),
+            Building = DpsTerrainOutbound.Key(m.Building, string.Empty),
+            Room = m.Room,
+            FlowLps = m.FlowLps,
+            SplashRadiusM = m.SplashRadiusM,
+            Intensity = m.Intensity,
+            BurnSeconds = m.BurnSeconds,
+            HalfAngleRad = m.HalfAngleRad,
+        }));
+    }
+
+    private void OnStreamRemoved(in HrotLiquidStreamRemoved m, IngressContext ctx) => DisposeStream(m.Id);
+
+    private void DisposeStream(int id)
+    {
+        if (_streams.Remove(id))
+        {
+            _ports.LiquidStream.Send(new DpsItem<D.LiquidStream>(new D.LiquidStream { EntityId = id, Building = string.Empty }, true));
         }
     }
 
@@ -180,6 +222,7 @@ public sealed class DpsRoundFlameOutbound : IGatewayModule
 
         DisposeSpots(m.Id);
         DisposeMarks(m.Id);
+        DisposeStream(m.Id);
     }
 
     private void DisposeSpots(int id)

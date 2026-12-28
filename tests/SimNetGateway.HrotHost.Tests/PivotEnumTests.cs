@@ -57,6 +57,8 @@ public class PivotEnumTests
         (typeof(Hrot.Training.Station.TrainingFlowState), typeof(HrotTrainingFlowState)),
         (typeof(Fdp.Toolkit.Navigation.TraversalKind), typeof(HrotTraversalKind)),
         (typeof(Fdp.Toolkit.Motion.DescentKind), typeof(HrotDescentKind)),
+        (typeof(Fdp.Toolkit.Combat.FlameJets.StreamKind), typeof(HrotStreamKind)),
+        (typeof(Fdp.Toolkit.Combat.StreamLanding), typeof(HrotStreamLanding)),
         (typeof(Fdp.Toolkit.Motion.DescentPhase), typeof(HrotDescentPhase)),
         (typeof(Fdp.Toolkit.Motion.CanopyKind), typeof(HrotCanopyKind)),
     ];

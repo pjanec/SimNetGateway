@@ -63,6 +63,7 @@ public sealed class EcsHrotAdapter
     private readonly RoundGather _rounds = new();
     private readonly MunitionLookGather _munitions = new();
     private readonly FlameJetGather _jets = new();
+    private readonly LiquidStreamGather _streams = new();
     private readonly FireSpotGather _fireSpots = new();
     private readonly GroundMarkGather _groundMarks = new();
     private readonly HudGather _hud = new();
@@ -346,6 +347,7 @@ public sealed class EcsHrotAdapter
 
         // flames, burning spots and ground marks follow HROT's state of this frame
         _jets.Gather(world, inbound, simTime);
+        _streams.Gather(world, inbound);   // DD-050: the hoses' and flamethrowers' arcs
         _fireSpots.Gather(world, inbound, simTime);
         _groundMarks.Gather(world, inbound);
         _hud.GatherState(world, inbound);
@@ -991,6 +993,7 @@ public sealed class EcsHrotAdapter
         _rounds.Clear();
         _munitions.Clear();
         _jets.Clear();
+        _streams.Clear();
         _fireSpots.Clear();
         _groundMarks.Clear();
         _hud.Clear();

@@ -342,7 +342,8 @@ module SimNetGateway {
                 WeaponCategoryAirToAir,
                 WeaponCategoryBow,
                 WeaponCategorySmokeDischarger,
-                WeaponCategoryFlamethrower
+                WeaponCategoryFlamethrower,
+                WeaponCategoryWaterCannon
             };
 
             @bit_bound(8)
@@ -931,6 +932,22 @@ module SimNetGateway {
                 TraversalKindVault,
                 TraversalKindLift,
                 TraversalKindOverSide
+            };
+
+            @bit_bound(8)
+            enum StreamKind {
+                StreamKindFlame,
+                StreamKindWater
+            };
+
+            @bit_bound(8)
+            enum StreamLanding {
+                StreamLandingNone,
+                StreamLandingGround,
+                StreamLandingWall,
+                StreamLandingInside,
+                StreamLandingAim,
+                StreamLandingWater
             };
 
             @bit_bound(8)
