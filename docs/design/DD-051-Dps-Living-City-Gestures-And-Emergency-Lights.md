@@ -124,3 +124,18 @@ Built in T-117.
 | section 7 gestures | the DPS-to-pivot mirror is pinned in the plugin's look-enum rail, by name and number |
 
 **P-4 as built (R-187).** `TkbPresentation.JsonOf` leaves the two vehicle descriptors out of its loop over the template's descriptors and writes, after the others, `VehicleLightsCatalog.Of` and `VehicleOpeningsCatalog.Of` as a `VehicleLightsDto` / `VehicleOpeningsDto` entry (`partId` 0, same `data` shape), only when the list is not empty. So the two entries are now always last in `descriptors[]`, `Remove` entries never appear, and `ContentHash` changes for every vehicle type whose class contributes. Rails: every type of HROT's TKB equals the catalogs, the ambulance and the T-72 by name, and 300 seeded overrides (replace, remove, add).
+
+## 10. Addendum — the knockdown on `PersonState` (R-188, 2026-12-30, T-118)
+
+🔒 Unreal (`docs/clients/NOTE-2026-12-30-Unreal-KnockedDownUntil-On-The-Person.md`): a "getting up, shocked" clip for a man knocked down and back on
+his feet seconds later. HROT models it as **`EffectState.KnockedDownUntil`** (sim time; `Effects.cs:84`, read by `Effects.IsKnockedDown`): a round's
+hit shock, a baton round, a stone, a vehicle, a jolt aboard (and a blast, asked of HROT). The gateway reads `EffectState` today for burning only
+(`PersonDetailGather.cs:51, :223`).
+
+| # | decision | rejected (one line) |
+|---|---|---|
+| D-10 | **`PersonState` appends `KnockedDownUntil`** (double, sim seconds; 0 = not knocked down) = HROT's `EffectState.KnockedDownUntil` when it is in the future of the gathered time, else 0; sent on change. A client: knocked down while `now < KnockedDownUntil`; it plays the get-up so it ENDS at that time | a bool — the client would learn of the rise only from the next sample, so the get-up starts late |
+
+Test plan: seeded hits / extensions / expiry: after every gather the field equals HROT's value (0 once it passed); a sample only on a change (an
+extension is a change; time passing alone is not, except the one sample at expiry that sets 0 — or none if the client derives expiry: the worker
+measures which keeps the existing change rule and states it); 0 B steady state. Mutation: send the bool; drop the field from the change check.
