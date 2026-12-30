@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved (R-186, 2026-12-30: "yes, approved, build it"); built (T-117); P-4 approved (R-187), built; section 10 (R-188) built (T-118) |
+| **Status** | approved (R-186, 2026-12-30: "yes, approved, build it"); built (T-117); P-4 approved (R-187), built; section 10 (R-188) built (T-118), section 11 (R-189) built (T-119) |
 | **Tasks** | T-117 |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (HROT's facts passed through) |
 | **Related** | HROT `docs/designs/urban-incident/DESIGN_Urban_Incident_Response.md` (IR-9 the medic, IR-10 the beacon) · HROT `docs/designs/vehicle-appearance/DESIGN_Vehicle_Appearance_State.md` §4 (light groups), §6g (beacon and siren, CE-13297) · HROT note `NOTE_Backend_To_Gateway_Emergency_Beacon.md` · Unreal notes `docs/clients/NOTE-2026-12-29-Unreal-Light-Groups-And-Openings.md`, `NOTE-2026-12-29-Unreal-Treating-Gesture.md`, `NOTE-2026-12-30-Unreal-Living-City-Gestures.md` · DD-020 (`VehicleLook`) |
@@ -154,3 +154,6 @@ HROT backend CE-3930 / CE-3931 (blast and hit-shock knockdowns): after the get-u
 
 Test plan: §10's, for both fields (seeded hits / extensions / expiry, independent of the knockdown and of each other); 0 B steady state;
 mutations: drop either from the change check; send a passed time.
+
+**As built (T-119).** §10's path twice: `PersonDetailGather` reads the three times of `EffectState` together and passes each through one `> now` rule; `HrotPersonDetail`, `DpsOutbound` (mapping and change check) and `PersonState` append `StunnedUntil` then `IrritatedUntil`. Each expiry sends one 0 sample, as §10. A rail drives HROT's own `AreaEffectSystem` and `HealthApplicationSystem` with a lethal burst: the sent `StunnedUntil` is `KnockedDownUntil` + 2.6 s (`UnsteadySeconds`), and after the rise the man is still unsteady. The rifle hit-shock path (`DamageCalculationSystem`, the same 2.6 s for a shock of 5 s or more) is not driven by a gateway rail.
+

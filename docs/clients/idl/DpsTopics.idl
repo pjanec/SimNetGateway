@@ -169,6 +169,8 @@ module SimNetGateway {
                 octet DescentAnchorIndex;
                 float CanopyOpenSeconds;
                 double KnockedDownUntil;
+                double StunnedUntil;
+                double IrritatedUntil;
             };
 
             @topic

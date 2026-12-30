@@ -610,6 +610,13 @@ A new sample comes only when the stream changes (aim, nozzle, on, off). The inst
 
 `PersonState.KnockedDownUntil` (simulation seconds; 0 = not knocked down) is set when a round's hit shock, a baton round, a thrown stone, a vehicle or a jolt aboard knocks a person down. He is down while `now < KnockedDownUntil`: draw the fall, let him lie, and start the get-up early enough that it **ends** at that time (the simulation stands him up then). A new hit can move the time later: a new sample comes. When the time passes, one sample with 0 follows; do not wait for it to stand him up.
 
+**Unsteady and gassed (T-119).** Two more times on `PersonState`, with the same rule (simulation seconds; 0 = not active; a sample when one changes, one with 0 after it passes):
+
+| field | while `now <` it | notes |
+|---|---|---|
+| `StunnedUntil` | unsteady: stagger or sway, no aiming | after a knockdown that threw him down it runs 2.6 s past `KnockedDownUntil` (the dazed rise); a stun grenade sets it alone |
+| `IrritatedUntil` | gassed: coughing, hands to the eyes | tear gas, pepper spray |
+
 ## Devices: the view through a device, its HUD and the lasers (DD-037, T-088)
 
 HROT simulates the devices a soldier carries or mans (binoculars, a laser rangefinder, a laser target designator, a remote weapon station ...). Each is a network entity with a brain of its own; the trainee looks through one, clicks its HUD and the device answers. **The client never runs device logic**: it draws what it is sent, hit-tests the hit zones it is sent and answers with element presses. Design: [DD-037](../design/DD-037-Dps-Devices-Hud-And-Lasers.md).

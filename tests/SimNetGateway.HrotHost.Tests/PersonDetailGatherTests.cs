@@ -1,3 +1,8 @@
+using Fdp.Toolkit.Physics.Components;
+using Fdp.Toolkit.Terrain;
+using Fdp.Toolkit.Combat.Systems;
+using Fdp.Toolkit.Combat.Events;
+using Fdp.Toolkit.Combat.Contracts;
 using System.Numerics;
 using Fbt;
 using Fdp.Core;
@@ -469,9 +474,9 @@ public class PersonDetailGatherTests
         Assert.True(allocated == 0L, $"a steady swimmer gather allocated {allocated} B");
     }
 
-    private static void Knocked(PackHarness h, Entity who, double until)
+    private static void Affected(PackHarness h, Entity who, double knocked, double stunned = 0.0, double irritated = 0.0)
     {
-        var state = new EffectState { KnockedDownUntil = (SimInstant)until };
+        var state = new EffectState { KnockedDownUntil = (SimInstant)knocked, StunnedUntil = (SimInstant)stunned, IrritatedUntil = (SimInstant)irritated };
         if (h.World.HasComponent<EffectState>(who))
         {
             h.World.SetComponent(who, state);
@@ -482,47 +487,49 @@ public class PersonDetailGatherTests
         }
     }
 
-    /// <summary>DD-051 section 10: seeded hits, extensions, shorter hits and expiry over several men; the sent value is HROT's while ahead and 0 after, a sample only when it changes (the expiry's 0 once).</summary>
+    /// <summary>
+    /// DD-051 sections 10 and 11: seeded hits, extensions, shorter hits and expiry of the knockdown, the stun and the irritant, independent of each other, over several men; each sent value is HROT's while ahead and 0 after,
+    /// and a sample only when one of them changes (an expiry's 0 once).
+    /// </summary>
     [Fact]
-    public void The_knockdown_time_follows_HROTs_hits_extensions_and_expiry_and_is_sent_only_on_a_change()
+    public void The_effect_times_follow_HROTs_hits_extensions_and_expiry_and_are_sent_only_on_a_change()
     {
         using var h = Live();
         int[] ids = [2001, 2002, 2003];
         var men = ids.ToDictionary(i => i, i => Soldier(h, i));
-        var hrot = ids.ToDictionary(i => i, _ => 0.0);
-        var client = ids.ToDictionary(i => i, _ => 0.0);
+        var hrot = ids.ToDictionary(i => i, _ => new double[3]);
+        var client = ids.ToDictionary(i => i, _ => new double[3]);
         h.World.SetSingleton(new GlobalTime { TotalTime = 1.0 });
-        foreach (var d in Gather(h, 1.0))
-        {
-            client[d.Id] = d.KnockedDownUntil;
-        }
+        Gather(h, 1.0);
 
-        var rng = new Random(118);
+        var rng = new Random(119);
         double now = 1.0;
-        int hits = 0, extensions = 0, expiries = 0, quiet = 0;
-        for (int step = 0; step < 800; step++)
+        int[] hits = new int[3], extensions = new int[3], expiries = new int[3];
+        int quiet = 0, alone = 0;
+        for (int step = 0; step < 1500; step++)
         {
             now += 0.25 * (1 + rng.Next(4));
             int id = ids[rng.Next(ids.Length)];
-            if (rng.Next(3) == 0)
+            if (rng.Next(2) == 0)
             {
-                double until = now + 0.5 * rng.Next(-2, 9);   // some already passed
-                if (hrot[id] > now && until > hrot[id])
+                int which = rng.Next(3);
+                double until = now + 0.5 * rng.Next(-2, 30);   // some already passed
+                if (hrot[id][which] > now && until > hrot[id][which])
                 {
-                    extensions++;
+                    extensions[which]++;
                 }
 
-                hits++;
-                hrot[id] = until;
-                Knocked(h, men[id], until);
+                hits[which]++;
+                hrot[id][which] = until;
+                Affected(h, men[id], hrot[id][0], hrot[id][1], hrot[id][2]);
             }
 
             h.World.SetSingleton(new GlobalTime { TotalTime = now });   // HROT reads the lying stance of a knocked-down man off its own clock: the same as the gathered time, as on a node
             var sent = Gather(h, now);
             foreach (int man in ids)
             {
-                double expected = hrot[man] > now ? hrot[man] : 0.0;
-                if (expected == client[man])
+                var expected = hrot[man].Select(t => t > now ? t : 0.0).ToArray();
+                if (expected.SequenceEqual(client[man]))
                 {
                     Assert.DoesNotContain(sent, d => d.Id == man);
                     quiet++;
@@ -530,28 +537,82 @@ public class PersonDetailGatherTests
                 }
 
                 var d = Single(sent, man);
-                Assert.Equal(expected, d.KnockedDownUntil);
-                expiries += expected == 0.0 ? 1 : 0;
+                Assert.Equal(expected, new[] { d.KnockedDownUntil, d.StunnedUntil, d.IrritatedUntil });
+                int changed = 0;
+                for (int f = 0; f < 3; f++)
+                {
+                    expiries[f] += expected[f] == 0.0 && client[man][f] != 0.0 ? 1 : 0;
+                    changed += expected[f] != client[man][f] ? 1 : 0;
+                }
+
+                alone += changed == 1 ? 1 : 0;
                 client[man] = expected;
             }
         }
 
-        Assert.True(hits > 150 && extensions > 20 && expiries > 50 && quiet > 500, $"hits {hits}, extensions {extensions}, expiries {expiries}, quiet {quiet}");
+        Assert.True(hits.Min() > 150 && extensions.Min() > 20 && expiries.Min() > 50 && quiet > 500 && alone > 300,
+            $"hits {string.Join(',', hits)}, extensions {string.Join(',', extensions)}, expiries {string.Join(',', expiries)}, quiet {quiet}, one field alone {alone}");
+    }
+
+    /// <summary>DD-051 section 11: HROT's own systems (a lethal burst, then its health owner) write the times; the man sent is down, then unsteady 2.6 s longer (HROT CE-3930).</summary>
+    [Fact]
+    public void A_lethal_burst_by_HROTs_own_systems_leaves_him_unsteady_after_the_knockdown()
+    {
+        using var h = Live();
+        var man = Soldier(h, 2001);
+        const long Bomb = 6091;
+        var bomb = new Fdp.Interfaces.TkbTemplate("test bomb", Bomb) { DisType = new DISEntityType { Kind = 2 } };
+        bomb.AddDescriptor(new WarheadDto { Kind = WarheadKind.HighExplosive, ExplosiveKg = 2f, BlastLethalRadiusM = 2f, BlastInjuryRadiusM = 6f, BlastLethalDamage = 100f });
+        h.TestTkb.Register(bomb);
+        h.World.SetSingletonManaged<Fdp.Interfaces.ITkbDatabase>(h.TestTkb);
+        h.World.SetSingletonManaged(new TerrainWorld { BoundsMin = new Vector2(-50, -50), BoundsMax = new Vector2(50, 50) });
+        foreach (var register in new Action[]
+        {
+            () => h.World.RegisterComponent<Health>(), () => h.World.RegisterComponent<PhysicsCollider>(), () => h.World.RegisterComponent<StanceIntent>(), () => h.World.RegisterComponent<DoorState>(),
+            () => h.World.RegisterManagedComponent<TerrainObjectKey>(), () => h.World.RegisterEvent<DetonationNotification>(), () => h.World.RegisterEvent<DamageAssessedEvent>(),
+            () => h.World.RegisterEvent<DoorCommandEvent>(), () => h.World.RegisterEvent<ManDownedEvent>(),
+        })
+        {
+            register();
+        }
+
+        h.World.SetComponent(man, new SimTransform { Position = new Vector3(9, 0, 0), Rotation = Quaternion.Identity });
+        h.World.SetComponent(man, new Health { Current = 100f, Max = 100f });
+        h.World.SetAuthority<Health>(man, true);   // HROT applies a hit on the node that claims Health
+        h.World.SetSingleton(new GlobalTime { TotalTime = 100.0 });
+        Gather(h, 100.0);
+
+        h.World.Bus.Publish(new DetonationNotification { HitX = 0, HitY = 0, HitZ = 0.1f, Ammo = Bomb });
+        h.World.Bus.SwapBuffers();
+        new AreaEffectSystem().Execute(h.World, 0.016f);
+        h.World.Bus.SwapBuffers();
+        new HealthApplicationSystem().Execute(h.World, 0.016f);
+
+        var d = Single(Gather(h, 100.0), 2001);
+        Assert.True(d.KnockedDownUntil >= 100.0 + AreaEffectSystem.ShockRiseSeconds, $"knocked down until {d.KnockedDownUntil}");
+        Assert.Equal(d.KnockedDownUntil + AreaEffectSystem.UnsteadySeconds, d.StunnedUntil, 3);
+        Assert.Equal(0.0, d.IrritatedUntil);
+
+        double up = d.KnockedDownUntil + 0.5;
+        h.World.SetSingleton(new GlobalTime { TotalTime = up });
+        var risen = Single(Gather(h, up), 2001);
+        Assert.Equal((0.0, d.StunnedUntil), (risen.KnockedDownUntil, risen.StunnedUntil));   // on his feet, still unsteady
     }
 
     [Fact]
-    public void A_steady_knocked_down_man_allocates_nothing()
+    public void A_steady_affected_man_allocates_nothing()
     {
         using var h = Live();
         var e = Soldier(h, 2001);
-        Knocked(h, e, 1000.0);
-        Assert.Equal(1000.0, Single(Gather(h, 1.0), 2001).KnockedDownUntil);
+        Affected(h, e, 1000.0, 1002.6, 1003.0);
+        var sent = Single(Gather(h, 1.0), 2001);
+        Assert.Equal((1000.0, 1002.6, 1003.0), (sent.KnockedDownUntil, sent.StunnedUntil, sent.IrritatedUntil));
         var gather = new PersonDetailGather();
         Assert.True(gather.TryGather(h.World, h.TestTkb, e, 2001, 10.0, out _));
         for (int i = 0; i < 20; i++) gather.TryGather(h.World, h.TestTkb, e, 2001, 11.0 + i, out _);
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 200; i++) gather.TryGather(h.World, h.TestTkb, e, 2001, 40.0 + i, out _);
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.True(allocated == 0L, $"a steady knocked-down gather allocated {allocated} B");
+        Assert.True(allocated == 0L, $"a steady affected gather allocated {allocated} B");
     }
 }

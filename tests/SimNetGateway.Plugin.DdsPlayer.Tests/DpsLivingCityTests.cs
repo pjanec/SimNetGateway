@@ -46,5 +46,9 @@ public class DpsLivingCityTests
         Assert.True(people.Until(w => w.Alive["1201"].KnockedDownUntil == 6.25));
         rig.Send(detail with { KnockedDownUntil = 0.0 });
         Assert.True(people.Until(w => w.Alive["1201"].KnockedDownUntil == 0.0));
+        rig.Send(detail with { KnockedDownUntil = 0.0, StunnedUntil = 7.1 });   // the stun alone
+        Assert.True(people.Until(w => w.Alive["1201"].StunnedUntil == 7.1));
+        rig.Send(detail with { KnockedDownUntil = 0.0, StunnedUntil = 7.1, IrritatedUntil = 9.5 });   // the irritant alone
+        Assert.True(people.Until(w => w.Alive["1201"].IrritatedUntil == 9.5 && w.Alive["1201"].StunnedUntil == 7.1));
     }
 }

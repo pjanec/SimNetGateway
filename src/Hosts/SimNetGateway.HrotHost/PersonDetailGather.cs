@@ -48,7 +48,7 @@ internal sealed class PersonDetailGather
         Ensure<StanceStatus>(world);
         Ensure<LookState>(world);
         Ensure<Demeanour>(world);   // the gesture is Demeanour.Kind (read through Gestures.Of)
-        Ensure<EffectState>(world);   // PersonLook.IsBurning reads EffectState.BurningUntil; the knockdown is its KnockedDownUntil
+        Ensure<EffectState>(world);   // PersonLook.IsBurning reads EffectState.BurningUntil; the knockdown, stun and irritant are its ...Until times
         Ensure<InteractionChannel>(world);
         Ensure<IsEmbarkedTag>(world);
         Ensure<CarrierSeats>(world);
@@ -222,12 +222,15 @@ internal sealed class PersonDetailGather
 
         bool burning = world.IsComponentTypeRegistered<EffectState>() && PersonLook.IsBurning(world, e, simTime);
 
-        // DD-051 section 10: until when he is knocked down (HROT's own "> now" rule, Effects.IsKnockedDown); 0 = he is not. Passing that time is a change, so one 0 sample follows it
-        double knockedDownUntil = 0.0;
+        // DD-051 sections 10 and 11: until when he is knocked down, stunned (unsteady) and irritated (gassed), each by HROT's own "> now" rule (Effects.IsKnockedDown / IsStunned /
+        // IsIrritated); 0 = he is not. Passing a time is a change, so one 0 sample follows it
+        double knockedDownUntil = 0.0, stunnedUntil = 0.0, irritatedUntil = 0.0;
         if (world.HasComponent<EffectState>(e))
         {
-            double until = world.GetComponentRO<EffectState>(e).KnockedDownUntil.Seconds;
-            knockedDownUntil = until > simTime ? until : 0.0;
+            var effects = world.GetComponentRO<EffectState>(e);
+            knockedDownUntil = Ahead(effects.KnockedDownUntil.Seconds, simTime);
+            stunnedUntil = Ahead(effects.StunnedUntil.Seconds, simTime);
+            irritatedUntil = Ahead(effects.IrritatedUntil.Seconds, simTime);
         }
 
         var action = HrotAction.None;
@@ -359,8 +362,10 @@ internal sealed class PersonDetailGather
         return new HrotPersonDetail(id, target, progress, held, mount, lookTarget, hasLook, headYaw, gesture, action, actionTarget, actionState, started, seatVehicle,
             seatRole, carry, burning, fear, anger, mode, carriage.SeatIndex, carriage.SeatExposed, carriage.SeatPose, carriage.Role, carriage.Other, carriage.Partner,
             stanceStart, stanceSeconds, lookTargetId, stanceFrom, heldLook, slungLook, marking, linkKind, linkFrom, linkTo, linkStart, linkDuration, swimming, aboardVehicle, aboardLocal, aboardYaw,
-            descentKind, descentPhase, canopy, phaseStart, anchor, anchorIndex, openSeconds, knockedDownUntil);
+            descentKind, descentPhase, canopy, phaseStart, anchor, anchorIndex, openSeconds, knockedDownUntil, stunnedUntil, irritatedUntil);
     }
+
+    private static double Ahead(double until, double now) => until > now ? until : 0.0;
 
     private float OpenSecondsOf(EntityRepository world, Entity e, DescentKind kind, CanopyKind canopy)
     {

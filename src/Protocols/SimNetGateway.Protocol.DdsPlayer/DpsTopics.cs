@@ -233,6 +233,10 @@ public partial struct PersonState
     public float CanopyOpenSeconds;
     /// <summary>He is knocked down while the simulation time is before this; 0 = not knocked down. Play the get-up so that it ends here. Appended (T-118).</summary>
     public double KnockedDownUntil;
+    /// <summary>He is unsteady (stunned) while the simulation time is before this; 0 = not stunned. Appended (T-119).</summary>
+    public double StunnedUntil;
+    /// <summary>He is irritated (tear gas, pepper spray) while the simulation time is before this; 0 = not irritated. Appended (T-119).</summary>
+    public double IrritatedUntil;
 }
 
 /// <summary>

@@ -368,6 +368,8 @@ public sealed class DpsOutbound : IGatewayModule
             DescentAnchorIndex = d.DescentAnchorIndex,
             CanopyOpenSeconds = d.CanopyOpenSeconds,
             KnockedDownUntil = d.KnockedDownUntil,   // DD-051 section 10
+            StunnedUntil = d.StunnedUntil,   // DD-051 section 11
+            IrritatedUntil = d.IrritatedUntil,
         };
         if (b.HasSentPerson && !PersonDue(b, in person))
         {
@@ -396,7 +398,9 @@ public sealed class DpsOutbound : IGatewayModule
             || p.AboardVehicleId != o.AboardVehicleId || p.AboardLocal.X != o.AboardLocal.X || p.AboardLocal.Y != o.AboardLocal.Y || p.AboardLocal.Z != o.AboardLocal.Z || p.AboardYaw != o.AboardYaw   // DD-046
             || p.DescentKind != o.DescentKind || p.DescentPhase != o.DescentPhase || p.Canopy != o.Canopy || p.DescentPhaseStart != o.DescentPhaseStart || p.DescentAnchorId != o.DescentAnchorId
             || p.DescentAnchorIndex != o.DescentAnchorIndex || p.CanopyOpenSeconds != o.CanopyOpenSeconds   // DD-047
-            || p.KnockedDownUntil != o.KnockedDownUntil;
+            || p.KnockedDownUntil != o.KnockedDownUntil
+            || p.StunnedUntil != o.StunnedUntil
+            || p.IrritatedUntil != o.IrritatedUntil;
     }
 
     // ---- aim and look intent (DD-020 3.2) -----------------------------------------------------------------------------
