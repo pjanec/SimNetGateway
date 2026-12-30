@@ -1,0 +1,117 @@
+# DD-051: DPS living-city gestures and emergency lights — PanicRun, Treating, PhoneCall; the beacon and the siren
+
+| | |
+|---|---|
+| **Status** | review (T-117) |
+| **Tasks** | T-117 |
+| **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (HROT's facts passed through) |
+| **Related** | HROT `docs/designs/urban-incident/DESIGN_Urban_Incident_Response.md` (IR-9 the medic, IR-10 the beacon) · HROT `docs/designs/vehicle-appearance/DESIGN_Vehicle_Appearance_State.md` §4 (light groups), §6g (beacon and siren, CE-13297) · HROT note `NOTE_Backend_To_Gateway_Emergency_Beacon.md` · Unreal notes `docs/clients/NOTE-2026-12-29-Unreal-Light-Groups-And-Openings.md`, `NOTE-2026-12-29-Unreal-Treating-Gesture.md`, `NOTE-2026-12-30-Unreal-Living-City-Gestures.md` · DD-020 (`VehicleLook`) |
+| **Date** | 2026-12-30 |
+
+## 1. Context and goals
+
+| ask | measured | needs |
+|---|---|---|
+| Unreal ①: a type's **light groups** on `DPS_TkbType` | ✅ **already there**: `VehicleLightsDto` (`Lights[]`: `Id` = the `LightMask` bit, `Kind` (`LightKind`, `EmergencyBeacon` = 9), `Socket`) is in `TkbPresentation.Descriptors` (`TkbGather.cs:21`) ⇒ in `TkbType.Json` `descriptors[]` | the guide says where; no change |
+| Unreal ②: a type's **openings** | ✅ already there: `VehicleOpeningsDto` in the same list | the same |
+| Unreal: **gestures 11–13** | HROT `GestureKind` (`Gestures.cs`) appended `PanicRun` 11, `Treating` 12, `PhoneCall` 13 (CE-13308, CE-13333); the DPS `Gesture` enum ends at `GestureIdleLookAbout` 10 | append three values with HROT's numbers |
+| backend: **beacon and siren** (CE-13297) | `VehicleLights.Emergency` (`dtVehicleLights` 244, one byte appended): `BeaconBit` 1 (lit; the type's `EmergencyBeacon` group bit is set in `OnMask` too), `SirenBit` 2 (sounds), `BeaconSwitchBit` 4 (the crew's switch — state, not an effect) | the beacon already shows through `LightMask` + the groups; ⛔ **the siren is on no DPS topic** |
+
+🔒 User (via Unreal): *"the police car and ambulance have beacon on the roof - i will need it to be flashing when HROT says so"* · *"usable as a medic
+treating the wounded lying patient"*.
+
+## 2. Block diagram
+
+```mermaid
+flowchart LR
+    subgraph HROT["HROT world"]
+        GK[GestureKind on the man]
+        VL[VehicleLights OnMask and Emergency]
+        TK[TKB VehicleLightsDto groups]
+    end
+    subgraph GW["gateway"]
+        PDG[PersonDetailGather - cast through]
+        LG[LookGather]
+        TG[TkbGather - unchanged]
+    end
+    subgraph DPS["DPS"]
+        PS[PersonState.Gesture + 3 values]
+        LK[VehicleLook LightMask + EmergencyBeacon + Siren]
+        TT[TkbType.Json light groups]
+    end
+    GK --> PDG --> PS
+    VL --> LG --> LK
+    TK --> TG --> TT
+```
+
+*What the picture shows: three existing paths; the only contract changes are three enum values and two booleans on the look.*
+
+## 3. Key concepts and decisions
+
+| # | decision | rejected (one line each) |
+|---|---|---|
+| D-1 | **append `GesturePanicRun` 11, `GestureTreating` 12, `GesturePhoneCall` 13** to the DPS `Gesture` and the pivot enum, HROT's numbers (the mirror test holds by construction); the byte is already cast through (`DpsOutbound`) | a mapping table — names and numbers already agree |
+| D-2 | **`VehicleLook` appends `EmergencyBeacon` (bool, `Emergency & 1`) and `Siren` (bool, `Emergency & 2`)**; the crew's switch bit (4) is not sent (backend: "do not map it"); sent on change | the beacon from `LightMask` alone — it works, but a client would have to resolve the type's groups first; the explicit flag is one HROT fact, and the siren has no other carrier |
+| D-3 | **the guide points at the light groups and openings already in `TkbType.Json`** (`descriptors[]` of type `VehicleLightsDto` / `VehicleOpeningsDto`): a lit bit i of `LightMask` = the group whose `Id` is i | a new structured field on `TkbType` — the JSON already carries it, and the client parses it for seats and openings today |
+| D-4 | **DIS side unchanged** for now: DIS 7 has no siren and no emergency-beacon appearance bit for land platforms the HrotDis side maps today | inventing a DIS mapping — the DIS consumers have not asked |
+
+## 4. Class diagram
+
+```mermaid
+classDiagram
+    class Gesture_DPS { <<existing DPS enum>> ... IdleLookAbout 10 +PanicRun 11 +Treating 12 +PhoneCall 13 }
+    class HrotGesture { <<existing pivot enum>> +3 values }
+    class VehicleLook { <<existing DPS>> LightMask +EmergencyBeacon bool +Siren bool }
+    class HrotVehicleLook { <<existing>> +EmergencyBeacon +Siren }
+    class LookGather { <<existing>> reads VehicleLights.Emergency }
+    class VehicleLights_HROT { <<HROT 244>> OnMask Emergency }
+    LookGather ..> VehicleLights_HROT
+    LookGather ..> HrotVehicleLook
+    HrotVehicleLook ..> VehicleLook
+    HrotGesture ..> Gesture_DPS
+```
+
+## 5. Sequence diagram
+
+```mermaid
+sequenceDiagram
+    participant H as HROT
+    participant G as gateway
+    participant U as client
+    H->>G: ambulance on a priority drive - Emergency 1+2, OnMask bit of its EmergencyBeacon group
+    G->>U: VehicleLook LightMask, EmergencyBeacon true, Siren true
+    U->>U: the roof bar flashes, the siren plays
+    H->>G: medic kneels at a casualty - GestureKind Treating 12
+    G->>U: PersonState Gesture 12
+    U->>U: the treatment clip
+```
+
+## 6. Edge cases
+
+| case | behaviour |
+|---|---|
+| beacon lit while parked (crew switch) | `EmergencyBeacon` true, `Siren` false (HROT sounds the siren only on a priority drive, moving) |
+| a type with no `EmergencyBeacon` group | `Emergency` never set by HROT ⇒ both false |
+| an older client | ignores the appended fields and values |
+
+## 7. Test plan
+
+- **Gestures:** the pivot and DPS enums mirror HROT's `GestureKind` by name and number (the existing mirror test, extended); a man with each of
+  11–13 reaches `PersonState.Gesture` with that value.
+- **Lights:** seeded random `Emergency` bytes (all 8 combinations, with and without `OnMask` changes): after every gather `EmergencyBeacon` =
+  bit 1, `Siren` = bit 2, the switch bit never shown; a look only on a change; `LightMask` unchanged.
+- **TKB:** a type with `VehicleLightsDto` groups (an `EmergencyBeacon` kind) shows them in `TkbType.Json` (an assertion on an existing TkbGather test).
+- **Contract:** IDL, `DpsTopicTests` last field, the C# client, the guide (gestures, the beacon / siren, where the light groups and openings are).
+- **Mutations:** map the switch bit as the beacon; drop `Siren` from the change check.
+
+## 8. Proposals — awaiting approval
+
+| # | proposal |
+|---|---|
+| **P-1** | append `PanicRun` 11, `Treating` 12, `PhoneCall` 13 to the DPS `Gesture` enum (D-1) |
+| **P-2** | `VehicleLook` appends `EmergencyBeacon` and `Siren` from HROT's `VehicleLights.Emergency`; the switch bit not sent (D-2) |
+| **P-3** | light groups and openings: no change, the guide says where they already are in `TkbType.Json` (D-3); DIS unchanged (D-4) |
+
+## 9. As-built notes
+
+*(empty until built)*
