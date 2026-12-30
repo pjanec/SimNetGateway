@@ -12,7 +12,7 @@
 
 | ask | measured | needs |
 |---|---|---|
-| Unreal ①: a type's **light groups** on `DPS_TkbType` | ✅ **already there**: `VehicleLightsDto` (`Lights[]`: `Id` = the `LightMask` bit, `Kind` (`LightKind`, `EmergencyBeacon` = 9), `Socket`) is in `TkbPresentation.Descriptors` (`TkbGather.cs:21`) ⇒ in `TkbType.Json` `descriptors[]` | the guide says where; no change |
+| Unreal ①: a type's **light groups** on `DPS_TkbType` | ✅ **already there**: `VehicleLightsDto` (`Lights[]`: `Id` (⚠ corrected `2026-12-30`: the `LightMask` bit is the group's PLACE in the list, not its `Id`), `Kind` (`LightKind`, `EmergencyBeacon` = 9), `Socket`) is in `TkbPresentation.Descriptors` (`TkbGather.cs:21`) ⇒ in `TkbType.Json` `descriptors[]` | the guide says where; no change |
 | Unreal ②: a type's **openings** | ✅ already there: `VehicleOpeningsDto` in the same list | the same |
 | Unreal: **gestures 11–13** | HROT `GestureKind` (`Gestures.cs`) appended `PanicRun` 11, `Treating` 12, `PhoneCall` 13 (CE-13308, CE-13333); the DPS `Gesture` enum ends at `GestureIdleLookAbout` 10 | append three values with HROT's numbers |
 | backend: **beacon and siren** (CE-13297) | `VehicleLights.Emergency` (`dtVehicleLights` 244, one byte appended): `BeaconBit` 1 (lit; the type's `EmergencyBeacon` group bit is set in `OnMask` too), `SirenBit` 2 (sounds), `BeaconSwitchBit` 4 (the crew's switch — state, not an effect) | the beacon already shows through `LightMask` + the groups; ⛔ **the siren is on no DPS topic** |
@@ -52,7 +52,7 @@ flowchart LR
 |---|---|---|
 | D-1 | **append `GesturePanicRun` 11, `GestureTreating` 12, `GesturePhoneCall` 13** to the DPS `Gesture` and the pivot enum, HROT's numbers (the mirror test holds by construction); the byte is already cast through (`DpsOutbound`) | a mapping table — names and numbers already agree |
 | D-2 | **`VehicleLook` appends `EmergencyBeacon` (bool, `Emergency & 1`) and `Siren` (bool, `Emergency & 2`)**; the crew's switch bit (4) is not sent (backend: "do not map it"); sent on change | the beacon from `LightMask` alone — it works, but a client would have to resolve the type's groups first; the explicit flag is one HROT fact, and the siren has no other carrier |
-| D-3 | *(superseded by P-4, section 9)* **the guide points at the light groups and openings already in `TkbType.Json`** (`descriptors[]` of type `VehicleLightsDto` / `VehicleOpeningsDto`): a lit bit i of `LightMask` = the group whose `Id` is i | a new structured field on `TkbType` — the JSON already carries it, and the client parses it for seats and openings today |
+| D-3 | *(superseded by P-4, section 9)* **the guide points at the light groups and openings already in `TkbType.Json`** (`descriptors[]` of type `VehicleLightsDto` / `VehicleOpeningsDto`): a lit bit i of `LightMask` = the i-th group of the list, in `Id` order (⚠ corrected `2026-12-30`, Unreal's measurement: HROT `LightRuleSystem.MaskOf` sets `1 << place`; an earlier text said "the group whose `Id` is i" — wrong) | a new structured field on `TkbType` — the JSON already carries it, and the client parses it for seats and openings today |
 | D-4 | **DIS side unchanged** for now: DIS 7 has no siren and no emergency-beacon appearance bit for land platforms the HrotDis side maps today | inventing a DIS mapping — the DIS consumers have not asked |
 
 ## 4. Class diagram
