@@ -142,3 +142,15 @@ measures which keeps the existing change rule and states it); 0 B steady state. 
 
 **As built (T-118).** `PersonDetailGather` reads `EffectState.KnockedDownUntil` with HROT's own rule (`> now`, as `Effects.IsKnockedDown`) and sends it as `HrotPersonDetail.KnockedDownUntil`; `DpsOutbound` maps it to `PersonState.KnockedDownUntil` (appended last) and has it in its change check. **The expiry sends one 0 sample:** both change rules compare values, so the field going from a time to 0 is a change, as `Burning` going off is; nothing suppresses it. It keeps the retained sample true for a late joiner, and a client need not wait for it (the time told it already). HROT's lying stance of a knocked-down man goes out at the same moment through `TargetStance`, as before.
 
+## 11. Addendum — stunned and irritated on `PersonState` (R-189, 2026-12-30, T-119)
+
+HROT backend CE-3930 / CE-3931 (blast and hit-shock knockdowns): after the get-up a man is **unsteady** for 2.6 s — `EffectState.StunnedUntil`
+(also a stun grenade's effect); an irritant (tear gas, pepper spray) sets `EffectState.IrritatedUntil` (`Effects.cs:60-61`, `Effects.IsStunned` /
+`IsIrritated`). Neither is on the wire (the gateway reads `EffectState` for burning and, since §10, the knockdown).
+
+| # | decision | rejected (one line) |
+|---|---|---|
+| D-11 | **`PersonState` appends `StunnedUntil` and `IrritatedUntil`** (double, sim seconds; 0 = not active), §10's rule exactly: HROT's value while ahead of the gathered time (HROT's own `>` rule), else 0; sent on change, one 0 sample at expiry. A client: unsteady (stagger / sway) while `now < StunnedUntil`; gassed (coughing, eyes) while `now < IrritatedUntil` | waiting for Unreal to ask — backend's note already counts the 2.6 s unsteady phase as part of Unreal's own ask G |
+
+Test plan: §10's, for both fields (seeded hits / extensions / expiry, independent of the knockdown and of each other); 0 B steady state;
+mutations: drop either from the change check; send a passed time.
