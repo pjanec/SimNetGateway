@@ -12,6 +12,8 @@ public class DpsLivingCityTests
 {
     private static readonly long VanDis = new DisTypeCode(1, 1, 0, 81, 211, 0, 0).Pack();
 
+    private static readonly long ManDis = new DisTypeCode(3, 1, 225, 1, 0, 0, 0).Pack();
+
     [Fact]
     public void The_look_carries_the_beacon_and_the_siren_over_DDS()
     {
@@ -27,5 +29,22 @@ public class DpsLivingCityTests
         Assert.True(looks.Until(w => !w.Alive["2001"].Siren && w.Alive["2001"].EmergencyBeacon));
         rig.Send(look with { EmergencyBeacon = false, Siren = false });
         Assert.True(looks.Until(w => !w.Alive["2001"].EmergencyBeacon));
+    }
+
+    [Fact]
+    public void The_person_state_carries_the_knockdown_time_and_an_extension_or_the_rise_alone_is_a_sample()
+    {
+        uint domain = Watch.NewDomain();
+        using var people = new Watch.Watch<D.PersonState>(domain, "station-1", e => e.EntityId.ToString());
+        using var rig = new Rig(domain);
+        rig.Send(new HrotEntityState(1201, 419, ManDis, "Man", 1, 0, HrotVec3.Zero, HrotQuat.Identity, HrotVec3.Zero, HrotVec3.Zero, 100, 100, 1.0, HrotStance.Standing, HrotWeaponPosture.None, HrotVec3.Zero, HrotInjury.Ok));
+        var detail = new HrotPersonDetail(1201, HrotStance.Standing, 1f, HrotHeldItem.None, 0, HrotVec3.Zero, false, 0f, HrotGesture.None, HrotAction.None, 0, HrotActionState.None, 0, 0, HrotSeatRole.None, HrotCarryMode.None,
+            KnockedDownUntil: 4.5);
+        rig.Send(detail);
+        Assert.True(people.Until(w => w.Alive.ContainsKey("1201") && w.Alive["1201"].KnockedDownUntil == 4.5));
+        rig.Send(detail with { KnockedDownUntil = 6.25 });
+        Assert.True(people.Until(w => w.Alive["1201"].KnockedDownUntil == 6.25));
+        rig.Send(detail with { KnockedDownUntil = 0.0 });
+        Assert.True(people.Until(w => w.Alive["1201"].KnockedDownUntil == 0.0));
     }
 }

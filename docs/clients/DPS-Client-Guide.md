@@ -606,6 +606,10 @@ A new sample comes only when the stream changes (aim, nozzle, on, off). The inst
 
 **Light groups and openings** are in `TkbType.Json`, `descriptors[]` entries of type `VehicleLightsDto` (`data.Lights[]`: `Id`, `Kind`, `Socket`, `Remove`) and `VehicleOpeningsDto` (`data.Openings[]`: `Id`, `Kind`, `Socket`, `Roles`, ...). They are the **complete** lists the simulation uses: the vehicle class's groups merged with what the type declares (a removed class group is simply absent, `Remove` is always false), in `Id` order, also for a type that declares none of its own. A type with none has no entry. `Kind` and `Roles` are written **by name** (`"EmergencyBeacon"`, `"Door"`). Bit `i` of `LightMask` = the **`i`-th entry of `Lights[]`** (its place in the list, which is in `Id` order — HROT's `LightRuleSystem.MaskOf`), ⛔ not the group whose `Id` is `i` (the police car: Ids 1, 2, 3, 4, 9 — its beacon, Id 9, is bit 4); an opening's `Id` is `VehicleLook.Openings[].OpeningId`.
 
+## Knocked down and getting up (DD-051, T-118)
+
+`PersonState.KnockedDownUntil` (simulation seconds; 0 = not knocked down) is set when a round's hit shock, a baton round, a thrown stone, a vehicle or a jolt aboard knocks a person down. He is down while `now < KnockedDownUntil`: draw the fall, let him lie, and start the get-up early enough that it **ends** at that time (the simulation stands him up then). A new hit can move the time later: a new sample comes. When the time passes, one sample with 0 follows; do not wait for it to stand him up.
+
 ## Devices: the view through a device, its HUD and the lasers (DD-037, T-088)
 
 HROT simulates the devices a soldier carries or mans (binoculars, a laser rangefinder, a laser target designator, a remote weapon station ...). Each is a network entity with a brain of its own; the trainee looks through one, clicks its HUD and the device answers. **The client never runs device logic**: it draws what it is sent, hit-tests the hit zones it is sent and answers with element presses. Design: [DD-037](../design/DD-037-Dps-Devices-Hud-And-Lasers.md).

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved (R-186, 2026-12-30: "yes, approved, build it"); built (T-117); P-4 approved (R-187), built |
+| **Status** | approved (R-186, 2026-12-30: "yes, approved, build it"); built (T-117); P-4 approved (R-187), built; section 10 (R-188) built (T-118) |
 | **Tasks** | T-117 |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (HROT's facts passed through) |
 | **Related** | HROT `docs/designs/urban-incident/DESIGN_Urban_Incident_Response.md` (IR-9 the medic, IR-10 the beacon) · HROT `docs/designs/vehicle-appearance/DESIGN_Vehicle_Appearance_State.md` §4 (light groups), §6g (beacon and siren, CE-13297) · HROT note `NOTE_Backend_To_Gateway_Emergency_Beacon.md` · Unreal notes `docs/clients/NOTE-2026-12-29-Unreal-Light-Groups-And-Openings.md`, `NOTE-2026-12-29-Unreal-Treating-Gesture.md`, `NOTE-2026-12-30-Unreal-Living-City-Gestures.md` · DD-020 (`VehicleLook`) |
@@ -139,3 +139,6 @@ hit shock, a baton round, a stone, a vehicle, a jolt aboard (and a blast, asked 
 Test plan: seeded hits / extensions / expiry: after every gather the field equals HROT's value (0 once it passed); a sample only on a change (an
 extension is a change; time passing alone is not, except the one sample at expiry that sets 0 — or none if the client derives expiry: the worker
 measures which keeps the existing change rule and states it); 0 B steady state. Mutation: send the bool; drop the field from the change check.
+
+**As built (T-118).** `PersonDetailGather` reads `EffectState.KnockedDownUntil` with HROT's own rule (`> now`, as `Effects.IsKnockedDown`) and sends it as `HrotPersonDetail.KnockedDownUntil`; `DpsOutbound` maps it to `PersonState.KnockedDownUntil` (appended last) and has it in its change check. **The expiry sends one 0 sample:** both change rules compare values, so the field going from a time to 0 is a change, as `Burning` going off is; nothing suppresses it. It keeps the retained sample true for a late joiner, and a client need not wait for it (the time told it already). HROT's lying stance of a knocked-down man goes out at the same moment through `TargetStance`, as before.
+

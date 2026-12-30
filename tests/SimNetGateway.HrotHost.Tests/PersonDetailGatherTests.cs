@@ -468,4 +468,90 @@ public class PersonDetailGatherTests
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         Assert.True(allocated == 0L, $"a steady swimmer gather allocated {allocated} B");
     }
+
+    private static void Knocked(PackHarness h, Entity who, double until)
+    {
+        var state = new EffectState { KnockedDownUntil = (SimInstant)until };
+        if (h.World.HasComponent<EffectState>(who))
+        {
+            h.World.SetComponent(who, state);
+        }
+        else
+        {
+            h.World.AddComponent(who, state);
+        }
+    }
+
+    /// <summary>DD-051 section 10: seeded hits, extensions, shorter hits and expiry over several men; the sent value is HROT's while ahead and 0 after, a sample only when it changes (the expiry's 0 once).</summary>
+    [Fact]
+    public void The_knockdown_time_follows_HROTs_hits_extensions_and_expiry_and_is_sent_only_on_a_change()
+    {
+        using var h = Live();
+        int[] ids = [2001, 2002, 2003];
+        var men = ids.ToDictionary(i => i, i => Soldier(h, i));
+        var hrot = ids.ToDictionary(i => i, _ => 0.0);
+        var client = ids.ToDictionary(i => i, _ => 0.0);
+        h.World.SetSingleton(new GlobalTime { TotalTime = 1.0 });
+        foreach (var d in Gather(h, 1.0))
+        {
+            client[d.Id] = d.KnockedDownUntil;
+        }
+
+        var rng = new Random(118);
+        double now = 1.0;
+        int hits = 0, extensions = 0, expiries = 0, quiet = 0;
+        for (int step = 0; step < 800; step++)
+        {
+            now += 0.25 * (1 + rng.Next(4));
+            int id = ids[rng.Next(ids.Length)];
+            if (rng.Next(3) == 0)
+            {
+                double until = now + 0.5 * rng.Next(-2, 9);   // some already passed
+                if (hrot[id] > now && until > hrot[id])
+                {
+                    extensions++;
+                }
+
+                hits++;
+                hrot[id] = until;
+                Knocked(h, men[id], until);
+            }
+
+            h.World.SetSingleton(new GlobalTime { TotalTime = now });   // HROT reads the lying stance of a knocked-down man off its own clock: the same as the gathered time, as on a node
+            var sent = Gather(h, now);
+            foreach (int man in ids)
+            {
+                double expected = hrot[man] > now ? hrot[man] : 0.0;
+                if (expected == client[man])
+                {
+                    Assert.DoesNotContain(sent, d => d.Id == man);
+                    quiet++;
+                    continue;
+                }
+
+                var d = Single(sent, man);
+                Assert.Equal(expected, d.KnockedDownUntil);
+                expiries += expected == 0.0 ? 1 : 0;
+                client[man] = expected;
+            }
+        }
+
+        Assert.True(hits > 150 && extensions > 20 && expiries > 50 && quiet > 500, $"hits {hits}, extensions {extensions}, expiries {expiries}, quiet {quiet}");
+    }
+
+    [Fact]
+    public void A_steady_knocked_down_man_allocates_nothing()
+    {
+        using var h = Live();
+        var e = Soldier(h, 2001);
+        Knocked(h, e, 1000.0);
+        Assert.Equal(1000.0, Single(Gather(h, 1.0), 2001).KnockedDownUntil);
+        var gather = new PersonDetailGather();
+        Assert.True(gather.TryGather(h.World, h.TestTkb, e, 2001, 10.0, out _));
+        for (int i = 0; i < 20; i++) gather.TryGather(h.World, h.TestTkb, e, 2001, 11.0 + i, out _);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 200; i++) gather.TryGather(h.World, h.TestTkb, e, 2001, 40.0 + i, out _);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(allocated == 0L, $"a steady knocked-down gather allocated {allocated} B");
+    }
 }

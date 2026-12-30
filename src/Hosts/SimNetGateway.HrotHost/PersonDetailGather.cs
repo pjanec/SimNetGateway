@@ -48,7 +48,7 @@ internal sealed class PersonDetailGather
         Ensure<StanceStatus>(world);
         Ensure<LookState>(world);
         Ensure<Demeanour>(world);   // the gesture is Demeanour.Kind (read through Gestures.Of)
-        Ensure<EffectState>(world);   // PersonLook.IsBurning reads EffectState.BurningUntil
+        Ensure<EffectState>(world);   // PersonLook.IsBurning reads EffectState.BurningUntil; the knockdown is its KnockedDownUntil
         Ensure<InteractionChannel>(world);
         Ensure<IsEmbarkedTag>(world);
         Ensure<CarrierSeats>(world);
@@ -222,6 +222,14 @@ internal sealed class PersonDetailGather
 
         bool burning = world.IsComponentTypeRegistered<EffectState>() && PersonLook.IsBurning(world, e, simTime);
 
+        // DD-051 section 10: until when he is knocked down (HROT's own "> now" rule, Effects.IsKnockedDown); 0 = he is not. Passing that time is a change, so one 0 sample follows it
+        double knockedDownUntil = 0.0;
+        if (world.HasComponent<EffectState>(e))
+        {
+            double until = world.GetComponentRO<EffectState>(e).KnockedDownUntil.Seconds;
+            knockedDownUntil = until > simTime ? until : 0.0;
+        }
+
         var action = HrotAction.None;
         var actionState = HrotActionState.None;
         int actionTarget = 0;
@@ -351,7 +359,7 @@ internal sealed class PersonDetailGather
         return new HrotPersonDetail(id, target, progress, held, mount, lookTarget, hasLook, headYaw, gesture, action, actionTarget, actionState, started, seatVehicle,
             seatRole, carry, burning, fear, anger, mode, carriage.SeatIndex, carriage.SeatExposed, carriage.SeatPose, carriage.Role, carriage.Other, carriage.Partner,
             stanceStart, stanceSeconds, lookTargetId, stanceFrom, heldLook, slungLook, marking, linkKind, linkFrom, linkTo, linkStart, linkDuration, swimming, aboardVehicle, aboardLocal, aboardYaw,
-            descentKind, descentPhase, canopy, phaseStart, anchor, anchorIndex, openSeconds);
+            descentKind, descentPhase, canopy, phaseStart, anchor, anchorIndex, openSeconds, knockedDownUntil);
     }
 
     private float OpenSecondsOf(EntityRepository world, Entity e, DescentKind kind, CanopyKind canopy)

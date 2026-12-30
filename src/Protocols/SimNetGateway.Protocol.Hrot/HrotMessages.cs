@@ -475,7 +475,7 @@ public readonly record struct HrotPersonDetail(
     HrotHeldMarking HeldMarking = HrotHeldMarking.None, HrotTraversalKind LinkKind = HrotTraversalKind.Walk, HrotVec3 LinkFrom = default, HrotVec3 LinkTo = default,
     double LinkStart = 0.0, float LinkDuration = 0f, bool Swimming = false, int AboardVehicle = 0, HrotVec3 AboardLocal = default, float AboardYaw = 0f,
     HrotDescentKind DescentKind = HrotDescentKind.None, HrotDescentPhase DescentPhase = HrotDescentPhase.Exit, HrotCanopyKind Canopy = HrotCanopyKind.NoCanopy, double DescentPhaseStart = 0.0, int DescentAnchor = 0, byte DescentAnchorIndex = 0,
-    float CanopyOpenSeconds = 0f) : IHrotToGatewayMessage
+    float CanopyOpenSeconds = 0f, double KnockedDownUntil = 0.0) : IHrotToGatewayMessage
 {
     /// <summary><see cref="SeatIndex"/> of a person who is not in a vehicle seat.</summary>
     public const byte NoSeat = 255;

@@ -619,9 +619,9 @@ public class DpsTopicTests
         }, "t108-person");
         Assert.Equal((TraversalKind.TraversalKindLadder, 12.25, 9f, 3.2, 6.0), (p.LinkKind, p.LinkStart, p.LinkDuration, p.LinkTo.Y, p.LinkTo.Z));
         Assert.Equal(HeldMarking.HeldMarkingToy, p.HeldMarking);
-        Assert.Equal(["Swimming", "AboardVehicleId", "AboardLocal", "AboardYaw"], typeof(PersonState).GetFields().Select(f => f.Name).SkipLast(7).TakeLast(4).ToArray());   // section 10 appended Swimming, DD-046 the men aboard
-        Assert.Equal(["LinkKind", "LinkFrom", "LinkTo", "LinkStart", "LinkDuration"], typeof(PersonState).GetFields().Select(f => f.Name).SkipLast(11).TakeLast(5).ToArray());
-        Assert.Equal("HeldMarking", typeof(PersonState).GetFields().Select(f => f.Name).SkipLast(16).Last());
+        Assert.Equal(["Swimming", "AboardVehicleId", "AboardLocal", "AboardYaw"], typeof(PersonState).GetFields().Select(f => f.Name).SkipLast(8).TakeLast(4).ToArray());   // section 10 appended Swimming, DD-046 the men aboard
+        Assert.Equal(["LinkKind", "LinkFrom", "LinkTo", "LinkStart", "LinkDuration"], typeof(PersonState).GetFields().Select(f => f.Name).SkipLast(12).TakeLast(5).ToArray());
+        Assert.Equal("HeldMarking", typeof(PersonState).GetFields().Select(f => f.Name).SkipLast(17).Last());
         Assert.Equal(["TraversalKindWalk", "TraversalKindJump", "TraversalKindClimb", "TraversalKindDoor", "TraversalKindFly", "TraversalKindLadder", "TraversalKindVault", "TraversalKindLift", "TraversalKindOverSide"], Enum.GetNames<TraversalKind>());
 
         var b = RoundTrip(new BuildingPanels
@@ -669,7 +669,7 @@ public class DpsTopicTests
         }, "t112-person");
         Assert.Equal((DescentKind.DescentKindEjection, DescentPhase.DescentPhaseDeploying, CanopyKind.CanopyKindRamAir, 61.5, 2001, (byte)3, 3.5f),
             (p.DescentKind, p.DescentPhase, p.Canopy, p.DescentPhaseStart, p.DescentAnchorId, p.DescentAnchorIndex, p.CanopyOpenSeconds));
-        Assert.Equal(["AboardYaw", "DescentKind", "DescentPhase", "Canopy", "DescentPhaseStart", "DescentAnchorId", "DescentAnchorIndex", "CanopyOpenSeconds"], typeof(PersonState).GetFields().Select(f => f.Name).TakeLast(8).ToArray());
+        Assert.Equal(["AboardYaw", "DescentKind", "DescentPhase", "Canopy", "DescentPhaseStart", "DescentAnchorId", "DescentAnchorIndex", "CanopyOpenSeconds"], typeof(PersonState).GetFields().Select(f => f.Name).SkipLast(1).TakeLast(8).ToArray());
         var v = RoundTrip(new VehicleLook { EntityId = 9, Parts = [], Openings = [], Layout = "", RopesOut = true, RopeLength = 18.3f, RopeAnchors = [new Vec3f { X = 1.5f, Y = -1.6f, Z = 0.4f }] }, "t112-look");
         Assert.Equal((true, 18.3f, 1.5f, -1.6f, 0.4f), (v.RopesOut, v.RopeLength, v.RopeAnchors[0].X, v.RopeAnchors[0].Y, v.RopeAnchors[0].Z));
         Assert.Equal(["Layout", "RopesOut", "RopeLength", "RopeAnchors"], typeof(VehicleLook).GetFields().Select(f => f.Name).SkipLast(13).TakeLast(4).ToArray());
@@ -710,6 +710,14 @@ public class DpsTopicTests
         Assert.Equal(["EmergencyBeacon", "Siren"], typeof(VehicleLook).GetFields().Select(f => f.Name).TakeLast(2).ToArray());
         Assert.Equal(["GestureIdleLookAbout", "GesturePanicRun", "GestureTreating", "GesturePhoneCall"], Enum.GetNames<Gesture>().TakeLast(4).ToArray());
         Assert.Equal((11, 12, 13), ((int)Gesture.GesturePanicRun, (int)Gesture.GestureTreating, (int)Gesture.GesturePhoneCall));
+    }
+
+    [Fact]
+    public void The_DD051_knockdown_time_round_trips_and_is_appended_last()
+    {
+        var p = RoundTrip(new PersonState { EntityId = 5, KnockedDownUntil = 4321.25 }, "t118-person");
+        Assert.Equal(4321.25, p.KnockedDownUntil);
+        Assert.Equal("KnockedDownUntil", typeof(PersonState).GetFields().Select(f => f.Name).Last());
     }
 
     [Fact]

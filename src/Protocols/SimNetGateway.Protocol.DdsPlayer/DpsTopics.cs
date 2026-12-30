@@ -231,6 +231,8 @@ public partial struct PersonState
     public byte DescentAnchorIndex;
     /// <summary>The seconds his canopy takes to open (0 with no canopy and on a rope). Appended (T-112).</summary>
     public float CanopyOpenSeconds;
+    /// <summary>He is knocked down while the simulation time is before this; 0 = not knocked down. Play the get-up so that it ends here. Appended (T-118).</summary>
+    public double KnockedDownUntil;
 }
 
 /// <summary>
