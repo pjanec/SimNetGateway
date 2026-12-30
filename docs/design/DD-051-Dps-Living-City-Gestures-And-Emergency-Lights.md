@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved (R-186, 2026-12-30: "yes, approved, build it"); built (T-117); P-4 open |
+| **Status** | approved (R-186, 2026-12-30: "yes, approved, build it"); built (T-117); P-4 approved (R-187), building |
 | **Tasks** | T-117 |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (HROT's facts passed through) |
 | **Related** | HROT `docs/designs/urban-incident/DESIGN_Urban_Incident_Response.md` (IR-9 the medic, IR-10 the beacon) · HROT `docs/designs/vehicle-appearance/DESIGN_Vehicle_Appearance_State.md` §4 (light groups), §6g (beacon and siren, CE-13297) · HROT note `NOTE_Backend_To_Gateway_Emergency_Beacon.md` · Unreal notes `docs/clients/NOTE-2026-12-29-Unreal-Light-Groups-And-Openings.md`, `NOTE-2026-12-29-Unreal-Treating-Gesture.md`, `NOTE-2026-12-30-Unreal-Living-City-Gestures.md` · DD-020 (`VehicleLook`) |
@@ -111,7 +111,7 @@ sequenceDiagram
 | **P-1** | append `PanicRun` 11, `Treating` 12, `PhoneCall` 13 to the DPS `Gesture` enum (D-1) |
 | **P-2** | `VehicleLook` appends `EmergencyBeacon` and `Siren` from HROT's `VehicleLights.Emergency`; the switch bit not sent (D-2) |
 | **P-3** | light groups and openings: no change, the guide says where they already are in `TkbType.Json` (D-3); DIS unchanged (D-4) |
-| **P-4** | *(open, found while building)* `TkbPresentation.JsonOf` writes HROT's **effective** groups (`VehicleLightsCatalog.Of` / `VehicleOpeningsCatalog.Of`: the class's merged with the type's) under the same two descriptor entries, so a client resolves every `LightMask` bit and opening id. Same JSON shape |
+| **P-4** | *(approved R-187, 2026-12-30)* `TkbPresentation.JsonOf` writes HROT's **effective** groups (`VehicleLightsCatalog.Of` / `VehicleOpeningsCatalog.Of`: the class's merged with the type's) under the same two descriptor entries, so a client resolves every `LightMask` bit and opening id. Same JSON shape |
 
 ## 9. As-built notes
 
