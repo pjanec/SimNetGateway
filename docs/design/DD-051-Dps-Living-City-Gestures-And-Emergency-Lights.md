@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved (R-186, 2026-12-30: "yes, approved, build it"); built (T-117); P-4 approved (R-187), building |
+| **Status** | approved (R-186, 2026-12-30: "yes, approved, build it"); built (T-117); P-4 approved (R-187), built |
 | **Tasks** | T-117 |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (HROT's facts passed through) |
 | **Related** | HROT `docs/designs/urban-incident/DESIGN_Urban_Incident_Response.md` (IR-9 the medic, IR-10 the beacon) · HROT `docs/designs/vehicle-appearance/DESIGN_Vehicle_Appearance_State.md` §4 (light groups), §6g (beacon and siren, CE-13297) · HROT note `NOTE_Backend_To_Gateway_Emergency_Beacon.md` · Unreal notes `docs/clients/NOTE-2026-12-29-Unreal-Light-Groups-And-Openings.md`, `NOTE-2026-12-29-Unreal-Treating-Gesture.md`, `NOTE-2026-12-30-Unreal-Living-City-Gestures.md` · DD-020 (`VehicleLook`) |
@@ -52,7 +52,7 @@ flowchart LR
 |---|---|---|
 | D-1 | **append `GesturePanicRun` 11, `GestureTreating` 12, `GesturePhoneCall` 13** to the DPS `Gesture` and the pivot enum, HROT's numbers (the mirror test holds by construction); the byte is already cast through (`DpsOutbound`) | a mapping table — names and numbers already agree |
 | D-2 | **`VehicleLook` appends `EmergencyBeacon` (bool, `Emergency & 1`) and `Siren` (bool, `Emergency & 2`)**; the crew's switch bit (4) is not sent (backend: "do not map it"); sent on change | the beacon from `LightMask` alone — it works, but a client would have to resolve the type's groups first; the explicit flag is one HROT fact, and the siren has no other carrier |
-| D-3 | **the guide points at the light groups and openings already in `TkbType.Json`** (`descriptors[]` of type `VehicleLightsDto` / `VehicleOpeningsDto`): a lit bit i of `LightMask` = the group whose `Id` is i | a new structured field on `TkbType` — the JSON already carries it, and the client parses it for seats and openings today |
+| D-3 | *(superseded by P-4, section 9)* **the guide points at the light groups and openings already in `TkbType.Json`** (`descriptors[]` of type `VehicleLightsDto` / `VehicleOpeningsDto`): a lit bit i of `LightMask` = the group whose `Id` is i | a new structured field on `TkbType` — the JSON already carries it, and the client parses it for seats and openings today |
 | D-4 | **DIS side unchanged** for now: DIS 7 has no siren and no emergency-beacon appearance bit for land platforms the HrotDis side maps today | inventing a DIS mapping — the DIS consumers have not asked |
 
 ## 4. Class diagram
@@ -119,6 +119,8 @@ Built in T-117.
 
 | design said | as built, and why |
 |---|---|
-| **section 1 and D-3: a type's light groups and openings are already in `TkbType.Json`** (SUPERSEDED) | **only the type's own override is there.** HROT's groups are the class's (`bodies.json`, by DIS type) merged with the type's `VehicleLightsDto` / `VehicleOpeningsDto`; the JSON carries the descriptor alone. Measured on the ambulance: JSON lights = `9 EmergencyBeacon`; effective = `1 Head, 2 Tail, 3 Brake, 4 Interior, 9 EmergencyBeacon`. The T-72 has no lights or openings entry at all but 4 light groups and 3 hatches. The beacon ask is met (group 9 is the type's own, and `EmergencyBeacon` is sent); Unreal's note ① is not met for the class groups. P-4 proposes the fix; nothing was changed beyond the approved design |
+| **section 1 and D-3: a type's light groups and openings are already in `TkbType.Json`** (SUPERSEDED by P-4) | **only the type's own override is there.** HROT's groups are the class's (`bodies.json`, by DIS type) merged with the type's `VehicleLightsDto` / `VehicleOpeningsDto`; the JSON carries the descriptor alone. Measured on the ambulance: JSON lights = `9 EmergencyBeacon`; effective = `1 Head, 2 Tail, 3 Brake, 4 Interior, 9 EmergencyBeacon`. The T-72 has no lights or openings entry at all but 4 light groups and 3 hatches. The beacon ask is met (group 9 is the type's own, and `EmergencyBeacon` is sent); Unreal's note ① is not met for the class groups. P-4 (below) fixes it |
 | how `Kind` is serialized | **by name** (`"Kind":"EmergencyBeacon"`), opening `Roles` too |
 | section 7 gestures | the DPS-to-pivot mirror is pinned in the plugin's look-enum rail, by name and number |
+
+**P-4 as built (R-187).** `TkbPresentation.JsonOf` leaves the two vehicle descriptors out of its loop over the template's descriptors and writes, after the others, `VehicleLightsCatalog.Of` and `VehicleOpeningsCatalog.Of` as a `VehicleLightsDto` / `VehicleOpeningsDto` entry (`partId` 0, same `data` shape), only when the list is not empty. So the two entries are now always last in `descriptors[]`, `Remove` entries never appear, and `ContentHash` changes for every vehicle type whose class contributes. Rails: every type of HROT's TKB equals the catalogs, the ambulance and the T-72 by name, and 300 seeded overrides (replace, remove, add).

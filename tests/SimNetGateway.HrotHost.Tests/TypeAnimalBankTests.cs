@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Fdp.Core;
 using Fdp.Interfaces;
 using Fdp.Toolkit.Animals;
+using Fdp.Toolkit.Behavior;
 using Fdp.Toolkit.Combat.Components;
 using Fdp.Toolkit.Combat.Contracts;
 using Fdp.Toolkit.Combat.Events;
@@ -98,12 +99,6 @@ public class TypeAnimalBankTests
         Assert.NotNull(suite["data"]);
         Assert.Equal(record.Json, TkbPresentation.JsonOf(h.TestTkb.GetByType(GunType)));   // deterministic
 
-        // DD-051: a type's own light groups are in the JSON (HROT's ambulance adds its beacon group 9), the kind by name
-        var ambulance = Hrot.Map.Common.HrotEnvironment.CreateTkb().GetByType(Hrot.Map.Common.TkbEntityTypes.Truck_Ambulance);
-        var lights = JsonNode.Parse(TkbPresentation.JsonOf(ambulance))!["descriptors"]!.AsArray().Single(d => (string)d!["type"]! == nameof(VehicleLightsDto))!["data"]!["Lights"]!.AsArray();
-        var beacon = Assert.Single(lights, l => (int)l!["Id"]! == 9)!;
-        Assert.Equal(("EmergencyBeacon", "light_emergency"), ((string)beacon["Kind"]!, (string)beacon["Socket"]!));
-
         // the second gather sends no type again, and the entity's own type is not the munition's
         Assert.Empty(h.Gather(1.1).Of<HrotTypeRecord>());
     }
@@ -143,6 +138,94 @@ public class TypeAnimalBankTests
         Assert.Contains(after, r => r.TypeId == GunType);   // everything is new to the next runtime
         Assert.Contains(after, r => r.TypeId == 0x6A15);
         Assert.Contains(after, r => r.TypeId == BulletType);
+    }
+
+    private static JsonArray? EntriesOf(TkbTemplate t, string descriptor, string list)
+        => (JsonArray?)JsonNode.Parse(TkbPresentation.JsonOf(t))!["descriptors"]!.AsArray().SingleOrDefault(d => (string)d!["type"]! == descriptor)?["data"]![list];
+
+    /// <summary>The type's JSON holds exactly HROT's effective groups: id, kind by name, socket, and every other member as HROT serializes it.</summary>
+    private static void AssertEffective(TkbTemplate t)
+    {
+        var lights = VehicleLightsCatalog.Of(t);
+        var json = EntriesOf(t, nameof(VehicleLightsDto), "Lights");
+        Assert.Equal(lights.Length == 0, json is null);
+        Assert.Equal(lights.Select(l => ((int)l.Id, l.Kind.ToString(), l.Socket, false)),
+            (json ?? []).Select(l => ((int)l!["Id"]!, (string)l["Kind"]!, (string?)l["Socket"], (bool)l["Remove"]!)));
+
+        var openings = VehicleOpeningsCatalog.Of(t);
+        json = EntriesOf(t, nameof(VehicleOpeningsDto), "Openings");
+        Assert.Equal(openings.Length == 0, json is null);
+        Assert.Equal(openings.Select(o => ((int)o.Id, o.Kind.ToString(), o.Socket, false)),
+            (json ?? []).Select(o => ((int)o!["Id"]!, (string)o["Kind"]!, (string?)o["Socket"], (bool)o["Remove"]!)));
+        for (int i = 0; i < openings.Length; i++)
+        {
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(Fdp.Toolkit.Diagnostics.EventSerializationHelper.SerializeToJson(openings[i])), json![i]), $"{t.Name} opening {openings[i].Id}");
+        }
+    }
+
+    /// <summary>DD-051 P-4 (R-187): the class's groups are in the JSON, also for a type that declares none of its own.</summary>
+    [Fact]
+    public void The_types_light_groups_and_openings_are_HROTs_effective_lists()
+    {
+        var tkb = Hrot.Map.Common.HrotEnvironment.CreateTkb();
+
+        var ambulance = tkb.GetByType(Hrot.Map.Common.TkbEntityTypes.Truck_Ambulance);
+        Assert.Equal(["1 Head", "2 Tail", "3 Brake", "4 Interior", "9 EmergencyBeacon"], EntriesOf(ambulance, nameof(VehicleLightsDto), "Lights")!.Select(l => $"{(int)l!["Id"]!} {(string)l["Kind"]!}"));
+        Assert.Equal([0, 1, 2, 4], EntriesOf(ambulance, nameof(VehicleOpeningsDto), "Openings")!.Select(o => (int)o!["Id"]!));
+
+        var tank = tkb.GetByType(Hrot.Map.Common.TkbEntityTypes.Tank_T72);
+        Assert.Null(tank.GetDescriptor<VehicleLightsDto>());   // no override of its own: the class's lists alone
+        Assert.Null(tank.GetDescriptor<VehicleOpeningsDto>());
+        Assert.Equal(4, EntriesOf(tank, nameof(VehicleLightsDto), "Lights")!.Count);
+        Assert.Equal(3, EntriesOf(tank, nameof(VehicleOpeningsDto), "Openings")!.Count);
+
+        int classOnly = 0, merged = 0, none = 0;
+        foreach (var t in tkb.GetAll())
+        {
+            AssertEffective(t);
+            bool own = t.GetDescriptor<VehicleLightsDto>() is not null;
+            int groups = VehicleLightsCatalog.Of(t).Length;
+            classOnly += groups > 0 && !own ? 1 : 0;
+            merged += groups > 0 && own ? 1 : 0;
+            none += groups == 0 && VehicleOpeningsCatalog.Of(t).Length == 0 ? 1 : 0;
+        }
+
+        Assert.True(classOnly > 10 && merged > 0 && none > 10, $"class only {classOnly}, merged {merged}, none {none}");
+    }
+
+    /// <summary>Seeded overrides (replace, remove, add) on real vehicle classes: what HROT drops is not in the JSON.</summary>
+    [Fact]
+    public void Seeded_overrides_merge_over_the_class_and_a_removed_group_is_gone()
+    {
+        var tkb = Hrot.Map.Common.HrotEnvironment.CreateTkb();
+        DISEntityType[] classes = [tkb.GetByType(Hrot.Map.Common.TkbEntityTypes.Truck_Ambulance).DisType, tkb.GetByType(Hrot.Map.Common.TkbEntityTypes.Tank_T72).DisType, default];
+        var rng = new Random(51);
+        int removed = 0, empty = 0;
+        for (int i = 0; i < 300; i++)
+        {
+            var t = new TkbTemplate("seeded", 0x7000 + i) { DisType = classes[rng.Next(classes.Length)] };
+            var lights = new VehicleLightsDto();
+            var openings = new VehicleOpeningsDto();
+            for (int n = rng.Next(4); n > 0; n--)
+            {
+                lights.Lights.Add(new LightDto { Id = (byte)rng.Next(1, 12), Kind = (LightKind)rng.Next(10), Socket = "s" + n, Remove = rng.Next(3) == 0 });
+                openings.Openings.Add(new OpeningDto { Id = (byte)rng.Next(6), Kind = OpeningKind.Door, Socket = "o" + n, Remove = rng.Next(3) == 0 });
+            }
+
+            t.AddDescriptor(lights);
+            t.AddDescriptor(openings);
+            AssertEffective(t);
+            var ids = (EntriesOf(t, nameof(VehicleLightsDto), "Lights") ?? []).Select(l => (int)l!["Id"]!).ToHashSet();
+            foreach (var group in lights.Lights.GroupBy(l => l.Id).Select(g => g.Last()).Where(l => l.Remove))
+            {
+                Assert.DoesNotContain((int)group.Id, ids);
+                removed++;
+            }
+
+            empty += ids.Count == 0 ? 1 : 0;
+        }
+
+        Assert.True(removed > 50 && empty > 5, $"removed {removed}, empty {empty}");
     }
 
     [Fact]

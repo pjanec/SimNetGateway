@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Fdp.Interfaces;
+using Fdp.Toolkit.Behavior;
 using Fdp.Toolkit.Diagnostics;
 using Fdp.Toolkit.Tkb.Domain;
 using SimNetGateway.Engine.InMemory;
@@ -26,19 +27,19 @@ internal static class TkbPresentation
         typeof(ScoringFaceDto), typeof(ArcheryTargetDto),
     };
 
-    /// <summary>The JSON of one template in the shape of HROT's debug API type record (<c>GET /tkb/types/{id}</c>), restricted to <see cref="Descriptors"/> (<paramref name="serialize"/> is HROT'''s own serializer unless a test replaces it).</summary>
+    /// <summary>
+    /// The JSON of one template in the shape of HROT's debug API type record (<c>GET /tkb/types/{id}</c>), restricted to <see cref="Descriptors"/> (<paramref name="serialize"/> is HROT's own serializer unless a test replaces it).
+    /// DD-051 P-4: the two vehicle descriptors are written as HROT's EFFECTIVE lists (<c>VehicleLightsCatalog</c> / <c>VehicleOpeningsCatalog</c>: the class's by DIS type merged with the type's own override), not as the override the
+    /// template carries, so every <c>LightMask</c> bit and opening id resolves; a type with an empty effective list has no such entry.
+    /// </summary>
     public static string JsonOf(TkbTemplate t, Func<object?, string>? serialize = null)
     {
         var descriptors = new JsonArray();
         serialize ??= data => EventSerializationHelper.SerializeToJson(data);
-        foreach (var (type, partId, data) in t.GetAllDescriptors())
-        {
-            if (!Descriptors.Contains(type))
-            {
-                continue;
-            }
 
-            // a descriptor that fails to serialize stays in the list and says so, as HROT's debug API does (an absent one cannot be told from a broken one otherwise)
+        // a descriptor that fails to serialize stays in the list and says so, as HROT's debug API does (an absent one cannot be told from a broken one otherwise)
+        void Add(Type type, int partId, object? data)
+        {
             try
             {
                 descriptors.Add(new JsonObject { ["type"] = type.Name, ["partId"] = partId, ["data"] = JsonNode.Parse(serialize(data)) });
@@ -47,6 +48,26 @@ internal static class TkbPresentation
             {
                 descriptors.Add(new JsonObject { ["type"] = type.Name, ["partId"] = partId, ["serializationError"] = $"{ex.GetType().Name}: {ex.Message}" });
             }
+        }
+
+        foreach (var (type, partId, data) in t.GetAllDescriptors())
+        {
+            if (Descriptors.Contains(type) && type != typeof(VehicleLightsDto) && type != typeof(VehicleOpeningsDto))
+            {
+                Add(type, partId, data);
+            }
+        }
+
+        var lights = VehicleLightsCatalog.Of(t);
+        if (lights.Length > 0)
+        {
+            Add(typeof(VehicleLightsDto), 0, new VehicleLightsDto { Lights = [.. lights] });
+        }
+
+        var openings = VehicleOpeningsCatalog.Of(t);
+        if (openings.Length > 0)
+        {
+            Add(typeof(VehicleOpeningsDto), 0, new VehicleOpeningsDto { Openings = [.. openings] });
         }
 
         var root = new JsonObject

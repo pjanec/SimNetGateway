@@ -604,9 +604,7 @@ A new sample comes only when the stream changes (aim, nozzle, on, off). The inst
 
 **Beacon and siren**, on `VehicleLook` (sent on change): `EmergencyBeacon` (the beacon is lit; the type's `EmergencyBeacon` light group is also set in `LightMask`) and `Siren` (it sounds). A parked vehicle can show the beacon without the siren.
 
-**Light groups and openings** are in `TkbType.Json`, `descriptors[]` entries of type `VehicleLightsDto` (`data.Lights[]`: `Id`, `Kind`, `Socket`, `Remove`) and `VehicleOpeningsDto` (`data.Openings[]`: `Id`, `Kind`, `Socket`, `Remove`, ...). `Kind` and `Roles` are written **by name** (`"EmergencyBeacon"`, `"Door"`). Bit `i` of `LightMask` = the light group whose `Id` is `i`; an opening's `Id` is `VehicleLook.Openings[].OpeningId`.
-
-**Limit:** the JSON holds only what the type itself declares on top of its vehicle class. The groups a type gets from its class (on a van: head 1, tail 2, brake 3, interior 4; on a T-72: all of its lights and hatches) are **not** in it, so their bits cannot be resolved from `TkbType`. The emergency beacon (group 9, on the ambulance for example) is declared by the type and is there. An entry with `Remove: true` takes a class group away: ignore it.
+**Light groups and openings** are in `TkbType.Json`, `descriptors[]` entries of type `VehicleLightsDto` (`data.Lights[]`: `Id`, `Kind`, `Socket`, `Remove`) and `VehicleOpeningsDto` (`data.Openings[]`: `Id`, `Kind`, `Socket`, `Roles`, ...). They are the **complete** lists the simulation uses: the vehicle class's groups merged with what the type declares (a removed class group is simply absent, `Remove` is always false), in `Id` order, also for a type that declares none of its own. A type with none has no entry. `Kind` and `Roles` are written **by name** (`"EmergencyBeacon"`, `"Door"`). Bit `i` of `LightMask` = the light group whose `Id` is `i`; an opening's `Id` is `VehicleLook.Openings[].OpeningId`.
 
 ## Devices: the view through a device, its HUD and the lasers (DD-037, T-088)
 
@@ -862,7 +860,7 @@ The rendering setup is a separate translucent pass after the opaque world: depth
 
 ## Type data from HROT's TKB
 
-Unreal needs facts about each entity type that the per-entity topics do not repeat: a munition's look, a weapon's category, a vehicle's openings, lights and seats (place, facing, pose, firing arc; openings and lights only as far as the type declares them itself, see [Living city](#living-city-gestures-and-emergency-lights-dd-051-t-117)), a person's body geometry and outfit kinds, effect visuals, the display name. These live in HROT's TKB, which a scenario can replace, so they come from the running simulation over DPS ([DD-018 §3.2](https://github.com/pjanec/SimNetGateway/blob/main/docs/design/DD-018-Dps-Round-2.md), built).
+Unreal needs facts about each entity type that the per-entity topics do not repeat: a munition's look, a weapon's category, a vehicle's openings, lights and seats (place, facing, pose, firing arc), a person's body geometry and outfit kinds, effect visuals, the display name. These live in HROT's TKB, which a scenario can replace, so they come from the running simulation over DPS ([DD-018 §3.2](https://github.com/pjanec/SimNetGateway/blob/main/docs/design/DD-018-Dps-Round-2.md), built).
 
 **`TkbType`** is a state topic, one instance per type, keyed by `TypeId` (64-bit, as are `Entity.TypeId` and the munition ids). It is sent once per type when the type is first referenced: by an entity, a fire, a round, a loaded weapon, a mover. Its fields:
 
