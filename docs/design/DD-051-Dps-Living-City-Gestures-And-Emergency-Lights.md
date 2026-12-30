@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | review (T-117) |
+| **Status** | approved (R-186, 2026-12-30: "yes, approved, build it"); building (T-117) |
 | **Tasks** | T-117 |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (HROT's facts passed through) |
 | **Related** | HROT `docs/designs/urban-incident/DESIGN_Urban_Incident_Response.md` (IR-9 the medic, IR-10 the beacon) · HROT `docs/designs/vehicle-appearance/DESIGN_Vehicle_Appearance_State.md` §4 (light groups), §6g (beacon and siren, CE-13297) · HROT note `NOTE_Backend_To_Gateway_Emergency_Beacon.md` · Unreal notes `docs/clients/NOTE-2026-12-29-Unreal-Light-Groups-And-Openings.md`, `NOTE-2026-12-29-Unreal-Treating-Gesture.md`, `NOTE-2026-12-30-Unreal-Living-City-Gestures.md` · DD-020 (`VehicleLook`) |
@@ -104,7 +104,7 @@ sequenceDiagram
 - **Contract:** IDL, `DpsTopicTests` last field, the C# client, the guide (gestures, the beacon / siren, where the light groups and openings are).
 - **Mutations:** map the switch bit as the beacon; drop `Siren` from the change check.
 
-## 8. Proposals — awaiting approval
+## 8. Proposals — approved (R-186)
 
 | # | proposal |
 |---|---|
