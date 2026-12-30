@@ -182,6 +182,20 @@ public class PersonDetailGatherTests
         Assert.Equal(HrotGesture.Waving, Single(Gather(h, 1.0), 2001).Gesture);
     }
 
+    [Theory]
+    [InlineData(GestureKind.PanicRun, HrotGesture.PanicRun, 11)]
+    [InlineData(GestureKind.Treating, HrotGesture.Treating, 12)]
+    [InlineData(GestureKind.PhoneCall, HrotGesture.PhoneCall, 13)]
+    public void The_living_city_gestures_reach_the_person_detail_with_HROTs_numbers(GestureKind gesture, HrotGesture expected, int number)
+    {
+        using var h = Live();
+        var e = Soldier(h, 2001);
+        h.World.AddComponent(e, new Demeanour { Kind = gesture });
+
+        var sent = Single(Gather(h, 1.0), 2001).Gesture;
+        Assert.Equal((expected, number, number), (sent, (int)sent, (int)gesture));
+    }
+
     private static unsafe void Channel(PackHarness h, Entity who, ushort action, NodeStatus status, uint instance, Entity target)
     {
         var channel = new InteractionChannel { ActiveAction = action, Status = status, ActionInstanceId = instance };

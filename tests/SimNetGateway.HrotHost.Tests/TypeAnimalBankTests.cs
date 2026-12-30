@@ -98,6 +98,12 @@ public class TypeAnimalBankTests
         Assert.NotNull(suite["data"]);
         Assert.Equal(record.Json, TkbPresentation.JsonOf(h.TestTkb.GetByType(GunType)));   // deterministic
 
+        // DD-051: a type's own light groups are in the JSON (HROT's ambulance adds its beacon group 9), the kind by name
+        var ambulance = Hrot.Map.Common.HrotEnvironment.CreateTkb().GetByType(Hrot.Map.Common.TkbEntityTypes.Truck_Ambulance);
+        var lights = JsonNode.Parse(TkbPresentation.JsonOf(ambulance))!["descriptors"]!.AsArray().Single(d => (string)d!["type"]! == nameof(VehicleLightsDto))!["data"]!["Lights"]!.AsArray();
+        var beacon = Assert.Single(lights, l => (int)l!["Id"]! == 9)!;
+        Assert.Equal(("EmergencyBeacon", "light_emergency"), ((string)beacon["Kind"]!, (string)beacon["Socket"]!));
+
         // the second gather sends no type again, and the entity's own type is not the munition's
         Assert.Empty(h.Gather(1.1).Of<HrotTypeRecord>());
     }

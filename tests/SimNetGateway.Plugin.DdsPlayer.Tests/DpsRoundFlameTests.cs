@@ -113,6 +113,7 @@ public class DpsRoundFlameTests
         Assert.Equal(Enum.GetNames<HrotDescentKind>().Select(n => "DescentKind" + n), Enum.GetNames<D.DescentKind>());   // DD-047
         Assert.Equal(Enum.GetNames<HrotDescentPhase>().Select(n => "DescentPhase" + n), Enum.GetNames<D.DescentPhase>());
         Assert.Equal(Enum.GetNames<HrotCanopyKind>().Select(n => "CanopyKind" + n), Enum.GetNames<D.CanopyKind>());
+        Assert.Equal(Enum.GetValues<HrotGesture>().Select(g => ($"Gesture{g}", (int)g)), Enum.GetValues<D.Gesture>().Select(g => (g.ToString(), (int)g)));   // DD-051: by name and number (the byte is cast through)
     }
 
     [Fact]

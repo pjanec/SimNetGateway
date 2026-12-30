@@ -339,6 +339,51 @@ public class LookGatherTests
     }
 
     [Fact]
+    public void The_beacon_and_siren_follow_HROTs_emergency_byte_never_the_switch_bit_and_only_a_change_is_sent()
+    {
+        using var h = new Stage();
+        var car = h.AddHrotEntity(2001, new Vector3(0, 0, 0), tkb: TankType);
+        h.World.AddComponent(car, new VehicleLights { OnMask = 0b1, Discipline = LightDiscipline.Normal });
+        Assert.False(Assert.Single(h.Gather(0.0).Of<HrotVehicleLook>()).EmergencyBeacon);
+
+        var rng = new Random(51);
+        var lights = (Mask: 0b1u, Emergency: (byte)0);
+        var sent = (Mask: 0b1u, Beacon: false, Siren: false);
+        var seen = new HashSet<byte>();
+        int sends = 0, quiet = 0;
+        for (int step = 1; step <= 600; step++)
+        {
+            if (rng.Next(3) > 0)
+            {
+                lights.Emergency = (byte)rng.Next(8);
+            }
+
+            if (rng.Next(5) == 0)
+            {
+                lights.Mask = rng.Next(2) == 0 ? 0b1u : 0b1u | 1u << 9;
+            }
+
+            seen.Add(lights.Emergency);
+            h.World.SetComponent(car, new VehicleLights { OnMask = lights.Mask, Discipline = LightDiscipline.Normal, Emergency = lights.Emergency });
+            var now = (lights.Mask, Beacon: (lights.Emergency & 1) != 0, Siren: (lights.Emergency & 2) != 0);
+            var looks = h.Gather(step).Of<HrotVehicleLook>();
+            if (now == sent)
+            {
+                Assert.Empty(looks);   // the switch bit alone is no change
+                quiet++;
+                continue;
+            }
+
+            var look = Assert.Single(looks);
+            Assert.Equal(now, (look.Lights, look.EmergencyBeacon, look.Siren));
+            sent = now;
+            sends++;
+        }
+
+        Assert.True(seen.Count == 8 && sends > 200 && quiet > 100, $"values {seen.Count}, sends {sends}, quiet {quiet}");
+    }
+
+    [Fact]
     public void Removed_entity_forgets_its_look()
     {
         using var h = new Stage();

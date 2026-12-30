@@ -401,6 +401,10 @@ public partial struct VehicleLook
     public float CargoDeRig01;
     /// <summary>It has touched down. The platform is drawn while it comes down, and after this while <see cref="CargoRigged"/>. Appended (T-114).</summary>
     public bool CargoTouchedDown;
+    /// <summary>DD-051: the emergency vehicle's beacon is lit (its type's EmergencyBeacon light group is set in <see cref="LightMask"/> too). Appended (T-117).</summary>
+    public bool EmergencyBeacon;
+    /// <summary>DD-051: its siren sounds. Appended (T-117).</summary>
+    public bool Siren;
 }
 
 /// <summary>

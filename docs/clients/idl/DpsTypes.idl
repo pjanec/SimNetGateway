@@ -109,7 +109,10 @@ module SimNetGateway {
                 GestureIdleSmoking,
                 GestureIdleShiftWeight,
                 GestureIdleStretch,
-                GestureIdleLookAbout
+                GestureIdleLookAbout,
+                GesturePanicRun,
+                GestureTreating,
+                GesturePhoneCall
             };
 
             @bit_bound(8)

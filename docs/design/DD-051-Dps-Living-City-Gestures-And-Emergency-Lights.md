@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved (R-186, 2026-12-30: "yes, approved, build it"); building (T-117) |
+| **Status** | approved (R-186, 2026-12-30: "yes, approved, build it"); built (T-117); P-4 open |
 | **Tasks** | T-117 |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (HROT's facts passed through) |
 | **Related** | HROT `docs/designs/urban-incident/DESIGN_Urban_Incident_Response.md` (IR-9 the medic, IR-10 the beacon) · HROT `docs/designs/vehicle-appearance/DESIGN_Vehicle_Appearance_State.md` §4 (light groups), §6g (beacon and siren, CE-13297) · HROT note `NOTE_Backend_To_Gateway_Emergency_Beacon.md` · Unreal notes `docs/clients/NOTE-2026-12-29-Unreal-Light-Groups-And-Openings.md`, `NOTE-2026-12-29-Unreal-Treating-Gesture.md`, `NOTE-2026-12-30-Unreal-Living-City-Gestures.md` · DD-020 (`VehicleLook`) |
@@ -111,7 +111,14 @@ sequenceDiagram
 | **P-1** | append `PanicRun` 11, `Treating` 12, `PhoneCall` 13 to the DPS `Gesture` enum (D-1) |
 | **P-2** | `VehicleLook` appends `EmergencyBeacon` and `Siren` from HROT's `VehicleLights.Emergency`; the switch bit not sent (D-2) |
 | **P-3** | light groups and openings: no change, the guide says where they already are in `TkbType.Json` (D-3); DIS unchanged (D-4) |
+| **P-4** | *(open, found while building)* `TkbPresentation.JsonOf` writes HROT's **effective** groups (`VehicleLightsCatalog.Of` / `VehicleOpeningsCatalog.Of`: the class's merged with the type's) under the same two descriptor entries, so a client resolves every `LightMask` bit and opening id. Same JSON shape |
 
 ## 9. As-built notes
 
-*(empty until built)*
+Built in T-117.
+
+| design said | as built, and why |
+|---|---|
+| **section 1 and D-3: a type's light groups and openings are already in `TkbType.Json`** (SUPERSEDED) | **only the type's own override is there.** HROT's groups are the class's (`bodies.json`, by DIS type) merged with the type's `VehicleLightsDto` / `VehicleOpeningsDto`; the JSON carries the descriptor alone. Measured on the ambulance: JSON lights = `9 EmergencyBeacon`; effective = `1 Head, 2 Tail, 3 Brake, 4 Interior, 9 EmergencyBeacon`. The T-72 has no lights or openings entry at all but 4 light groups and 3 hatches. The beacon ask is met (group 9 is the type's own, and `EmergencyBeacon` is sent); Unreal's note ① is not met for the class groups. P-4 proposes the fix; nothing was changed beyond the approved design |
+| how `Kind` is serialized | **by name** (`"Kind":"EmergencyBeacon"`), opening `Roles` too |
+| section 7 gestures | the DPS-to-pivot mirror is pinned in the plugin's look-enum rail, by name and number |

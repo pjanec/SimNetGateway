@@ -41,6 +41,12 @@ public enum Gesture : byte
 {
     GestureNone = 0, GestureHandsUp, GestureFistRaised, GestureHoldSign, GestureWaving, GestureThrowing, GestureWarning,
     GestureIdleSmoking, GestureIdleShiftWeight, GestureIdleStretch, GestureIdleLookAbout,
+    /// <summary>DD-051: a civilian running clear in panic, hands over the head.</summary>
+    GesturePanicRun,
+    /// <summary>DD-051: a medic kneeling over a casualty.</summary>
+    GestureTreating,
+    /// <summary>DD-051: a witness phoning it in.</summary>
+    GesturePhoneCall,
 }
 
 public enum Injury : byte { InjuryOk = 0, InjuryWounded, InjuryIncapacitated, InjuryDead }

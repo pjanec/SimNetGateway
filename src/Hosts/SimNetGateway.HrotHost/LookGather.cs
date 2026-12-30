@@ -1,3 +1,4 @@
+using Fdp.Toolkit.Behavior.Components;
 using System.Numerics;
 using Fdp.Core;
 using Fdp.Interfaces;
@@ -426,6 +427,15 @@ internal sealed class VehicleLookGather
             touchedDown = rig.TouchdownMps > 0f;
         }
 
+        // DD-051: the emergency beacon and siren, HROT's replicated flags; the crew's switch bit is state, not an effect, and is never read
+        bool beacon = false, siren = false;
+        if (world.IsComponentTypeRegistered<VehicleLights>() && world.HasComponent<VehicleLights>(e))
+        {
+            var emergency = world.GetComponentRO<VehicleLights>(e);
+            beacon = emergency.Beacon;
+            siren = emergency.Siren;
+        }
+
         bool known = _sent.TryGetValue(id, out var previous);
         // the de-rigging creeps over minutes: sent in steps of DeRigStep; reaching 1 flips CargoRigged (HROT's Holds), so the last bit is sent too
         bool deRigMoved = known && MathF.Abs(deRig - previous.CargoDeRig01) >= DeRigStep - 1e-5f;
@@ -436,7 +446,8 @@ internal sealed class VehicleLookGather
             && previous.RopesOut == ropesOut && previous.RopeLength == ropeLength && SameAnchors(previous.RopeAnchors, _ropes)
             && previous.DisplaySmokeOn == smokeOn && previous.DisplaySmokeRgba == smokeRgba && previous.DisplaySmokeSince == smokeSince
             && previous.DescentKind == descentKind && previous.DescentPhase == descentPhase && previous.DescentPhaseStart == phaseStart && previous.CanopyOpenSeconds == canopyOpenSeconds
-            && previous.CargoRigged == rigged && previous.CargoFailedCanopies == failedCanopies && previous.CargoTouchedDown == touchedDown && !deRigMoved)
+            && previous.CargoRigged == rigged && previous.CargoFailedCanopies == failedCanopies && previous.CargoTouchedDown == touchedDown && !deRigMoved
+            && previous.EmergencyBeacon == beacon && previous.Siren == siren)
         {
             message = default;
             return false;   // the steady path allocates nothing
@@ -444,7 +455,7 @@ internal sealed class VehicleLookGather
 
         message = new HrotVehicleLook(id, destruction, turret, burning, smoking, lights, _parts.ToArray(), _openings.ToArray(), rotor, _crew.Count == 0 ? null : _crew.ToArray(), flail,
             rotorTarget, rotorFrom, rotorAt, rotorSeconds, _motions.ToArray(), airborne, bridgeLayer, layout, ropesOut, ropeLength, _ropes.Count == 0 ? null : _ropes.ToArray(), smokeOn, smokeRgba, smokeSince,
-            descentKind, descentPhase, phaseStart, canopyOpenSeconds, rigged, failedCanopies, deRig, touchedDown);
+            descentKind, descentPhase, phaseStart, canopyOpenSeconds, rigged, failedCanopies, deRig, touchedDown, beacon, siren);
         _sent[id] = message;
         return true;
     }

@@ -592,6 +592,22 @@ The coloured trail of an air show (the MB-339, TKB 419, and any other entity the
 
 A new sample comes only when the stream changes (aim, nozzle, on, off). The instance is disposed when the thrower goes.
 
+## Living city: gestures and emergency lights (DD-051, T-117)
+
+**Gestures.** `PersonState.Gesture` has three more values, the simulation's numbers:
+
+| value | name | what it means |
+|---|---|---|
+| 11 | `GesturePanicRun` | a civilian running clear of danger, hands over the head |
+| 12 | `GestureTreating` | a medic kneeling over a casualty |
+| 13 | `GesturePhoneCall` | a witness standing still, phoning it in |
+
+**Beacon and siren**, on `VehicleLook` (sent on change): `EmergencyBeacon` (the beacon is lit; the type's `EmergencyBeacon` light group is also set in `LightMask`) and `Siren` (it sounds). A parked vehicle can show the beacon without the siren.
+
+**Light groups and openings** are in `TkbType.Json`, `descriptors[]` entries of type `VehicleLightsDto` (`data.Lights[]`: `Id`, `Kind`, `Socket`, `Remove`) and `VehicleOpeningsDto` (`data.Openings[]`: `Id`, `Kind`, `Socket`, `Remove`, ...). `Kind` and `Roles` are written **by name** (`"EmergencyBeacon"`, `"Door"`). Bit `i` of `LightMask` = the light group whose `Id` is `i`; an opening's `Id` is `VehicleLook.Openings[].OpeningId`.
+
+**Limit:** the JSON holds only what the type itself declares on top of its vehicle class. The groups a type gets from its class (on a van: head 1, tail 2, brake 3, interior 4; on a T-72: all of its lights and hatches) are **not** in it, so their bits cannot be resolved from `TkbType`. The emergency beacon (group 9, on the ambulance for example) is declared by the type and is there. An entry with `Remove: true` takes a class group away: ignore it.
+
 ## Devices: the view through a device, its HUD and the lasers (DD-037, T-088)
 
 HROT simulates the devices a soldier carries or mans (binoculars, a laser rangefinder, a laser target designator, a remote weapon station ...). Each is a network entity with a brain of its own; the trainee looks through one, clicks its HUD and the device answers. **The client never runs device logic**: it draws what it is sent, hit-tests the hit zones it is sent and answers with element presses. Design: [DD-037](../design/DD-037-Dps-Devices-Hud-And-Lasers.md).
@@ -846,7 +862,7 @@ The rendering setup is a separate translucent pass after the opaque world: depth
 
 ## Type data from HROT's TKB
 
-Unreal needs facts about each entity type that the per-entity topics do not repeat: a munition's look, a weapon's category, a vehicle's openings, lights and seats (place, facing, pose, firing arc), a person's body geometry and outfit kinds, effect visuals, the display name. These live in HROT's TKB, which a scenario can replace, so they come from the running simulation over DPS ([DD-018 §3.2](https://github.com/pjanec/SimNetGateway/blob/main/docs/design/DD-018-Dps-Round-2.md), built).
+Unreal needs facts about each entity type that the per-entity topics do not repeat: a munition's look, a weapon's category, a vehicle's openings, lights and seats (place, facing, pose, firing arc; openings and lights only as far as the type declares them itself, see [Living city](#living-city-gestures-and-emergency-lights-dd-051-t-117)), a person's body geometry and outfit kinds, effect visuals, the display name. These live in HROT's TKB, which a scenario can replace, so they come from the running simulation over DPS ([DD-018 §3.2](https://github.com/pjanec/SimNetGateway/blob/main/docs/design/DD-018-Dps-Round-2.md), built).
 
 **`TkbType`** is a state topic, one instance per type, keyed by `TypeId` (64-bit, as are `Entity.TypeId` and the munition ids). It is sent once per type when the type is first referenced: by an entity, a fire, a round, a loaded weapon, a mover. Its fields:
 

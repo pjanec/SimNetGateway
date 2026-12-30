@@ -504,6 +504,8 @@ public sealed class DpsOutbound : IGatewayModule
             CargoFailedCanopies = m.CargoFailedCanopies,
             CargoDeRig01 = Unit(m.CargoDeRig01),
             CargoTouchedDown = m.CargoTouchedDown,
+            EmergencyBeacon = m.EmergencyBeacon,   // DD-051
+            Siren = m.Siren,
             RopeAnchors = m.RopeAnchors is null ? [] : [.. m.RopeAnchors.Take(8).Select(a => new D.Vec3f { X = (float)a.X, Y = (float)a.Y, Z = (float)a.Z })],
         };
         _ports.VehicleLook.Send(new DpsItem<D.VehicleLook>(look));

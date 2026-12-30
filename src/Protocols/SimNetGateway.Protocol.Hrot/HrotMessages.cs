@@ -352,6 +352,9 @@ public enum HrotGesture : byte
     IdleShiftWeight = 8,
     IdleStretch = 9,
     IdleLookAbout = 10,
+    PanicRun = 11,
+    Treating = 12,
+    PhoneCall = 13,
 }
 
 /// <summary>The interaction a person is performing (HROT's interaction channel); <see cref="None"/> = no action.</summary>
@@ -523,7 +526,7 @@ public readonly record struct HrotVehicleLook(
     bool Airborne = false, HrotBridgeLayer BridgeLayer = HrotBridgeLayer.NoSpan, string Layout = "", bool RopesOut = false, float RopeLength = 0f, IReadOnlyList<HrotVec3>? RopeAnchors = null,
     bool DisplaySmokeOn = false, uint DisplaySmokeRgba = 0u, double DisplaySmokeSince = 0.0,
     HrotDescentKind DescentKind = HrotDescentKind.None, HrotDescentPhase DescentPhase = HrotDescentPhase.Exit, double DescentPhaseStart = 0.0, float CanopyOpenSeconds = 0f,
-    bool CargoRigged = false, byte CargoFailedCanopies = 0, float CargoDeRig01 = 0f, bool CargoTouchedDown = false) : IHrotToGatewayMessage;
+    bool CargoRigged = false, byte CargoFailedCanopies = 0, float CargoDeRig01 = 0f, bool CargoTouchedDown = false, bool EmergencyBeacon = false, bool Siren = false) : IHrotToGatewayMessage;
 
 /// <summary>One opening's timed motion (DD-020 3.2): it moves at a constant rate to <paramref name="Target"/> (1 open, 0 closed) from the other end, starting at sim time <paramref name="ChangedAt"/> and taking <paramref name="Seconds"/> for the whole way (0 = instant).</summary>
 public readonly record struct HrotOpeningMotion(byte Opening, float Target, double ChangedAt, float Seconds);
