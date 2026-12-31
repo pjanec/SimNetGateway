@@ -45,7 +45,8 @@ module SimNetGateway {
                 HeldItemWeapon,
                 HeldItemThrowable,
                 HeldItemPhone,
-                HeldItemBinoculars
+                HeldItemBinoculars,
+                HeldItemBag
             };
 
             @bit_bound(8)
@@ -112,7 +113,8 @@ module SimNetGateway {
                 GestureIdleLookAbout,
                 GesturePanicRun,
                 GestureTreating,
-                GesturePhoneCall
+                GesturePhoneCall,
+                GestureCuffed
             };
 
             @bit_bound(8)
@@ -324,7 +326,8 @@ module SimNetGateway {
                 CivilianModeArmedHostile,
                 CivilianModeGather,
                 CivilianModeSurrender,
-                CivilianModeWatch
+                CivilianModeWatch,
+                CivilianModeBrawl
             };
 
             @bit_bound(8)
@@ -433,7 +436,8 @@ module SimNetGateway {
                 UseReasonCarrying,
                 UseReasonNothingToDo,
                 UseReasonFailed,
-                UseReasonOtherSide
+                UseReasonOtherSide,
+                UseReasonHoldsOn
             };
 
             @bit_bound(8)
@@ -629,7 +633,8 @@ module SimNetGateway {
                 UseVerbGetOut,
                 UseVerbTake,
                 UseVerbPickUpRound,
-                UseVerbDrop
+                UseVerbDrop,
+                UseVerbTakeBag
             };
 
             @bit_bound(8)
@@ -935,6 +940,14 @@ module SimNetGateway {
                 TraversalKindVault,
                 TraversalKindLift,
                 TraversalKindOverSide
+            };
+
+            @bit_bound(8)
+            enum MeleeWeapon {
+                MeleeWeaponFist,
+                MeleeWeaponBaton,
+                MeleeWeaponKnife,
+                MeleeWeaponBite
             };
 
             @bit_bound(8)

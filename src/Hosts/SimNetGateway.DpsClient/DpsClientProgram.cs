@@ -14,7 +14,7 @@ public static class DpsClientProgram
     public const string Usage = "usage: DpsClient --domain N --partition NAME [--headless --seconds N [--join | --role NAME [--side N] [--kit N] [--area NAME] | --observe] [--retry] [--list-offers] [--forward F --drive-seconds N] [--fire-after S] [--leave-after S]]";
 
     private static readonly string[] SummaryTopics =
-        [DpsProtocol.Entity, DpsProtocol.EntityState, DpsProtocol.PersonState, DpsProtocol.PersonAim, DpsProtocol.Appearance, DpsProtocol.VehicleLook, DpsProtocol.Fire, DpsProtocol.Detonation,
+        [DpsProtocol.Entity, DpsProtocol.EntityState, DpsProtocol.PersonState, DpsProtocol.PersonAim, DpsProtocol.Appearance, DpsProtocol.VehicleLook, DpsProtocol.Fire, DpsProtocol.Detonation, DpsProtocol.Strike,
          DpsProtocol.Effect, DpsProtocol.Articulation,
          DpsProtocol.Round, DpsProtocol.MunitionLook, DpsProtocol.FlameJet, DpsProtocol.LiquidStream, DpsProtocol.FireSpots, DpsProtocol.GroundMarks, DpsProtocol.Animal, DpsProtocol.TkbType,
          DpsProtocol.BuildingDamage, DpsProtocol.BuildingPanels, DpsProtocol.GroundDamage, DpsProtocol.Carried, DpsProtocol.Cloud, DpsProtocol.Deck, DpsProtocol.Obstacle, DpsProtocol.ManDowned, DpsProtocol.PlayerMessage, DpsProtocol.Status, DpsProtocol.Exercise, DpsProtocol.Mover, DpsProtocol.MoverTracks,

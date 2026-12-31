@@ -109,6 +109,7 @@ public static class DpsHud
         D.UseReason.UseReasonCarrying => "hands full",
         D.UseReason.UseReasonNothingToDo => "nothing to do",
         D.UseReason.UseReasonFailed => "failed",
+        D.UseReason.UseReasonHoldsOn => "holds on to it",
         _ => string.Empty,
     };
 

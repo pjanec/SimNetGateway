@@ -42,9 +42,9 @@ public class DpsMarksmanshipTopicTests
     [Fact]
     public void The_three_topics_are_appended_with_their_rate_classes_and_keys()
     {
-        Assert.Equal(["DPS_TargetState", "DPS_TargetHoles", "DPS_HitMarks"], DpsProtocol.AllTopics.SkipLast(7).TakeLast(3).ToArray());
-        Assert.Equal(["DPS_ThermalModel", "DPS_ThermalType", "DPS_ThermalForcing", "DPS_HeatDrivers"], DpsProtocol.AllTopics.SkipLast(10).TakeLast(4).ToArray());   // the order before did not move
-        Assert.Equal(["DPS_DoorState", "DPS_TerrainPart", "DPS_HeightPatch", "DPS_SolidCollapse", "DPS_FelledTrees", "DPS_BuildingPanels"], DpsProtocol.AllTopics.SkipLast(1).TakeLast(6).ToArray());   // DD-041, DD-036, DD-043 and DD-044 appended (R-133)
+        Assert.Equal(["DPS_TargetState", "DPS_TargetHoles", "DPS_HitMarks"], DpsProtocol.AllTopics.SkipLast(8).TakeLast(3).ToArray());
+        Assert.Equal(["DPS_ThermalModel", "DPS_ThermalType", "DPS_ThermalForcing", "DPS_HeatDrivers"], DpsProtocol.AllTopics.SkipLast(11).TakeLast(4).ToArray());   // the order before did not move
+        Assert.Equal(["DPS_DoorState", "DPS_TerrainPart", "DPS_HeightPatch", "DPS_SolidCollapse", "DPS_FelledTrees", "DPS_BuildingPanels"], DpsProtocol.AllTopics.SkipLast(2).TakeLast(6).ToArray());   // DD-041, DD-036, DD-043 and DD-044 appended (R-133)
         Assert.Equal(["Key"], Keys(typeof(BuildingPanels)));
         Assert.Equal(DpsRateClass.Discrete, typeof(BuildingPanels).GetCustomAttribute<DpsRateAttribute>()!.RateClass);
         Assert.Equal(["Key"], Keys(typeof(SolidCollapse)));

@@ -604,6 +604,15 @@ module SimNetGateway {
 
             @topic
             @appendable
+            struct Strike {
+                double SimTime;
+                int32 StrikerId;
+                int32 TargetId;
+                SimNetGateway::Protocol::DdsPlayer::MeleeWeapon Weapon;
+            };
+
+            @topic
+            @appendable
             struct View {
                 SimNetGateway::Protocol::DdsPlayer::ViewSource Source;
                 SimNetGateway::Protocol::DdsPlayer::ViewMode Mode;

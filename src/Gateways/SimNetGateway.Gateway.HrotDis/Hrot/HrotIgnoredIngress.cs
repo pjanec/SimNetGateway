@@ -71,6 +71,7 @@ public sealed class HrotIgnoredIngress : IGatewayModule
         Ignored<HrotTrafficLightRemoved>(),
         Ignored<HrotView>(),
         Ignored<HrotImpact>(),
+        Ignored<HrotStrike>(),   // DD-052: a blow is a client's; DIS has no place for it
         Ignored<HrotEntityStatus>(),   // a client's card data goes to the dps side (DD-025); DIS has no place for it
         Ignored<HrotEntityStatusRemoved>(),
         Ignored<HrotUtterance>(),   // a voice line is a client's (DD-026); DIS has no place for it

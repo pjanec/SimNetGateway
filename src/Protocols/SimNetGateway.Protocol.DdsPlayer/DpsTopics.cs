@@ -941,6 +941,20 @@ public partial struct Impact
     public int TargetId;
 }
 
+/// <summary>A blow was struck (DD-052): who, whom, with what. One sample per blow, a moment (the victim's knockdown, if any, is on <see cref="PersonState.KnockedDownUntil"/>).</summary>
+[DpsRate(DpsRateClass.Event)]
+[DdsTopic(DpsProtocol.Strike)]
+[DdsQos(Reliability = DdsReliability.Reliable, Durability = DdsDurability.Volatile, HistoryKind = DdsHistoryKind.KeepLast, HistoryDepth = 1024)]
+public partial struct Strike
+{
+    public double SimTime;
+    /// <summary>The one who struck (0 = unknown).</summary>
+    public int StrikerId;
+    /// <summary>The one struck (0 = unknown).</summary>
+    public int TargetId;
+    public MeleeWeapon Weapon;
+}
+
 #endregion
 
 #region Suggested view (gateway to client)

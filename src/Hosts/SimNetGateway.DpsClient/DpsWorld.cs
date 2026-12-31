@@ -86,6 +86,15 @@ public sealed class DpsWorld : IDisposable
             }
         });
         Count<D.Detonation>(DpsProtocol.Detonation);
+        Watch<D.Strike>(DpsProtocol.Strike, s =>
+        {
+            if (Strikes.Count == KeptStrikes)
+            {
+                Strikes.RemoveAt(0);
+            }
+
+            Strikes.Add(s);
+        }, _ => { });
         Count<D.Effect>(DpsProtocol.Effect);
         Count<D.Articulation>(DpsProtocol.Articulation);
         SubscribeRoundTwo();
@@ -96,6 +105,11 @@ public sealed class DpsWorld : IDisposable
     {
         [DpsProtocol.Entity] = 0, [DpsProtocol.EntityState] = 0,
     };
+
+    /// <summary>The last blows struck (DD-052), oldest first.</summary>
+    public List<D.Strike> Strikes { get; } = new();
+
+    private const int KeptStrikes = 32;
 
     private readonly List<Action> _countPumps = new();
 

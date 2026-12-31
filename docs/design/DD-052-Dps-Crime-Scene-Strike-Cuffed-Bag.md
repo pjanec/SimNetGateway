@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved (R-190, 2026-12-31: "yes, approved, build it"); building (T-120) |
+| **Status** | approved (R-190, 2026-12-31: "yes, approved, build it"); built (T-120) |
 | **Tasks** | T-120 |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (HROT's facts passed through) |
 | **Related** | HROT `docs/DESIGN_Civilians_And_Crowd_Control.md` §5i (CIV-4, a blow) and §7.18 (CE-3266, ST-1: `StrikeNotification` "so every map host draws the swing once") · HROT S6 crime scenes (CE-13375 the arrest, CE-13381 the bag) · Unreal notes `docs/clients/NOTE-2026-12-31-Unreal-Cuffed-And-Melee-Strike.md`, `NOTE-2026-12-31-Unreal-HeldItem-Bag.md` · DD-051 (gestures appended the same way) · DD-018 (`Fire` / `Impact` events) |
@@ -115,4 +115,14 @@ sequenceDiagram
 
 ## 9. As-built notes
 
-*(empty until built)*
+Built in T-120.
+
+| design said | as built, and why |
+|---|---|
+| D-1, D-2 | `EcsHrotAdapter.GatherEvents` (where fire and detonation are read; the design calls it `GatherEffects`) reads `StrikeNotification` and sends `HrotStrike`, stamped with the sim time of the gather; `DpsViewOutbound` (beside `Impact`) writes `Strike`. The gateway registers the event type if the node has not |
+| D-1: local and remote | **no `IsRemote` filter**, unlike the fire and detonation path beside it, which skips remote events |
+| unknown ids | a striker or target that is no HROT entity is 0; the blow is still sent |
+| D-5, review | **strikes are not sent in a review.** HROT records the event, but a node's replay does not put recorded events back on the bus: `ReplayModule.cs:91` makes its `PlaybackController` without an `EventBus` (only the Replay Browser and the recording tools set one), so `PlaybackSystem` skips them. Fire is in the same position and the gateway rebuilds it from the recorded muzzle-effect entities; a blow leaves no recorded state to rebuild from. If a future HROT replays events onto the node, strikes go out by the same `EventsInReplay` rule as fire, with no change here. Read from HROT's code, not run |
+| (HROT merge) | HROT also appended `UseReason.HoldsOn`, the use verb `TakeBag` and `CivilianMode.Brawl`: appended to the contract (R-133), the C# client's HUD says "holds on to it" |
+
+**Observation for a later task, not changed here:** HROT's shared translator pack raises other nodes' shots and bursts with `IsRemote` set, and the gateway's fire and detonation path skips those (DD-007 wrote the skip for its own injected events). On a gateway node that does not simulate the shooter, `Fire` and `Detonation` would then be missing. Read from the code, not measured on a cluster.

@@ -151,6 +151,11 @@ public sealed class EcsHrotAdapter
             world.RegisterEvent<DetonationNotification>();
         }
 
+        if (!world.Bus.IsRegistered<StrikeNotification>())
+        {
+            world.RegisterEvent<StrikeNotification>();   // DD-052: a blow, local or from the wire
+        }
+
         if (!world.Bus.IsRegistered<RoundImpactNotification>())
         {
             world.RegisterEvent<RoundImpactNotification>();
@@ -441,7 +446,7 @@ public sealed class EcsHrotAdapter
     /// <summary>HROT stamps a round's place in its burst 1-based, DPS wants 0-based (DD-027): hrot - 1; 0 when the round is not part of a planned burst.</summary>
     internal static byte BurstIndexOf(uint burstId, byte hrotIndex) => burstId == 0 || hrotIndex == 0 ? (byte)0 : (byte)(hrotIndex - 1);
 
-    /// <summary>Publishes last frame's fire and detonation events of HROT entities (not <c>IsRemote</c>, not by a replica).</summary>
+    /// <summary>Publishes last frame's fire and detonation events of HROT entities (not <c>IsRemote</c>, not by a replica), and every blow (DD-052).</summary>
     public void GatherEvents(EntityRepository world, InMemoryInbound inbound)
     {
         var tkb = _services.Tkb();
@@ -490,6 +495,16 @@ public sealed class EcsHrotAdapter
             inbound.Enqueue(new HrotDetonation(shooter, target, d.Ammo, MunitionDis(tkb, d.Ammo), new HrotVec3(d.HitX, d.HitY, d.HitZ),
                 new HrotVec3(d.TravelX, d.TravelY, d.TravelZ)));
             Counters.DetonationsSent++;
+        }
+
+        // DD-052: blows, this node's own and other nodes' (HROT raises a remote one for a strike from the wire, so none is skipped); an entity the gateway cannot name is 0
+        var strikes = world.ReadEvents<StrikeNotification>();
+        for (int i = 0; i < strikes.Length; i++)
+        {
+            ref readonly var s = ref strikes[i];
+            TryHrotId(world, s.Striker, out int striker);
+            TryHrotId(world, s.Target, out int struck);
+            inbound.Enqueue(new HrotStrike(Fdp.Toolkit.Time.SimClock.TotalTimeOf(world), striker, struck, PivotEnum<HrotMeleeWeapon>.Of(s.Weapon)));
         }
 
         _types.Flush(tkb, inbound);
@@ -608,8 +623,8 @@ public sealed class EcsHrotAdapter
         if (hasPosture)
         {
             var posture = world.GetComponentRO<WeaponPosture>(e);
-            // HeldItem None means his own weapon (HROT draws it); only a phone or binoculars in hand take the weapon away
-            if (posture.HeldItem is not (HeldItemKind.Phone or HeldItemKind.Binoculars))
+            // HeldItem None means his own weapon (HROT draws it); a phone, binoculars or a bag in hand take the weapon away (DD-052)
+            if (posture.HeldItem is not (HeldItemKind.Phone or HeldItemKind.Binoculars or HeldItemKind.Bag))
             {
                 weapon = posture.Kind switch
                 {

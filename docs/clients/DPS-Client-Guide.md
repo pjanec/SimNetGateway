@@ -617,6 +617,16 @@ A new sample comes only when the stream changes (aim, nozzle, on, off). The inst
 | `StunnedUntil` | unsteady: stagger or sway, no aiming | after a knockdown that threw him down it runs 2.6 s past `KnockedDownUntil` (the dazed rise); a stun grenade sets it alone |
 | `IrritatedUntil` | gassed: coughing, hands to the eyes | tear gas, pepper spray |
 
+## Crime scenes: blows, cuffs, the handbag (DD-052, T-120)
+
+**`Strike`** (an event topic, Volatile: join before it happens): one sample per blow. `SimTime`, `StrikerId`, `TargetId` (entity ids; 0 = the gateway cannot name him), `Weapon` (`Fist`, `Baton`, `Knife`, `Bite`, a dog's). Play the punch on the striker and the hit reaction on the target; a knockdown that follows is `PersonState.KnockedDownUntil`. A blow that hurts nobody is sent too. **No blows are sent in a review**: the simulation does not replay them onto the node.
+
+**Cuffed.** `PersonState.Gesture` = `GestureCuffed` (14): in custody, hands behind the back, standing or walked along.
+
+**Handbag.** `PersonState.Held` = `HeldItemBag` (5): it hangs from the right hand. As with a phone or binoculars, the weapon is not in his hands (`EntityState` weapon posture None).
+
+**Also new** (appended, same rule): `CivilianMode` `Brawl`, the use verb `TakeBag`, and the refusal reason `HoldsOn` (the man holds on to his bag).
+
 ## Devices: the view through a device, its HUD and the lasers (DD-037, T-088)
 
 HROT simulates the devices a soldier carries or mans (binoculars, a laser rangefinder, a laser target designator, a remote weapon station ...). Each is a network entity with a brain of its own; the trainee looks through one, clicks its HUD and the device answers. **The client never runs device logic**: it draws what it is sent, hit-tests the hit zones it is sent and answers with element presses. Design: [DD-037](../design/DD-037-Dps-Devices-Hud-And-Lasers.md).

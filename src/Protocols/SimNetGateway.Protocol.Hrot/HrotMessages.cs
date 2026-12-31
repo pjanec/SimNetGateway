@@ -336,6 +336,7 @@ public enum HrotHeldItem : byte
     Throwable = 2,
     Phone = 3,
     Binoculars = 4,
+    Bag = 5,
 }
 
 /// <summary>A person's gesture; the values are HROT's gesture kinds (0 = none).</summary>
@@ -355,6 +356,7 @@ public enum HrotGesture : byte
     PanicRun = 11,
     Treating = 12,
     PhoneCall = 13,
+    Cuffed = 14,
 }
 
 /// <summary>The interaction a person is performing (HROT's interaction channel); <see cref="None"/> = no action.</summary>
@@ -778,6 +780,12 @@ public readonly record struct HrotView(
 /// </summary>
 public readonly record struct HrotImpact(
     double SimTime, HrotVec3 Position, HrotVec3 Normal, HrotEffectSurface Surface, HrotImpactKind Kind, long MunitionTkb, int ShooterId, string Material, int TargetId = 0) : IHrotToGatewayMessage;
+
+/// <summary>DD-052: what a blow is struck with, HROT's <c>MeleeWeapon</c> by name and number. Mirrors the contract's <c>MeleeWeapon</c>.</summary>
+public enum HrotMeleeWeapon : byte { MeleeFist = 0, MeleeBaton, MeleeKnife, MeleeBite }
+
+/// <summary>DD-052: one blow struck (HROT's <c>StrikeNotification</c>, local or remote); an id the gateway does not know is 0.</summary>
+public readonly record struct HrotStrike(double SimTime, int StrikerId, int TargetId, HrotMeleeWeapon Weapon) : IHrotToGatewayMessage;
 
 // ---- DPS: the status a client draws its entity cards from (DD-025) ----------------------------------------------------------------
 

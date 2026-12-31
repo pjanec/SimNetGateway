@@ -423,7 +423,7 @@ public class LookGatherTests
     [Fact]
     public void The_round_two_enumerations_the_plugins_map_by_name_are_unchanged()
     {
-        Assert.Equal(["None", "Routine", "Alarmed", "Panic", "Shelter", "Inside", "Cower", "Casualty", "Protest", "Riot", "Dispersing", "ArmedHostile", "Gather", "Surrender", "Watch"],
+        Assert.Equal(["None", "Routine", "Alarmed", "Panic", "Shelter", "Inside", "Cower", "Casualty", "Protest", "Riot", "Dispersing", "ArmedHostile", "Gather", "Surrender", "Watch", "Brawl"],
             Enum.GetNames<Fdp.Toolkit.Civilians.CivilianMode>());
         Assert.Equal(
             ["Unknown", "SmallArms", "MachineGun", "Autocannon", "TankGun", "Atgm", "Mortar", "Grenade", "Bomb", "Rocket", "Howitzer", "Sam", "Countermeasure", "AirToAir", "Bow",

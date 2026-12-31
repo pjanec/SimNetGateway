@@ -119,6 +119,7 @@ public class ProfileTests
             new HrotFlameJetRemoved(1, 0),
             new HrotLiquidStream(1, true, HrotStreamKind.Water, 0, HrotStreamLanding.Ground, HrotVec3.Zero, new HrotVec3(10, 0, 5), 1f, new HrotVec3(10, 0, 0), "", -1, 8f, 1f, 0f, 0f, 0.05f),
             new HrotLiquidStreamRemoved(1),
+            new HrotStrike(1.0, 1, 2, HrotMeleeWeapon.MeleeBite),
             new HrotFireSpots(1, []),
             new HrotGroundMarks(1, []),
             new HrotManDowned(1.0, 1, 0, 0, HrotInjury.Dead, 0, 2),
@@ -207,6 +208,7 @@ public class ProfileTests
                 case HrotFlameJetRemoved m: h.HrotStep(m); break;
                 case HrotLiquidStream m: h.HrotStep(m); break;
                 case HrotLiquidStreamRemoved m: h.HrotStep(m); break;
+                case HrotStrike m: h.HrotStep(m); break;
                 case HrotFireSpots m: h.HrotStep(m); break;
                 case HrotGroundMarks m: h.HrotStep(m); break;
                 case HrotManDowned m: h.HrotStep(m); break;

@@ -23,6 +23,7 @@ internal sealed class DpsPorts
         Detonation = b.RequireOutbound<DpsItem<Detonation>>("dps.Detonation");
         Effect = b.RequireOutbound<DpsItem<Effect>>("dps.Effect");
         Impact = b.RequireOutbound<DpsItem<Impact>>("dps.Impact");
+        Strike = b.RequireOutbound<DpsItem<Strike>>("dps.Strike");
         VehicleLook = b.RequireOutbound<DpsItem<VehicleLook>>("dps.VehicleLook");
         Round = b.RequireOutbound<DpsItem<Round>>("dps.Round");
         MunitionLook = b.RequireOutbound<DpsItem<MunitionLook>>("dps.MunitionLook");
@@ -93,6 +94,7 @@ internal sealed class DpsPorts
     public IOutboundChannel<DpsItem<Effect>> Effect { get; }
 
     public IOutboundChannel<DpsItem<Impact>> Impact { get; }
+    public IOutboundChannel<DpsItem<Strike>> Strike { get; }
 
     public IOutboundChannel<DpsItem<VehicleLook>> VehicleLook { get; }
 
@@ -186,6 +188,7 @@ internal sealed class DpsPorts
         b.BindOutbound<DpsItem<Detonation>>("dps.Detonation", t.Detonation);
         b.BindOutbound<DpsItem<Effect>>("dps.Effect", t.Effect);
         b.BindOutbound<DpsItem<Impact>>("dps.Impact", t.Impact);
+        b.BindOutbound<DpsItem<Strike>>("dps.Strike", t.Strike);
         b.BindOutbound<DpsItem<VehicleLook>>("dps.VehicleLook", t.VehicleLook);
         b.BindOutbound<DpsItem<Round>>("dps.Round", t.Round);
         b.BindOutbound<DpsItem<MunitionLook>>("dps.MunitionLook", t.MunitionLook);

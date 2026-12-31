@@ -158,6 +158,7 @@ public class LifeFormGatherTests
     [InlineData(HeldItemKind.Throwable, HrotWeaponPosture.Ready)]
     [InlineData(HeldItemKind.Phone, HrotWeaponPosture.None)]
     [InlineData(HeldItemKind.Binoculars, HrotWeaponPosture.None)]
+    [InlineData(HeldItemKind.Bag, HrotWeaponPosture.None)]   // DD-052: a handbag hides the weapon, as HROT draws it
     public void TheHeldItem_DecidesWhetherTheWeaponIsInHand(HeldItemKind held, HrotWeaponPosture expected)
     {
         using var h = Live();

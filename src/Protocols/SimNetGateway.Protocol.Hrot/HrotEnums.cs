@@ -118,7 +118,7 @@ public enum HrotViewMode : byte
 /// <summary>Mirrors the DPS <c>CivilianMode</c> (T-080).</summary>
 public enum HrotCivilianMode : byte
 {
-    Unknown = 0, Routine, Alarmed, Panic, Shelter, Inside, Cower, Casualty, Protest, Riot, Dispersing, ArmedHostile, Gather, Surrender, Watch,
+    Unknown = 0, Routine, Alarmed, Panic, Shelter, Inside, Cower, Casualty, Protest, Riot, Dispersing, ArmedHostile, Gather, Surrender, Watch, Brawl,
 }
 
 /// <summary>Mirrors the DPS <c>WeaponCategory</c> (T-080).</summary>
@@ -196,7 +196,7 @@ public enum HrotEffectKind : byte
 /// <summary>Mirrors the DPS <c>UseVerb</c> (T-080).</summary>
 public enum HrotUseVerb : byte
 {
-    None = 0, OpenDoor, CloseDoor, LockDoor, UnlockDoor, BreachDoor, Drag, Carry, PutDown, Drive, Pilot, Board, Man, GetOut, Take, PickUpRound, Drop,
+    None = 0, OpenDoor, CloseDoor, LockDoor, UnlockDoor, BreachDoor, Drag, Carry, PutDown, Drive, Pilot, Board, Man, GetOut, Take, PickUpRound, Drop, TakeBag,
 }
 
 /// <summary>Mirrors the DPS <c>FireMode</c> (T-080).</summary>
@@ -214,7 +214,7 @@ public enum HrotUseOutcome : byte
 /// <summary>Mirrors the DPS <c>UseReason</c> (T-080).</summary>
 public enum HrotUseReason : byte
 {
-    Unknown = 0, Ok, OutOfReach, Locked, DoorRefuses, NotDown, SeatTaken, Unfit, Carrying, NothingToDo, Failed, OtherSide,
+    Unknown = 0, Ok, OutOfReach, Locked, DoorRefuses, NotDown, SeatTaken, Unfit, Carrying, NothingToDo, Failed, OtherSide, HoldsOn,
 }
 
 /// <summary>Mirrors the DPS <c>BridgeLayer</c> (T-083): HROT's <c>BridgeLayerState</c> in its order.</summary>

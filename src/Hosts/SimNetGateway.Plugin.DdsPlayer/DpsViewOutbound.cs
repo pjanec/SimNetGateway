@@ -8,7 +8,7 @@ namespace SimNetGateway.Plugin.DdsPlayer;
 /// <summary>
 /// Maps the suggested camera view and the impacts on the static world (DD-019 3.1, 3.2) to their topics, beside <see cref="DpsOutbound"/>. The view goes out on first sight, on a
 /// change (the pose beyond the entity thresholds, any other field) and on the heartbeat (simulation time of the sample); <c>CutSeq</c> grows when the source, the mode, the target, the shot or HROT's cut counter
-/// changes, so a client blends within a cut and jumps on a new one. Impacts go out as they come. One instance per gateway runtime.
+/// changes, so a client blends within a cut and jumps on a new one. Impacts and blows (DD-052) go out as they come. One instance per gateway runtime.
 /// Round 7 (DD-022 3d): the camera is dead-reckoned like an entity. The rates (<c>Velocity</c>, <c>Acceleration</c>, <c>AngularVelocity</c> in the camera's body frame, <c>FovRate</c>) are derived from the
 /// last few successive samples on simulation time and reset at a cut (and whenever simulation time does not advance); the send rule is the shared <see cref="DeadReckonedSendPolicy"/> (Common, R-114):
 /// a view goes out when the client's prediction of the last one sent would miss the truth by more than the position or angle threshold, or at the heartbeat.
@@ -55,6 +55,7 @@ public sealed class DpsViewOutbound : IGatewayModule
     {
         setup.OnMessage<HrotView>(OnView);
         setup.OnMessage<HrotImpact>(OnImpact);
+        setup.OnMessage<HrotStrike>(OnStrike);
     }
 
     private void OnView(in HrotView m, IngressContext ctx)
@@ -229,6 +230,22 @@ public sealed class DpsViewOutbound : IGatewayModule
             ShooterId = m.ShooterId,
             Material = m.Material is { Length: > 32 } material ? material[..32] : m.Material ?? string.Empty,
             TargetId = m.TargetId,
+        }));
+    }
+
+    private void OnStrike(in HrotStrike m, IngressContext ctx)
+    {
+        if (!double.IsFinite(m.SimTime))
+        {
+            return;
+        }
+
+        _ports.Strike.Send(new DpsItem<D.Strike>(new D.Strike
+        {
+            SimTime = m.SimTime,
+            StrikerId = m.StrikerId,
+            TargetId = m.TargetId,
+            Weapon = (D.MeleeWeapon)(byte)m.Weapon,   // DD-052: the pivot enum mirrors the contract's in order (a rail pins it)
         }));
     }
 

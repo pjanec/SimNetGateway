@@ -305,6 +305,7 @@ public sealed class DpsTransport : IDisposable
             Detonation = Add(new DpsChannel<Detonation>(_participant, hold: Hold<Detonation>(DpsCountKind.Event, EventDepth)));
             Effect = Add(new DpsChannel<Effect>(_participant, hold: Hold<Effect>(DpsCountKind.Event, EventDepth)));
             Impact = Add(new DpsChannel<Impact>(_participant, hold: Hold<Impact>(DpsCountKind.Event, EventDepth)));
+            Strike = Add(new DpsChannel<Strike>(_participant, hold: Hold<Strike>(DpsCountKind.Event, EventDepth)));   // DD-052
             VehicleLook = Add(new DpsChannel<VehicleLook>(_participant, hold: Hold<VehicleLook>(DpsCountKind.Keyed, key: e => e.EntityId)));
             Round = Add(new DpsChannel<Round>(_participant, hold: Hold<Round>(DpsCountKind.Keyed, key: e => e.EntityId)));
             MunitionLook = Add(new DpsChannel<MunitionLook>(_participant, hold: Hold<MunitionLook>(DpsCountKind.Keyed, key: e => e.MunitionTypeId)));
@@ -465,6 +466,7 @@ public sealed class DpsTransport : IDisposable
     internal DpsChannel<Effect> Effect { get; } = null!;
 
     internal DpsChannel<Impact> Impact { get; } = null!;
+    internal DpsChannel<Strike> Strike { get; } = null!;
 
     internal DpsChannel<VehicleLook> VehicleLook { get; } = null!;
 

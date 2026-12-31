@@ -14,7 +14,7 @@ public enum Stance : byte { StanceStanding = 0, StanceCrouched, StanceProne }
 
 public enum WeaponPosture : byte { WeaponPostureAtEase = 0, WeaponPostureReady, WeaponPostureAimed }
 
-public enum HeldItem : byte { HeldItemNone = 0, HeldItemWeapon, HeldItemThrowable, HeldItemPhone, HeldItemBinoculars }
+public enum HeldItem : byte { HeldItemNone = 0, HeldItemWeapon, HeldItemThrowable, HeldItemPhone, HeldItemBinoculars, HeldItemBag }
 
 /// <summary>What a held weapon looks like, the producer's own drawing vocabulary (finer than an observer's "rifle"): a machine gun, an RPG and a missile tube are named, not filed under Rifle.</summary>
 public enum HeldLook : byte
@@ -47,6 +47,8 @@ public enum Gesture : byte
     GestureTreating,
     /// <summary>DD-051: a witness phoning it in.</summary>
     GesturePhoneCall,
+    /// <summary>DD-052: in custody, hands cuffed behind the back.</summary>
+    GestureCuffed,
 }
 
 public enum Injury : byte { InjuryOk = 0, InjuryWounded, InjuryIncapacitated, InjuryDead }
@@ -115,7 +117,7 @@ public enum CivilianMode : byte
 {
     CivilianModeUnknown = 0, CivilianModeRoutine, CivilianModeAlarmed, CivilianModePanic, CivilianModeShelter, CivilianModeInside, CivilianModeCower,
     CivilianModeCasualty, CivilianModeProtest, CivilianModeRiot, CivilianModeDispersing, CivilianModeArmedHostile, CivilianModeGather, CivilianModeSurrender,
-    CivilianModeWatch,
+    CivilianModeWatch, CivilianModeBrawl,
 }
 
 /// <summary>A weapon mount's category; Unknown = none or a category this contract does not name.</summary>
@@ -158,7 +160,7 @@ public enum UseOutcome : byte { UseOutcomeNone = 0, UseOutcomeRunning, UseOutcom
 public enum UseReason : byte
 {
     UseReasonUnknown = 0, UseReasonOk, UseReasonOutOfReach, UseReasonLocked, UseReasonDoorRefuses, UseReasonNotDown, UseReasonSeatTaken, UseReasonUnfit,
-    UseReasonCarrying, UseReasonNothingToDo, UseReasonFailed, UseReasonOtherSide,
+    UseReasonCarrying, UseReasonNothingToDo, UseReasonFailed, UseReasonOtherSide, UseReasonHoldsOn,
 }
 
 /// <summary>What the aircraft's radar warning receiver says.</summary>
@@ -240,7 +242,7 @@ public enum ImpactKind : byte { ImpactKindUnknown = 0, ImpactKindEntered, Impact
 public enum UseVerb : byte
 {
     UseVerbNone = 0, UseVerbOpenDoor, UseVerbCloseDoor, UseVerbLockDoor, UseVerbUnlockDoor, UseVerbBreachDoor, UseVerbDrag, UseVerbCarry, UseVerbPutDown,
-    UseVerbDrive, UseVerbPilot, UseVerbBoard, UseVerbMan, UseVerbGetOut, UseVerbTake, UseVerbPickUpRound, UseVerbDrop,
+    UseVerbDrive, UseVerbPilot, UseVerbBoard, UseVerbMan, UseVerbGetOut, UseVerbTake, UseVerbPickUpRound, UseVerbDrop, UseVerbTakeBag,
 }
 
 /// <summary>The part of a body a hit landed on (a man's, and from T-099 a vehicle's, weapon system's or aircraft's); Unknown = not stated or a part this contract does not name.</summary>
@@ -367,6 +369,9 @@ public enum TraversalKind : byte
 {
     TraversalKindWalk = 0, TraversalKindJump, TraversalKindClimb, TraversalKindDoor, TraversalKindFly, TraversalKindLadder, TraversalKindVault, TraversalKindLift, TraversalKindOverSide,
 }
+
+/// <summary>What a blow is struck with (DD-052), the producer's kinds. Appendable.</summary>
+public enum MeleeWeapon : byte { MeleeWeaponFist = 0, MeleeWeaponBaton, MeleeWeaponKnife, MeleeWeaponBite }
 
 /// <summary>What a liquid stream throws (DD-050), the producer's kinds. Appendable.</summary>
 public enum StreamKind : byte { StreamKindFlame = 0, StreamKindWater }
