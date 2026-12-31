@@ -146,3 +146,4 @@ progress and done.
 | **T-117** | done | DPS living-city gestures (PanicRun / Treating / PhoneCall, HROT CE-13308 / 13333) and emergency lights (beacon, siren, HROT CE-13297) (DD-051); answers Unreal's notes of 2026-12-29 / 30. Approved R-186; P-4 (effective light groups and openings on TkbType) approved R-187. | DD-051 |
 | **T-118** | done | DPS knockdown: `PersonState.KnockedDownUntil` from HROT's `EffectState.KnockedDownUntil` (DD-051 §10, R-188; Unreal's note of 2026-12-30). | DD-051 |
 | **T-119** | done | DPS stunned / irritated: `PersonState.StunnedUntil` / `IrritatedUntil` from HROT's `EffectState` (DD-051 §11, R-189; HROT CE-3930 / CE-3931 unsteady after a knockdown, irritants). | DD-051 |
+| **T-120** | review | DPS crime scenes (DD-052; Unreal's notes of 2026-12-31): a struck blow (`Strike` event from HROT's `StrikeNotification`), `GestureCuffed` 14, `HeldItemBag` 5 (a bag hides the weapon). Design awaiting approval. | DD-052 |
