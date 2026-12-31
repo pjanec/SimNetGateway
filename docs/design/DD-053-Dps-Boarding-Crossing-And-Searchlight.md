@@ -1,0 +1,113 @@
+# DD-053: DPS boarding as a crossing — the door and the side; the searchlight's aim
+
+| | |
+|---|---|
+| **Status** | review (T-123) |
+| **Tasks** | T-123 |
+| **Rulings honoured** | R-133 (append-only), R-157 (HROT's facts passed through), R-178 (DD-045: a crossing on `PersonState`), R-191 (every party recompiles against the same IDL) |
+| **Related** | HROT `docs/designs/vehicle-appearance/DESIGN_Vehicle_Appearance_State.md` §6h (CE-13409: boarding through a door, `BoardingStyle`), §4 / §6b (lights, brake lights derived by each renderer) · HROT CE-13411 (the searchlight) · Unreal notes `docs/clients/NOTE-2027-01-01-Unreal-Boarding-Crossing.md` (current), `NOTE-2026-12-31-Unreal-Boarding-Door-And-Searchlight.md` (its searchlight ask stands), `NOTE-2026-12-31-Unreal-Embark-Side.md` (superseded) · DD-045 (the crossing fields), DD-051 P-4 (the effective openings on `TkbType`) |
+| **Date** | 2027-01-01 |
+
+## 1. Context — measured
+
+| ask | HROT | gateway today | needs |
+|---|---|---|---|
+| ⛔⛔ **crossing kinds 9 / 10** | `TraversalKind.EnterVehicle` = 9, `ExitVehicle` = 10 (CE-13409, built) | DPS `TraversalKind` ends at `OverSide` 8 ⇒ **a man boarding now sends an undeclared value and Unreal drops his whole `PersonState`** (R-191 case) | append — urgent |
+| **the door and the side** | `LinkTraversal.OpeningIdPlus1` (byte, the opening id + 1, 0 = none) and `Side` (sbyte: 1 the vehicle's left, −1 its right, 0 none), appended (`LinkTraversal.cs:36-38`) | not read | append to `PersonState` beside `LinkKind` … |
+| **the boarding style per door** | `OpeningDto.Style` (`BoardingStyle`: Sit 0, StepUp 1, Climb …) in `VehicleOpeningsDto` | ✅ **already on the wire**: `TkbType.Json` carries HROT's effective openings serialized member by member (DD-051 P-4) ⇒ `Style` is there, by name | a test asserts it; the guide says so |
+| **the searchlight's aim** | `VehicleLights.SearchAz` / `SearchEl` (`VehicleLights.cs:40`, degrees in the vehicle frame; CE-13411) | not sent | append to `VehicleLook` |
+| ❓ brake lights | derived by each renderer from deceleration — HROT `BrakeLights` (`Hrot.Look`), *"each renderer (our 3D map, a gateway) owns ONE"* | ✅ **already in `LightMask`**: `LookGather` runs HROT's `BrakeLights` and `VehicleLook.Lights(…, _brakes)` (`LookGather.cs:227, :379`) — the Brake group's bit is set while braking | the guide says so; nothing for a client to derive |
+
+🔒 User (via Unreal): *"support entering and exiting from both sides by mirroring"* · *"The code cannot assume anything, it needs to come from the
+gateway, which side the animation should be played on."*
+
+## 2. Block diagram
+
+```mermaid
+flowchart LR
+    subgraph HROT["HROT world"]
+        LT[LinkTraversal - Kind 9 / 10, OpeningIdPlus1, Side]
+        VL[VehicleLights - SearchAz, SearchEl]
+        OD[OpeningDto.Style in the TKB]
+    end
+    subgraph GW["gateway"]
+        PDG[PersonDetailGather - the crossing]
+        LG[LookGather]
+        TG[TkbGather - unchanged]
+    end
+    subgraph DPS["DPS"]
+        PS[PersonState LinkKind + 9/10, LinkOpeningId, LinkSide]
+        LK[VehicleLook + SearchAz, SearchEl]
+        TT[TkbType.Json openings incl. Style]
+    end
+    LT --> PDG --> PS
+    VL --> LG --> LK
+    OD --> TG --> TT
+```
+
+*What the picture shows: three existing paths; the new facts are two enum values, two bytes on the crossing and two angles on the look.*
+
+## 3. Decisions
+
+| # | decision | rejected (one line each) |
+|---|---|---|
+| D-1 | **append `TraversalKindEnterVehicle` 9, `TraversalKindExitVehicle` 10** (pivot and DPS, HROT's numbers) | — (an undeclared value drops the man, R-191) |
+| D-2 | **`PersonState` appends `LinkOpeningId` (byte: HROT's `OpeningIdPlus1 − 1`, 255 = none) and `LinkSide` (new DPS enum `VehicleSide`: `SideNone` 0, `SideLeft` 1, `SideRight` 2 — HROT's 1 → Left, −1 → Right)**, valid while `LinkKind` is a crossing; sent with the crossing (its existing on-change rule) | Unreal's superseded `ActionOpeningId` / `ActionSide` on the man's action — HROT put the door and side on the crossing; sending HROT's signed byte raw — a client would have to know the sign convention |
+| D-3 | **`VehicleLook` appends `SearchAz`, `SearchEl`** (float degrees, the vehicle's frame, as HROT stores them), sent on change; meaningful while the type's Searchlight group's bit is set in `LightMask` | a separate searchlight topic — it is the vehicle's look |
+| D-4 | **no change for the boarding style and the brake lights** — both already reach the client (§1); the guide states where | a structured `Style` field — the JSON already carries it by name |
+
+## 4. Class diagram
+
+```mermaid
+classDiagram
+    class PersonState { <<existing DPS>> LinkKind +9/10 · +LinkOpeningId byte · +LinkSide VehicleSide }
+    class VehicleSide { <<NEW DPS enum>> SideNone SideLeft SideRight }
+    class VehicleLook { <<existing DPS>> LightMask (brake bits included) · +SearchAz float · +SearchEl float }
+    class LinkTraversal { <<HROT>> Kind OpeningIdPlus1 Side }
+    class VehicleLights { <<HROT>> OnMask SearchAz SearchEl }
+    class PersonDetailGather { <<existing>> + door and side }
+    class LookGather { <<existing>> + searchlight; BrakeLights already }
+    PersonDetailGather ..> LinkTraversal
+    PersonDetailGather ..> PersonState
+    LookGather ..> VehicleLights
+    LookGather ..> VehicleLook
+    PersonState --> VehicleSide
+```
+
+## 5. Sequence diagram
+
+```mermaid
+sequenceDiagram
+    participant H as HROT
+    participant G as gateway
+    participant U as client
+    H->>H: the door opens (VehicleOpenings), then the man starts EnterVehicle through FrontLeft
+    H->>G: LinkTraversal Kind 9, OpeningIdPlus1 1, Side 1, start / duration, from door point to seat
+    G->>U: PersonState LinkKind 9, LinkOpeningId 0, LinkSide Left, LinkFrom / LinkTo / LinkStart / LinkDuration
+    U->>U: the get-in clip at door 0, unmirrored for the left, the leaf from VehicleLook.Openings
+    H->>G: crossing ends - he sits (SeatIndex)
+    G->>U: PersonState LinkKind Walk, LinkOpeningId 255, LinkSide None
+```
+
+## 6. Test plan
+
+- **Crossing:** seeded crossings (every kind incl. 9 / 10, doors 0..n, sides left / right / none): after every gather the two new fields equal
+  HROT's (id − 1 or 255; 1 → Left, −1 → Right, 0 → None); they reset with the crossing; sent only with a change.
+- **Enums mirror HROT** (`TraversalKind` by name and number; `VehicleSide` documented as a mapping of HROT's sign).
+- **Searchlight:** `SearchAz` / `SearchEl` equal HROT's; a look only on a change.
+- **TKB:** an opening's `Style` appears by name in `TkbType.Json` for a type with doors (assert on the existing effective-openings test).
+- **Brake:** the existing brake test stands (no change).
+- **Mutations:** drop 9 / 10; sign of the side swapped; the searchlight left out of the change check.
+
+## 7. Proposals — awaiting approval
+
+| # | proposal |
+|---|---|
+| **P-1** | append `TraversalKind` 9 `EnterVehicle`, 10 `ExitVehicle` — urgent (D-1) |
+| **P-2** | `PersonState` appends `LinkOpeningId` and `LinkSide` (`VehicleSide`) from HROT's crossing (D-2) |
+| **P-3** | `VehicleLook` appends `SearchAz`, `SearchEl` (D-3) |
+| **P-4** | boarding style and brake lights: no change, the guide says where they are (D-4) |
+
+## 8. As-built notes
+
+*(empty until built)*
