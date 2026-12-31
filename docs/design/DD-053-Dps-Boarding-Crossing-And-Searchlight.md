@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | review (T-123) |
+| **Status** | approved (R-192), building (T-123) |
 | **Tasks** | T-123 |
 | **Rulings honoured** | R-133 (append-only), R-157 (HROT's facts passed through), R-178 (DD-045: a crossing on `PersonState`), R-191 (every party recompiles against the same IDL) |
 | **Related** | HROT `docs/designs/vehicle-appearance/DESIGN_Vehicle_Appearance_State.md` §6h (CE-13409: boarding through a door, `BoardingStyle`), §4 / §6b (lights, brake lights derived by each renderer) · HROT CE-13411 (the searchlight) · Unreal notes `docs/clients/NOTE-2027-01-01-Unreal-Boarding-Crossing.md` (current), `NOTE-2026-12-31-Unreal-Boarding-Door-And-Searchlight.md` (its searchlight ask stands), `NOTE-2026-12-31-Unreal-Embark-Side.md` (superseded) · DD-045 (the crossing fields), DD-051 P-4 (the effective openings on `TkbType`) |
