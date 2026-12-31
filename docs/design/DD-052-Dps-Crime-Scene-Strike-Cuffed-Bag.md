@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | review (T-120) |
+| **Status** | approved (R-190, 2026-12-31: "yes, approved, build it"); building (T-120) |
 | **Tasks** | T-120 |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (HROT's facts passed through) |
 | **Related** | HROT `docs/DESIGN_Civilians_And_Crowd_Control.md` §5i (CIV-4, a blow) and §7.18 (CE-3266, ST-1: `StrikeNotification` "so every map host draws the swing once") · HROT S6 crime scenes (CE-13375 the arrest, CE-13381 the bag) · Unreal notes `docs/clients/NOTE-2026-12-31-Unreal-Cuffed-And-Melee-Strike.md`, `NOTE-2026-12-31-Unreal-HeldItem-Bag.md` · DD-051 (gestures appended the same way) · DD-018 (`Fire` / `Impact` events) |
@@ -105,7 +105,7 @@ sequenceDiagram
 - **Contract and docs:** IDL, `DpsTopicTests`, topic list, the C# client keeps `Strike`, the guide (a blow, cuffed, the bag).
 - **Mutations:** drop remote strikes; map the weapon by a wrong offset; leave the weapon drawn with a bag.
 
-## 8. Proposals — awaiting approval
+## 8. Proposals — approved (R-190)
 
 | # | proposal |
 |---|---|
