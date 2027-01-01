@@ -15,7 +15,7 @@
 | ⛔⛔ **crossing kinds 9 / 10** | `TraversalKind.EnterVehicle` = 9, `ExitVehicle` = 10 (CE-13409, built) | DPS `TraversalKind` ends at `OverSide` 8 ⇒ **a man boarding now sends an undeclared value and Unreal drops his whole `PersonState`** (R-191 case) | append — urgent |
 | **the door and the side** | `LinkTraversal.OpeningIdPlus1` (byte, the opening id + 1, 0 = none) and `Side` (sbyte: 1 the vehicle's left, −1 its right, 0 none), appended (`LinkTraversal.cs:36-38`) | not read | append to `PersonState` beside `LinkKind` … |
 | **the boarding style per door** | `OpeningDto.Style` (`BoardingStyle`: Sit 0, StepUp 1, Climb …) in `VehicleOpeningsDto` | ✅ **already on the wire**: `TkbType.Json` carries HROT's effective openings serialized member by member (DD-051 P-4) ⇒ `Style` is there, by name | a test asserts it; the guide says so |
-| **the searchlight's aim** | `VehicleLights.SearchAz` / `SearchEl` (`VehicleLights.cs:40`, degrees in the vehicle frame; CE-13411) | not sent | append to `VehicleLook` |
+| **the searchlight's aim** | `VehicleLights.SearchAz` / `SearchEl` (`VehicleLights.cs:40`, ~~degrees~~ radians (see §8), the vehicle frame; CE-13411) | not sent | append to `VehicleLook` |
 | ❓ brake lights | derived by each renderer from deceleration — HROT `BrakeLights` (`Hrot.Look`), *"each renderer (our 3D map, a gateway) owns ONE"* | ✅ **already in `LightMask`**: `LookGather` runs HROT's `BrakeLights` and `VehicleLook.Lights(…, _brakes)` (`LookGather.cs:227, :379`) — the Brake group's bit is set while braking | the guide says so; nothing for a client to derive |
 
 🔒 User (via Unreal): *"support entering and exiting from both sides by mirroring"* · *"The code cannot assume anything, it needs to come from the
@@ -53,7 +53,7 @@ flowchart LR
 |---|---|---|
 | D-1 | **append `TraversalKindEnterVehicle` 9, `TraversalKindExitVehicle` 10** (pivot and DPS, HROT's numbers) | — (an undeclared value drops the man, R-191) |
 | D-2 | **`PersonState` appends `LinkOpeningId` (byte: HROT's `OpeningIdPlus1 − 1`, 255 = none) and `LinkSide` (new DPS enum `VehicleSide`: `SideNone` 0, `SideLeft` 1, `SideRight` 2 — HROT's 1 → Left, −1 → Right)**, valid while `LinkKind` is a crossing; sent with the crossing (its existing on-change rule) | Unreal's superseded `ActionOpeningId` / `ActionSide` on the man's action — HROT put the door and side on the crossing; sending HROT's signed byte raw — a client would have to know the sign convention |
-| D-3 | **`VehicleLook` appends `SearchAz`, `SearchEl`** (float degrees, the vehicle's frame, as HROT stores them), sent on change; meaningful while the type's Searchlight group's bit is set in `LightMask` | a separate searchlight topic — it is the vehicle's look |
+| D-3 | **`VehicleLook` appends `SearchAz`, `SearchEl`** (float, ~~degrees~~ radians - SUPERSEDED by §8 - the vehicle frame, as HROT stores them), sent on change; meaningful while the type's Searchlight group's bit is set in `LightMask` | a separate searchlight topic — it is the vehicle's look |
 | D-4 | **no change for the boarding style and the brake lights** — both already reach the client (§1); the guide states where | a structured `Style` field — the JSON already carries it by name |
 
 ## 4. Class diagram
