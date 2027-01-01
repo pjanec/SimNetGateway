@@ -490,7 +490,7 @@ public readonly record struct HrotPersonDetail(
     double LinkStart = 0.0, float LinkDuration = 0f, bool Swimming = false, int AboardVehicle = 0, HrotVec3 AboardLocal = default, float AboardYaw = 0f,
     HrotDescentKind DescentKind = HrotDescentKind.None, HrotDescentPhase DescentPhase = HrotDescentPhase.Exit, HrotCanopyKind Canopy = HrotCanopyKind.NoCanopy, double DescentPhaseStart = 0.0, int DescentAnchor = 0, byte DescentAnchorIndex = 0,
     float CanopyOpenSeconds = 0f, double KnockedDownUntil = 0.0, double StunnedUntil = 0.0, double IrritatedUntil = 0.0,
-    byte LinkOpeningId = HrotPersonDetail.NoOpening, HrotVehicleSide LinkSide = HrotVehicleSide.None) : IHrotToGatewayMessage
+    byte LinkOpeningId = HrotPersonDetail.NoOpening, HrotVehicleSide LinkSide = HrotVehicleSide.None, int LinkVehicleId = 0) : IHrotToGatewayMessage
 {
     /// <summary><see cref="LinkOpeningId"/> of a person who is not crossing through a door (DD-053).</summary>
     public const byte NoOpening = 255;

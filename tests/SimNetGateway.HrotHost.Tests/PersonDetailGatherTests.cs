@@ -626,25 +626,40 @@ public class PersonDetailGatherTests
         using var h = Live();
         h.World.RegisterComponent<LinkTraversal>();
         var man = Soldier(h, 2001);
+        // DD-053 section 9: the vehicle the crossing is through - two real ones, none, a destroyed one and one with no network id
+        var first = h.AddHrotEntity(3001, new Vector3(20, 0, 0), tkb: 100);
+        var second = h.AddHrotEntity(3002, new Vector3(30, 0, 0), tkb: 100);
+        var dead = h.World.CreateEntity();
+        h.World.DestroyEntity(dead);
+        var unnamed = h.World.CreateEntity();
+        (Entity Vehicle, int Id)[] vehicles = [(first, 3001), (second, 3002), (Entity.Null, 0), (default, 0), (dead, 0), (unnamed, 0)];
+        int vehicleId = 0;
         Gather(h, 1.0);
 
         var kinds = Enum.GetValues<TraversalKind>();
         var rng = new Random(123);
         var link = default(LinkTraversal);
         bool has = false;
-        var client = (Kind: HrotTraversalKind.Walk, Door: (byte)255, Side: HrotVehicleSide.None, To: HrotVec3.Zero);
-        int sends = 0, doorAlone = 0, sideAlone = 0, ends = 0, quiet = 0;
+        var client = (Kind: HrotTraversalKind.Walk, Door: (byte)255, Side: HrotVehicleSide.None, To: HrotVec3.Zero, Vehicle: 0);
+        int sends = 0, doorAlone = 0, sideAlone = 0, vehicleAlone = 0, withVehicle = 0, ends = 0, quiet = 0;
         var seen = new HashSet<TraversalKind>();
         for (int step = 0; step < 2000; step++)
         {
-            switch (rng.Next(6))
+            switch (rng.Next(7))
             {
                 case 0:
                     has = false;
                     break;
                 case 1:
                     has = true;
-                    link = new LinkTraversal { Kind = kinds[rng.Next(kinds.Length)], From = new Vector3(1, 0, 0), To = new Vector3(rng.Next(2, 5), 0, 0), Duration = 2f, OpeningIdPlus1 = (byte)rng.Next(0, 6), Side = (sbyte)(rng.Next(3) - 1) };
+                    var chosen = vehicles[rng.Next(vehicles.Length)];
+                    vehicleId = chosen.Id;
+                    link = new LinkTraversal { Kind = kinds[rng.Next(kinds.Length)], From = new Vector3(1, 0, 0), To = new Vector3(rng.Next(2, 5), 0, 0), Duration = 2f, OpeningIdPlus1 = (byte)rng.Next(0, 6), Side = (sbyte)(rng.Next(3) - 1), Vehicle = chosen.Vehicle };
+                    break;
+                case 6:
+                    var other = vehicles[rng.Next(vehicles.Length)];
+                    vehicleId = other.Id;
+                    link.Vehicle = other.Vehicle;
                     break;
                 case 2:
                     link.OpeningIdPlus1 = rng.Next(4) == 0 ? (byte)255 : (byte)rng.Next(0, 4);
@@ -681,8 +696,8 @@ public class PersonDetailGatherTests
 
             var expected = crossing
                 ? (Kind: (HrotTraversalKind)(byte)link.Kind, Door: link.OpeningIdPlus1 == 0 ? (byte)255 : (byte)(link.OpeningIdPlus1 - 1), Side: link.Side > 0 ? HrotVehicleSide.Left : link.Side < 0 ? HrotVehicleSide.Right : HrotVehicleSide.None,
-                    To: new HrotVec3(link.To.X, link.To.Y, link.To.Z))
-                : (Kind: HrotTraversalKind.Walk, Door: (byte)255, Side: HrotVehicleSide.None, To: HrotVec3.Zero);
+                    To: new HrotVec3(link.To.X, link.To.Y, link.To.Z), Vehicle: vehicleId)
+                : (Kind: HrotTraversalKind.Walk, Door: (byte)255, Side: HrotVehicleSide.None, To: HrotVec3.Zero, Vehicle: 0);
             var sent = Gather(h, 2.0 + step * 0.05);
             if (expected == client)
             {
@@ -692,15 +707,40 @@ public class PersonDetailGatherTests
             }
 
             var d = Single(sent, 2001);
-            Assert.Equal(expected, (d.LinkKind, d.LinkOpeningId, d.LinkSide, d.LinkTo));
+            Assert.Equal(expected, (d.LinkKind, d.LinkOpeningId, d.LinkSide, d.LinkTo, d.LinkVehicleId));
+            withVehicle += d.LinkVehicleId != 0 ? 1 : 0;
+            vehicleAlone += expected.Vehicle != client.Vehicle && (expected.Kind, expected.Door, expected.Side, expected.To) == (client.Kind, client.Door, client.Side, client.To) ? 1 : 0;
             sends++;
-            doorAlone += expected.Door != client.Door && (expected.Kind, expected.Side, expected.To) == (client.Kind, client.Side, client.To) ? 1 : 0;
-            sideAlone += expected.Side != client.Side && (expected.Kind, expected.Door, expected.To) == (client.Kind, client.Door, client.To) ? 1 : 0;
+            doorAlone += expected.Door != client.Door && (expected.Kind, expected.Side, expected.To, expected.Vehicle) == (client.Kind, client.Side, client.To, client.Vehicle) ? 1 : 0;
+            sideAlone += expected.Side != client.Side && (expected.Kind, expected.Door, expected.To, expected.Vehicle) == (client.Kind, client.Door, client.To, client.Vehicle) ? 1 : 0;
             ends += expected.Kind == HrotTraversalKind.Walk ? 1 : 0;
             client = expected;
         }
 
-        Assert.True(seen.Count == kinds.Length - 1 && sends > 500 && doorAlone > 100 && sideAlone > 100 && ends > 100 && quiet > 500,
-            $"kinds {seen.Count}, sends {sends}, door alone {doorAlone}, side alone {sideAlone}, ends {ends}, quiet {quiet}");
+        Assert.True(seen.Count == kinds.Length - 1 && sends > 500 && doorAlone > 60 && sideAlone > 60 && vehicleAlone > 40 && withVehicle > 100 && ends > 100 && quiet > 500,
+            $"kinds {seen.Count}, sends {sends}, door alone {doorAlone}, side alone {sideAlone}, vehicle alone {vehicleAlone}, with a vehicle {withVehicle}, ends {ends}, quiet {quiet}");
+    }
+
+    /// <summary>DD-053 section 9: HROT takes a man off his seat at the start of an EXIT crossing, so only the crossing names the vehicle.</summary>
+    [Fact]
+    public void An_exit_crossing_of_a_man_with_no_seat_still_carries_the_vehicle()
+    {
+        using var h = Live();
+        h.World.RegisterComponent<LinkTraversal>();
+        var man = Soldier(h, 2001);
+        var car = h.AddHrotEntity(3001, new Vector3(20, 0, 0), tkb: 100);
+        h.World.AddComponent(man, new LinkTraversal { Kind = TraversalKind.ExitVehicle, From = new Vector3(20, 0, 1), To = new Vector3(20, 1, 0), Duration = 2f, OpeningIdPlus1 = 1, Side = 1, Vehicle = car });
+
+        var d = Single(Gather(h, 1.0), 2001);
+
+        Assert.Equal((HrotTraversalKind.ExitVehicle, 0, 3001), (d.LinkKind, d.SeatVehicle, d.LinkVehicleId));
+
+        var gather = new PersonDetailGather();
+        Assert.True(gather.TryGather(h.World, h.TestTkb, man, 2001, 2.0, out _));
+        for (int i = 0; i < 20; i++) gather.TryGather(h.World, h.TestTkb, man, 2001, 3.0 + i, out _);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 200; i++) gather.TryGather(h.World, h.TestTkb, man, 2001, 40.0 + i, out _);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(allocated == 0L, $"a steady boarding gather allocated {allocated} B");
     }
 }

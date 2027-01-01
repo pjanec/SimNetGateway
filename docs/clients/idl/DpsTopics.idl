@@ -173,6 +173,7 @@ module SimNetGateway {
                 double IrritatedUntil;
                 octet LinkOpeningId;
                 SimNetGateway::Protocol::DdsPlayer::VehicleSide LinkSide;
+                int32 LinkVehicleId;
             };
 
             @topic

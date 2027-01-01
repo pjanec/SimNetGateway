@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved (R-192), built (T-123) |
+| **Status** | approved (R-192), built (T-123); section 9 built (T-124, R-193) |
 | **Tasks** | T-123 |
 | **Rulings honoured** | R-133 (append-only), R-157 (HROT's facts passed through), R-178 (DD-045: a crossing on `PersonState`), R-191 (every party recompiles against the same IDL) |
 | **Related** | HROT `docs/designs/vehicle-appearance/DESIGN_Vehicle_Appearance_State.md` §6h (CE-13409: boarding through a door, `BoardingStyle`), §4 / §6b (lights, brake lights derived by each renderer) · HROT CE-13411 (the searchlight) · Unreal notes `docs/clients/NOTE-2027-01-01-Unreal-Boarding-Crossing.md` (current), `NOTE-2026-12-31-Unreal-Boarding-Door-And-Searchlight.md` (its searchlight ask stands), `NOTE-2026-12-31-Unreal-Embark-Side.md` (superseded) · DD-045 (the crossing fields), DD-051 P-4 (the effective openings on `TkbType`) |
@@ -135,3 +135,8 @@ Rails: `TraversalKind` is pinned HROT to DPS by name and number (`PivotEnumTests
 | # | proposal |
 |---|---|
 | **P-5** | append `PersonState.LinkVehicleId` from `LinkTraversal.Vehicle` (D-5); the guide's crossing table gets the row; a note in `docs/clients/` names the commit |
+
+**As built (T-124).** As D-5: `PersonDetailGather` reads `NetworkIdOf(world, link.Vehicle)` with the door and side; `HrotPersonDetail`, `DpsOutbound` (mapping and change check) and `PersonState` append `LinkVehicleId` after `LinkSide`. A null, destroyed or unnamed entity is 0. Rails: the seeded crossing test now draws the vehicle too (two real ones, none, destroyed, unnamed) and changes it alone; an exit crossing of a man with no seat carries it; over real DDS. The replica case (0 until CE-13433) is read from HROT's code, not run. The note to Unreal naming the commit is written after the commit.
+
+**Also found with T-124 (HROT drift).** HROT's doors now share their boarding clips (`In` / `Out`), and its JSON helper writes an object it has already written as `"<<circular reference>>"`. `TkbGather` therefore serialises each opening on its own. The same marker still appears for shared empty arrays in `CharacterAnimationDefDto` (seen on 60 types), which is not changed here.
+

@@ -38,11 +38,13 @@ internal static class TkbPresentation
         serialize ??= data => EventSerializationHelper.SerializeToJson(data);
 
         // a descriptor that fails to serialize stays in the list and says so, as HROT's debug API does (an absent one cannot be told from a broken one otherwise)
-        void Add(Type type, int partId, object? data)
+        void Add(Type type, int partId, object? data) => AddNode(type, partId, () => JsonNode.Parse(serialize(data)));
+
+        void AddNode(Type type, int partId, Func<JsonNode?> node)
         {
             try
             {
-                descriptors.Add(new JsonObject { ["type"] = type.Name, ["partId"] = partId, ["data"] = JsonNode.Parse(serialize(data)) });
+                descriptors.Add(new JsonObject { ["type"] = type.Name, ["partId"] = partId, ["data"] = node() });
             }
             catch (Exception ex)
             {
@@ -67,7 +69,8 @@ internal static class TkbPresentation
         var openings = VehicleOpeningsCatalog.Of(t);
         if (openings.Length > 0)
         {
-            Add(typeof(VehicleOpeningsDto), 0, new VehicleOpeningsDto { Openings = [.. openings] });
+            // one opening at a time: HROT's serializer writes an object it has already written as "<<circular reference>>", and doors share their boarding clips (In / Out)
+            AddNode(typeof(VehicleOpeningsDto), 0, () => new JsonObject { ["Openings"] = new JsonArray([.. openings.Select(o => JsonNode.Parse(serialize(o)))]) });
         }
 
         var root = new JsonObject

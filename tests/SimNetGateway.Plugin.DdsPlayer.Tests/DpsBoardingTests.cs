@@ -24,10 +24,10 @@ public class DpsBoardingTests
         using var rig = new Rig(domain, heartbeatSeconds: 1000);
         rig.Send(State(1201, ManDis));
         var detail = new HrotPersonDetail(1201, HrotStance.Standing, 1f, HrotHeldItem.None, 0, HrotVec3.Zero, false, 0f, HrotGesture.None, HrotAction.None, 0, HrotActionState.None, 0, 0, HrotSeatRole.None, HrotCarryMode.None,
-            LinkKind: HrotTraversalKind.EnterVehicle, LinkDuration: 2f, LinkOpeningId: 0, LinkSide: HrotVehicleSide.Left);
+            LinkKind: HrotTraversalKind.EnterVehicle, LinkDuration: 2f, LinkOpeningId: 0, LinkSide: HrotVehicleSide.Left, LinkVehicleId: 2001);
         rig.Send(detail);
         Assert.True(people.Until(w => w.Alive.ContainsKey("1201") && w.Alive["1201"].LinkKind == D.TraversalKind.TraversalKindEnterVehicle));
-        Assert.Equal(((byte)0, D.VehicleSide.VehicleSideLeft), (people.Alive["1201"].LinkOpeningId, people.Alive["1201"].LinkSide));
+        Assert.Equal(((byte)0, D.VehicleSide.VehicleSideLeft, 2001), (people.Alive["1201"].LinkOpeningId, people.Alive["1201"].LinkSide, people.Alive["1201"].LinkVehicleId));
 
         int samples = people.Events.Count;
         rig.Send(detail);
@@ -36,10 +36,14 @@ public class DpsBoardingTests
         Assert.Equal(samples + 1, people.Events.Count);   // the unchanged one sent nothing
         rig.Send(detail with { LinkOpeningId = 1, LinkSide = HrotVehicleSide.Right });
         Assert.True(people.Until(w => w.Alive["1201"].LinkSide == D.VehicleSide.VehicleSideRight));
+        samples = people.Events.Count;
+        rig.Send(detail with { LinkOpeningId = 1, LinkSide = HrotVehicleSide.Right, LinkVehicleId = 2002 });   // the vehicle alone
+        Assert.True(people.Until(w => w.Alive["1201"].LinkVehicleId == 2002));
+        Assert.Equal(samples + 1, people.Events.Count);
         rig.Send(detail with { LinkKind = HrotTraversalKind.ExitVehicle, LinkOpeningId = 1, LinkSide = HrotVehicleSide.Right });
         Assert.True(people.Until(w => w.Alive["1201"].LinkKind == D.TraversalKind.TraversalKindExitVehicle));
-        rig.Send(detail with { LinkKind = HrotTraversalKind.Walk, LinkDuration = 0f, LinkOpeningId = HrotPersonDetail.NoOpening, LinkSide = HrotVehicleSide.None });
-        Assert.True(people.Until(w => w.Alive["1201"].LinkKind == D.TraversalKind.TraversalKindWalk && w.Alive["1201"].LinkOpeningId == 255 && w.Alive["1201"].LinkSide == D.VehicleSide.VehicleSideNone));
+        rig.Send(detail with { LinkKind = HrotTraversalKind.Walk, LinkDuration = 0f, LinkOpeningId = HrotPersonDetail.NoOpening, LinkSide = HrotVehicleSide.None, LinkVehicleId = 0 });
+        Assert.True(people.Until(w => w.Alive["1201"].LinkKind == D.TraversalKind.TraversalKindWalk && w.Alive["1201"].LinkOpeningId == 255 && w.Alive["1201"].LinkSide == D.VehicleSide.VehicleSideNone && w.Alive["1201"].LinkVehicleId == 0));
     }
 
     [Fact]

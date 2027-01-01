@@ -310,6 +310,7 @@ internal sealed class PersonDetailGather
         float linkDuration = 0f;
         byte linkOpening = HrotPersonDetail.NoOpening;   // DD-053: the door and side of a boarding crossing
         var linkSide = HrotVehicleSide.None;
+        int linkVehicle = 0;   // DD-053 section 9: whose door (HROT's LinkTraversal.Vehicle; SeatVehicleId is gone for an exit)
         if (world.HasComponent<LinkTraversal>(e))
         {
             var link = world.GetComponentRO<LinkTraversal>(e);
@@ -322,6 +323,7 @@ internal sealed class PersonDetailGather
                 linkDuration = link.Duration;
                 linkOpening = link.OpeningIdPlus1 == 0 ? HrotPersonDetail.NoOpening : (byte)(link.OpeningIdPlus1 - 1);
                 linkSide = link.Side > 0 ? HrotVehicleSide.Left : link.Side < 0 ? HrotVehicleSide.Right : HrotVehicleSide.None;
+                linkVehicle = NetworkIdOf(world, link.Vehicle);
             }
         }
 
@@ -366,7 +368,7 @@ internal sealed class PersonDetailGather
         return new HrotPersonDetail(id, target, progress, held, mount, lookTarget, hasLook, headYaw, gesture, action, actionTarget, actionState, started, seatVehicle,
             seatRole, carry, burning, fear, anger, mode, carriage.SeatIndex, carriage.SeatExposed, carriage.SeatPose, carriage.Role, carriage.Other, carriage.Partner,
             stanceStart, stanceSeconds, lookTargetId, stanceFrom, heldLook, slungLook, marking, linkKind, linkFrom, linkTo, linkStart, linkDuration, swimming, aboardVehicle, aboardLocal, aboardYaw,
-            descentKind, descentPhase, canopy, phaseStart, anchor, anchorIndex, openSeconds, knockedDownUntil, stunnedUntil, irritatedUntil, linkOpening, linkSide);
+            descentKind, descentPhase, canopy, phaseStart, anchor, anchorIndex, openSeconds, knockedDownUntil, stunnedUntil, irritatedUntil, linkOpening, linkSide, linkVehicle);
     }
 
     private static double Ahead(double until, double now) => until > now ? until : 0.0;

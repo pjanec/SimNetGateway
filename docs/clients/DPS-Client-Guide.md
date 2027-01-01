@@ -494,6 +494,7 @@ Boarding through a door is a crossing like the others: the same `LinkStart`, `Li
 |---|---|
 | `LinkOpeningId` | the `Id` of the opening in the type's openings list (`TkbType.Json`, `VehicleOpeningsDto`) he goes through; **255 = none** (also whenever he is not crossing) |
 | `LinkSide` | the vehicle's side of that door: `VehicleSideNone`, `VehicleSideLeft`, `VehicleSideRight`. Play the clip at that door and mirror it for the other side |
+| `LinkVehicleId` | the network id of the vehicle whose door it is (kinds 9 and 10); **0 = none**. Take the vehicle from this, not from `SeatVehicleId`, which is already cleared for the whole exit. On a cluster node that only replicates the man it may read 0 until the simulation fills the replica's field (HROT CE-13433) |
 
 - The door's leaf is `VehicleLook.Openings[]` (same id). The **boarding style** of the door (`Sit`, `StepUp`, `Climb`) is the opening's `Style`, by name, in `TkbType.Json`.
 - A crossing with no door or side: assume nothing and keep the clips off.

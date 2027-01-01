@@ -172,7 +172,7 @@ public class TypeAnimalBankTests
 
         var ambulance = tkb.GetByType(Hrot.Map.Common.TkbEntityTypes.Truck_Ambulance);
         Assert.Equal(["1 Head", "2 Tail", "3 Brake", "4 Interior", "9 EmergencyBeacon"], EntriesOf(ambulance, nameof(VehicleLightsDto), "Lights")!.Select(l => $"{(int)l!["Id"]!} {(string)l["Kind"]!}"));
-        Assert.Equal([0, 1, 2, 4], EntriesOf(ambulance, nameof(VehicleOpeningsDto), "Openings")!.Select(o => (int)o!["Id"]!));
+        Assert.Equal([0, 1, 2, 3], EntriesOf(ambulance, nameof(VehicleOpeningsDto), "Openings")!.Select(o => (int)o!["Id"]!));
 
         var tank = tkb.GetByType(Hrot.Map.Common.TkbEntityTypes.Tank_T72);
         Assert.Null(tank.GetDescriptor<VehicleLightsDto>());   // no override of its own: the class's lists alone
@@ -182,6 +182,11 @@ public class TypeAnimalBankTests
 
         // DD-053 P-4: some type with doors states a boarding style other than the default, so the name above is not vacuous
         Assert.Contains(tkb.GetAll(), t => VehicleOpeningsCatalog.Of(t).Any(o => o.Kind == OpeningKind.Door && o.Style != BoardingStyle.Sit));
+
+        // doors share their boarding clips: every opening is written out, never as HROT's "<<circular reference>>" marker (every type's openings)
+        var marked = tkb.GetAll().Where(t => EntriesOf(t, nameof(VehicleOpeningsDto), "Openings")?.Any(o => o!.ToJsonString().Contains("circular reference", StringComparison.Ordinal)) == true).Select(t => t.Name).ToList();
+        Assert.Empty(marked);
+        Assert.All(EntriesOf(ambulance, nameof(VehicleOpeningsDto), "Openings")!, o => Assert.True(o!["In"] is null or JsonObject));
 
         int classOnly = 0, merged = 0, none = 0;
         foreach (var t in tkb.GetAll())

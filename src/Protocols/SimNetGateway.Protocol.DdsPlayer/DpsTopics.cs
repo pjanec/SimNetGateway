@@ -241,6 +241,8 @@ public partial struct PersonState
     public byte LinkOpeningId;
     /// <summary>The vehicle's side of that door. Appended (T-123).</summary>
     public VehicleSide LinkSide;
+    /// <summary>The network id of the vehicle whose door he crosses through while <see cref="LinkKind"/> is EnterVehicle / ExitVehicle; 0 = none or not known to this simulation node. Appended (T-124).</summary>
+    public int LinkVehicleId;
 }
 
 /// <summary>
