@@ -429,11 +429,14 @@ internal sealed class VehicleLookGather
 
         // DD-051: the emergency beacon and siren, HROT's replicated flags; the crew's switch bit is state, not an effect, and is never read
         bool beacon = false, siren = false;
+        float searchAz = 0f, searchEl = 0f;   // DD-053: the searchlight's aim in the vehicle's frame, as HROT stores it
         if (world.IsComponentTypeRegistered<VehicleLights>() && world.HasComponent<VehicleLights>(e))
         {
             var emergency = world.GetComponentRO<VehicleLights>(e);
             beacon = emergency.Beacon;
             siren = emergency.Siren;
+            searchAz = emergency.SearchAz;
+            searchEl = emergency.SearchEl;
         }
 
         bool known = _sent.TryGetValue(id, out var previous);
@@ -447,7 +450,8 @@ internal sealed class VehicleLookGather
             && previous.DisplaySmokeOn == smokeOn && previous.DisplaySmokeRgba == smokeRgba && previous.DisplaySmokeSince == smokeSince
             && previous.DescentKind == descentKind && previous.DescentPhase == descentPhase && previous.DescentPhaseStart == phaseStart && previous.CanopyOpenSeconds == canopyOpenSeconds
             && previous.CargoRigged == rigged && previous.CargoFailedCanopies == failedCanopies && previous.CargoTouchedDown == touchedDown && !deRigMoved
-            && previous.EmergencyBeacon == beacon && previous.Siren == siren)
+            && previous.EmergencyBeacon == beacon && previous.Siren == siren
+            && previous.SearchAz == searchAz && previous.SearchEl == searchEl)
         {
             message = default;
             return false;   // the steady path allocates nothing
@@ -455,7 +459,7 @@ internal sealed class VehicleLookGather
 
         message = new HrotVehicleLook(id, destruction, turret, burning, smoking, lights, _parts.ToArray(), _openings.ToArray(), rotor, _crew.Count == 0 ? null : _crew.ToArray(), flail,
             rotorTarget, rotorFrom, rotorAt, rotorSeconds, _motions.ToArray(), airborne, bridgeLayer, layout, ropesOut, ropeLength, _ropes.Count == 0 ? null : _ropes.ToArray(), smokeOn, smokeRgba, smokeSince,
-            descentKind, descentPhase, phaseStart, canopyOpenSeconds, rigged, failedCanopies, deRig, touchedDown, beacon, siren);
+            descentKind, descentPhase, phaseStart, canopyOpenSeconds, rigged, failedCanopies, deRig, touchedDown, beacon, siren, searchAz, searchEl);
         _sent[id] = message;
         return true;
     }

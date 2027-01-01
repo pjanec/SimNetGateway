@@ -132,7 +132,7 @@ public enum WeaponCategory : byte
 public enum MunitionShape : byte
 {
     MunitionShapeUnknown = 0, MunitionShapeGrenade, MunitionShapeBomb, MunitionShapeShell, MunitionShapeRocket, MunitionShapeMissile, MunitionShapeBullet,
-    MunitionShapeAxe, MunitionShapeSpear, MunitionShapeStar, MunitionShapeArrow,
+    MunitionShapeAxe, MunitionShapeSpear, MunitionShapeStar, MunitionShapeArrow, MunitionShapeBag,
 }
 
 /// <summary>What left a ground heat mark; Unknown = no mark or a kind this contract does not name.</summary>
@@ -242,7 +242,7 @@ public enum ImpactKind : byte { ImpactKindUnknown = 0, ImpactKindEntered, Impact
 public enum UseVerb : byte
 {
     UseVerbNone = 0, UseVerbOpenDoor, UseVerbCloseDoor, UseVerbLockDoor, UseVerbUnlockDoor, UseVerbBreachDoor, UseVerbDrag, UseVerbCarry, UseVerbPutDown,
-    UseVerbDrive, UseVerbPilot, UseVerbBoard, UseVerbMan, UseVerbGetOut, UseVerbTake, UseVerbPickUpRound, UseVerbDrop, UseVerbTakeBag,
+    UseVerbDrive, UseVerbPilot, UseVerbBoard, UseVerbMan, UseVerbGetOut, UseVerbTake, UseVerbPickUpRound, UseVerbDrop, UseVerbTakeBag, UseVerbPullOut,
 }
 
 /// <summary>The part of a body a hit landed on (a man's, and from T-099 a vehicle's, weapon system's or aircraft's); Unknown = not stated or a part this contract does not name.</summary>
@@ -364,11 +364,18 @@ public enum BuildingOpeningKind : byte { BuildingOpeningKindUnknown = 0, Buildin
 /// <summary>What a <see cref="BuildingWalkable"/> is (DD-044): a storey's floor slab, or a stair / ramp. Appendable.</summary>
 public enum BuildingWalkableKind : byte { BuildingWalkableKindUnknown = 0, BuildingWalkableKindSlab, BuildingWalkableKindRamp }
 
-/// <summary>What a man is crossing (DD-045): the producer's <c>TraversalKind</c>. Walk = no crossing. Climb = over a trench's lip, Ladder = up or down a ladder; the others are appendable and not sent for a man today. Appendable.</summary>
+/// <summary>What a man is crossing (DD-045): the producer's <c>TraversalKind</c>. Walk = no crossing. Climb = over a trench's lip, Ladder = up or down a ladder, EnterVehicle / ExitVehicle = through a vehicle's door (DD-053); the others are appendable and not sent for a man today. Appendable.</summary>
 public enum TraversalKind : byte
 {
     TraversalKindWalk = 0, TraversalKindJump, TraversalKindClimb, TraversalKindDoor, TraversalKindFly, TraversalKindLadder, TraversalKindVault, TraversalKindLift, TraversalKindOverSide,
+    /// <summary>DD-053: in through a vehicle's door, from the door point on the ground to the seat.</summary>
+    TraversalKindEnterVehicle,
+    /// <summary>DD-053: out through the door, from the seat to the door point.</summary>
+    TraversalKindExitVehicle,
 }
+
+/// <summary>The vehicle's own side of the door a man gets in or out by (DD-053).</summary>
+public enum VehicleSide : byte { VehicleSideNone = 0, VehicleSideLeft, VehicleSideRight }
 
 /// <summary>What a blow is struck with (DD-052), the producer's kinds. Appendable.</summary>
 public enum MeleeWeapon : byte { MeleeWeaponFist = 0, MeleeWeaponBaton, MeleeWeaponKnife, MeleeWeaponBite }

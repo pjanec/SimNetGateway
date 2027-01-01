@@ -237,6 +237,10 @@ public partial struct PersonState
     public double StunnedUntil;
     /// <summary>He is irritated (tear gas, pepper spray) while the simulation time is before this; 0 = not irritated. Appended (T-119).</summary>
     public double IrritatedUntil;
+    /// <summary>The id of the vehicle's opening (the type's openings list) he crosses through while <see cref="LinkKind"/> is EnterVehicle / ExitVehicle; 255 = none. Appended (T-123).</summary>
+    public byte LinkOpeningId;
+    /// <summary>The vehicle's side of that door. Appended (T-123).</summary>
+    public VehicleSide LinkSide;
 }
 
 /// <summary>
@@ -411,6 +415,10 @@ public partial struct VehicleLook
     public bool EmergencyBeacon;
     /// <summary>DD-051: its siren sounds. Appended (T-117).</summary>
     public bool Siren;
+    /// <summary>The searchlight's azimuth in the vehicle's frame, radians, + to the left, as the simulation stores it; meaningful while the Searchlight light group's bit is set in <see cref="LightMask"/>. Appended (T-123).</summary>
+    public float SearchAz;
+    /// <summary>The searchlight's elevation in the vehicle's frame, radians, + up. Appended (T-123).</summary>
+    public float SearchEl;
 }
 
 /// <summary>

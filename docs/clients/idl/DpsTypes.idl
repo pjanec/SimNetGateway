@@ -364,7 +364,8 @@ module SimNetGateway {
                 MunitionShapeAxe,
                 MunitionShapeSpear,
                 MunitionShapeStar,
-                MunitionShapeArrow
+                MunitionShapeArrow,
+                MunitionShapeBag
             };
 
             @bit_bound(8)
@@ -634,7 +635,8 @@ module SimNetGateway {
                 UseVerbTake,
                 UseVerbPickUpRound,
                 UseVerbDrop,
-                UseVerbTakeBag
+                UseVerbTakeBag,
+                UseVerbPullOut
             };
 
             @bit_bound(8)
@@ -939,7 +941,16 @@ module SimNetGateway {
                 TraversalKindLadder,
                 TraversalKindVault,
                 TraversalKindLift,
-                TraversalKindOverSide
+                TraversalKindOverSide,
+                TraversalKindEnterVehicle,
+                TraversalKindExitVehicle
+            };
+
+            @bit_bound(8)
+            enum VehicleSide {
+                VehicleSideNone,
+                VehicleSideLeft,
+                VehicleSideRight
             };
 
             @bit_bound(8)

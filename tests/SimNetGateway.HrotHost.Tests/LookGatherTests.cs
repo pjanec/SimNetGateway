@@ -383,6 +383,49 @@ public class LookGatherTests
         Assert.True(seen.Count == 8 && sends > 200 && quiet > 100, $"values {seen.Count}, sends {sends}, quiet {quiet}");
     }
 
+    /// <summary>DD-053: the searchlight's aim is HROT's, as HROT stores it; a change of it alone is sent, an unchanged look is not.</summary>
+    [Fact]
+    public void The_searchlight_aim_follows_HROTs_and_a_change_of_it_alone_is_sent()
+    {
+        using var h = new Stage();
+        var heli = h.AddHrotEntity(2001, new Vector3(0, 0, 0), tkb: TankType);
+        h.World.AddComponent(heli, new VehicleLights { OnMask = 0b1, Discipline = LightDiscipline.Normal });
+        var first = Assert.Single(h.Gather(0.0).Of<HrotVehicleLook>());
+        Assert.Equal((0f, 0f), (first.SearchAz, first.SearchEl));
+
+        var rng = new Random(53);
+        float az = 0f, el = 0f;
+        var sent = (Az: 0f, El: 0f);
+        int sends = 0, quiet = 0, azAlone = 0, elAlone = 0;
+        for (int step = 1; step <= 600; step++)
+        {
+            int what = rng.Next(4);
+            az = what == 0 ? (float)(rng.NextDouble() * 6 - 3) : az;
+            el = what == 1 ? (float)(rng.NextDouble() * 2 - 1) : el;
+            h.World.SetComponent(heli, new VehicleLights { OnMask = 0b1, Discipline = LightDiscipline.Normal, SearchAz = az, SearchEl = el });
+            var looks = h.Gather(step).Of<HrotVehicleLook>();
+            if ((az, el) == sent)
+            {
+                Assert.Empty(looks);
+                quiet++;
+                continue;
+            }
+
+            var look = Assert.Single(looks);
+            Assert.Equal((az, el, 0b1u), (look.SearchAz, look.SearchEl, look.Lights));
+            azAlone += el == sent.El ? 1 : 0;
+            elAlone += az == sent.Az ? 1 : 0;
+            sent = (az, el);
+            sends++;
+        }
+
+        Assert.True(sends > 200 && quiet > 200 && azAlone > 80 && elAlone > 80, $"sends {sends}, quiet {quiet}, az {azAlone}, el {elAlone}");
+
+        h.World.RemoveComponent<VehicleLights>(heli);
+        var none = Assert.Single(h.Gather(700.0).Of<HrotVehicleLook>());
+        Assert.Equal((0f, 0f), (none.SearchAz, none.SearchEl));
+    }
+
     [Fact]
     public void Removed_entity_forgets_its_look()
     {
@@ -431,6 +474,6 @@ public class LookGatherTests
             Enum.GetNames<Fdp.Toolkit.Tkb.Domain.WeaponCategory>());
         Assert.Equal(["NoMark", "VehicleStand", "BurnedArea", "BodyImprint"], Enum.GetNames<Fdp.Toolkit.Terrain.HeatMarkKind>());
         Assert.Equal(["NoHotEnd", "Front", "Rear"], Enum.GetNames<Fdp.Toolkit.Terrain.HeatMarkEnd>());
-        Assert.Equal(["Grenade", "Bomb", "Shell", "Rocket", "Missile", "Bullet", "Axe", "Spear", "Star", "Arrow"], Enum.GetNames<Fdp.Toolkit.Tkb.Domain.MunitionShape>());
+        Assert.Equal(["Grenade", "Bomb", "Shell", "Rocket", "Missile", "Bullet", "Axe", "Spear", "Star", "Arrow", "Bag"], Enum.GetNames<Fdp.Toolkit.Tkb.Domain.MunitionShape>());
     }
 }

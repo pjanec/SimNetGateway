@@ -9,6 +9,21 @@ namespace SimNetGateway.HrotHost.Tests;
 /// </summary>
 public class PivotEnumTests
 {
+    /// <summary>DD-053 (R-191): an undeclared value makes CycloneDDS drop the whole PersonState, so every HROT crossing kind must be in the contract's enum, by name and number.</summary>
+    [Fact]
+    public void Every_HROT_traversal_kind_is_declared_on_the_wire_by_name_and_number()
+    {
+        var wire = Enum.GetValues<SimNetGateway.Protocol.DdsPlayer.TraversalKind>().ToDictionary(k => k.ToString(), k => (int)k);
+        foreach (var kind in Enum.GetValues<Fdp.Toolkit.Navigation.TraversalKind>())
+        {
+            string name = "TraversalKind" + kind;
+            Assert.True(wire.TryGetValue(name, out int number), $"the DPS TraversalKind lacks HROT's {kind} ({(int)kind})");
+            Assert.Equal((int)kind, number);
+        }
+
+        Assert.Equal(Enum.GetValues<SimNetGateway.Protocol.DdsPlayer.VehicleSide>().Select(v => ((int)v, v.ToString())), Enum.GetValues<HrotVehicleSide>().Select(v => ((int)v, "VehicleSide" + v)));
+    }
+
     private static readonly (Type Hrot, Type Pivot)[] Pairs =
     [
         (typeof(Fdp.Toolkit.Tkb.Domain.WeaponCategory), typeof(HrotWeaponCategory)),

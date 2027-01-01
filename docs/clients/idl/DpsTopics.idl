@@ -171,6 +171,8 @@ module SimNetGateway {
                 double KnockedDownUntil;
                 double StunnedUntil;
                 double IrritatedUntil;
+                octet LinkOpeningId;
+                SimNetGateway::Protocol::DdsPlayer::VehicleSide LinkSide;
             };
 
             @topic
@@ -273,6 +275,8 @@ module SimNetGateway {
                 boolean CargoTouchedDown;
                 boolean EmergencyBeacon;
                 boolean Siren;
+                float SearchAz;
+                float SearchEl;
             };
 
             @topic

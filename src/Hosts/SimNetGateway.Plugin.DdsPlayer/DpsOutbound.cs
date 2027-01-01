@@ -356,6 +356,8 @@ public sealed class DpsOutbound : IGatewayModule
             LinkTo = V3d(d.LinkTo),
             LinkStart = d.LinkStart,
             LinkDuration = d.LinkDuration,
+            LinkOpeningId = d.LinkOpeningId,   // DD-053
+            LinkSide = (D.VehicleSide)(byte)d.LinkSide,
             Swimming = d.Swimming,
             AboardVehicleId = d.AboardVehicle,   // DD-046
             AboardLocal = V3d(d.AboardLocal),
@@ -395,6 +397,7 @@ public sealed class DpsOutbound : IGatewayModule
             || p.HeldLook != o.HeldLook || p.SlungLook != o.SlungLook || p.HeldMarking != o.HeldMarking
             || p.LinkKind != o.LinkKind || p.LinkFrom.X != o.LinkFrom.X || p.LinkFrom.Y != o.LinkFrom.Y || p.LinkFrom.Z != o.LinkFrom.Z   // DD-045: never the start (it drifts by float rounding)
             || p.LinkTo.X != o.LinkTo.X || p.LinkTo.Y != o.LinkTo.Y || p.LinkTo.Z != o.LinkTo.Z || p.LinkDuration != o.LinkDuration || p.Swimming != o.Swimming
+            || p.LinkOpeningId != o.LinkOpeningId || p.LinkSide != o.LinkSide   // DD-053
             || p.AboardVehicleId != o.AboardVehicleId || p.AboardLocal.X != o.AboardLocal.X || p.AboardLocal.Y != o.AboardLocal.Y || p.AboardLocal.Z != o.AboardLocal.Z || p.AboardYaw != o.AboardYaw   // DD-046
             || p.DescentKind != o.DescentKind || p.DescentPhase != o.DescentPhase || p.Canopy != o.Canopy || p.DescentPhaseStart != o.DescentPhaseStart || p.DescentAnchorId != o.DescentAnchorId
             || p.DescentAnchorIndex != o.DescentAnchorIndex || p.CanopyOpenSeconds != o.CanopyOpenSeconds   // DD-047
@@ -512,6 +515,8 @@ public sealed class DpsOutbound : IGatewayModule
             CargoTouchedDown = m.CargoTouchedDown,
             EmergencyBeacon = m.EmergencyBeacon,   // DD-051
             Siren = m.Siren,
+            SearchAz = float.IsFinite(m.SearchAz) ? m.SearchAz : 0f,   // DD-053: as HROT stores them
+            SearchEl = float.IsFinite(m.SearchEl) ? m.SearchEl : 0f,
             RopeAnchors = m.RopeAnchors is null ? [] : [.. m.RopeAnchors.Take(8).Select(a => new D.Vec3f { X = (float)a.X, Y = (float)a.Y, Z = (float)a.Z })],
         };
         _ports.VehicleLook.Send(new DpsItem<D.VehicleLook>(look));

@@ -615,4 +615,92 @@ public class PersonDetailGatherTests
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         Assert.True(allocated == 0L, $"a steady affected gather allocated {allocated} B");
     }
+
+    /// <summary>
+    /// DD-053: seeded crossings (every HROT kind, doors none or any id, sides left / right / none, the crossing removed): after every gather the door is HROT's <c>OpeningIdPlus1 - 1</c> (255 = none), the side follows HROT's sign,
+    /// both are reset when the crossing ends, and a sample goes out only when something changed, the door or the side alone included.
+    /// </summary>
+    [Fact]
+    public void The_door_and_side_follow_HROTs_crossing_and_a_change_of_either_alone_is_sent()
+    {
+        using var h = Live();
+        h.World.RegisterComponent<LinkTraversal>();
+        var man = Soldier(h, 2001);
+        Gather(h, 1.0);
+
+        var kinds = Enum.GetValues<TraversalKind>();
+        var rng = new Random(123);
+        var link = default(LinkTraversal);
+        bool has = false;
+        var client = (Kind: HrotTraversalKind.Walk, Door: (byte)255, Side: HrotVehicleSide.None, To: HrotVec3.Zero);
+        int sends = 0, doorAlone = 0, sideAlone = 0, ends = 0, quiet = 0;
+        var seen = new HashSet<TraversalKind>();
+        for (int step = 0; step < 2000; step++)
+        {
+            switch (rng.Next(6))
+            {
+                case 0:
+                    has = false;
+                    break;
+                case 1:
+                    has = true;
+                    link = new LinkTraversal { Kind = kinds[rng.Next(kinds.Length)], From = new Vector3(1, 0, 0), To = new Vector3(rng.Next(2, 5), 0, 0), Duration = 2f, OpeningIdPlus1 = (byte)rng.Next(0, 6), Side = (sbyte)(rng.Next(3) - 1) };
+                    break;
+                case 2:
+                    link.OpeningIdPlus1 = rng.Next(4) == 0 ? (byte)255 : (byte)rng.Next(0, 4);
+                    break;
+                case 3:
+                    link.Side = (sbyte)(rng.Next(3) - 1);
+                    break;
+                default:
+                    link.Elapsed = (float)rng.NextDouble();   // the crossing going on: no change
+                    break;
+            }
+
+            if (has)
+            {
+                if (h.World.HasComponent<LinkTraversal>(man))
+                {
+                    h.World.SetComponent(man, link);
+                }
+                else
+                {
+                    h.World.AddComponent(man, link);
+                }
+            }
+            else if (h.World.HasComponent<LinkTraversal>(man))
+            {
+                h.World.RemoveComponent<LinkTraversal>(man);
+            }
+
+            bool crossing = has && link.Kind != TraversalKind.Walk;
+            if (crossing)
+            {
+                seen.Add(link.Kind);
+            }
+
+            var expected = crossing
+                ? (Kind: (HrotTraversalKind)(byte)link.Kind, Door: link.OpeningIdPlus1 == 0 ? (byte)255 : (byte)(link.OpeningIdPlus1 - 1), Side: link.Side > 0 ? HrotVehicleSide.Left : link.Side < 0 ? HrotVehicleSide.Right : HrotVehicleSide.None,
+                    To: new HrotVec3(link.To.X, link.To.Y, link.To.Z))
+                : (Kind: HrotTraversalKind.Walk, Door: (byte)255, Side: HrotVehicleSide.None, To: HrotVec3.Zero);
+            var sent = Gather(h, 2.0 + step * 0.05);
+            if (expected == client)
+            {
+                Assert.Empty(sent);
+                quiet++;
+                continue;
+            }
+
+            var d = Single(sent, 2001);
+            Assert.Equal(expected, (d.LinkKind, d.LinkOpeningId, d.LinkSide, d.LinkTo));
+            sends++;
+            doorAlone += expected.Door != client.Door && (expected.Kind, expected.Side, expected.To) == (client.Kind, client.Side, client.To) ? 1 : 0;
+            sideAlone += expected.Side != client.Side && (expected.Kind, expected.Door, expected.To) == (client.Kind, client.Door, client.To) ? 1 : 0;
+            ends += expected.Kind == HrotTraversalKind.Walk ? 1 : 0;
+            client = expected;
+        }
+
+        Assert.True(seen.Count == kinds.Length - 1 && sends > 500 && doorAlone > 100 && sideAlone > 100 && ends > 100 && quiet > 500,
+            $"kinds {seen.Count}, sends {sends}, door alone {doorAlone}, side alone {sideAlone}, ends {ends}, quiet {quiet}");
+    }
 }

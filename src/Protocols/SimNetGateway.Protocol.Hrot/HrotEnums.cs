@@ -130,7 +130,7 @@ public enum HrotWeaponCategory : byte
 /// <summary>Mirrors the DPS <c>MunitionShape</c> (T-080).</summary>
 public enum HrotMunitionShape : byte
 {
-    Unknown = 0, Grenade, Bomb, Shell, Rocket, Missile, Bullet, Axe, Spear, Star, Arrow,
+    Unknown = 0, Grenade, Bomb, Shell, Rocket, Missile, Bullet, Axe, Spear, Star, Arrow, Bag,
 }
 
 /// <summary>Mirrors the DPS <c>SeatPose</c> (T-080).</summary>
@@ -196,7 +196,7 @@ public enum HrotEffectKind : byte
 /// <summary>Mirrors the DPS <c>UseVerb</c> (T-080).</summary>
 public enum HrotUseVerb : byte
 {
-    None = 0, OpenDoor, CloseDoor, LockDoor, UnlockDoor, BreachDoor, Drag, Carry, PutDown, Drive, Pilot, Board, Man, GetOut, Take, PickUpRound, Drop, TakeBag,
+    None = 0, OpenDoor, CloseDoor, LockDoor, UnlockDoor, BreachDoor, Drag, Carry, PutDown, Drive, Pilot, Board, Man, GetOut, Take, PickUpRound, Drop, TakeBag, PullOut,
 }
 
 /// <summary>Mirrors the DPS <c>FireMode</c> (T-080).</summary>

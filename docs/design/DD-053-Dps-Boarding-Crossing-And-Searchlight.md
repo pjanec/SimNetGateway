@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved (R-192), building (T-123) |
+| **Status** | approved (R-192), built (T-123) |
 | **Tasks** | T-123 |
 | **Rulings honoured** | R-133 (append-only), R-157 (HROT's facts passed through), R-178 (DD-045: a crossing on `PersonState`), R-191 (every party recompiles against the same IDL) |
 | **Related** | HROT `docs/designs/vehicle-appearance/DESIGN_Vehicle_Appearance_State.md` §6h (CE-13409: boarding through a door, `BoardingStyle`), §4 / §6b (lights, brake lights derived by each renderer) · HROT CE-13411 (the searchlight) · Unreal notes `docs/clients/NOTE-2027-01-01-Unreal-Boarding-Crossing.md` (current), `NOTE-2026-12-31-Unreal-Boarding-Door-And-Searchlight.md` (its searchlight ask stands), `NOTE-2026-12-31-Unreal-Embark-Side.md` (superseded) · DD-045 (the crossing fields), DD-051 P-4 (the effective openings on `TkbType`) |
@@ -110,4 +110,12 @@ sequenceDiagram
 
 ## 8. As-built notes
 
-*(empty until built)*
+Built in T-123. The four diagrams hold, with these deviations:
+
+| design said | as built, and why |
+|---|---|
+| **D-3: `SearchAz` / `SearchEl` in degrees, as HROT stores them** | **radians.** HROT stores radians (`VehicleLights.cs:39`, `Searchlights.cs:31`: `atan2`), so "degrees" and "as HROT stores them" could not both hold; the values are passed through (R-157), as every other angle of the contract is in radians. The guide says radians, azimuth + left, elevation + up. Unreal's note assumed degrees: tell it |
+| D-2: `VehicleSide` values `SideNone`, `SideLeft`, `SideRight` | `VehicleSideNone`, `VehicleSideLeft`, `VehicleSideRight`: the contract's rule that every enumerator carries its enum's name (IDL scope) is a rail |
+| (HROT merge) | HROT also appended `UseVerbKind.PullOut` and `MunitionShape.Bag`: appended to the contract (R-133) |
+
+Rails: `TraversalKind` is pinned HROT to DPS by name and number (`PivotEnumTests`, the only guard since R-191); a seeded crossing test (every kind, doors, sides, removal); the searchlight's seeded change rail; `Style` by name in the effective-openings rail; the brake bit is the existing `LookGatherTests.Brake_lights_follow_deceleration` (`0b111` on a T-72: Head, Tail, Brake).

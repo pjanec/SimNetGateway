@@ -160,6 +160,7 @@ public class TypeAnimalBankTests
         for (int i = 0; i < openings.Length; i++)
         {
             Assert.True(JsonNode.DeepEquals(JsonNode.Parse(Fdp.Toolkit.Diagnostics.EventSerializationHelper.SerializeToJson(openings[i])), json![i]), $"{t.Name} opening {openings[i].Id}");
+            Assert.Equal(openings[i].Style.ToString(), (string)json[i]!["Style"]!);   // DD-053: the boarding style, by name
         }
     }
 
@@ -178,6 +179,9 @@ public class TypeAnimalBankTests
         Assert.Null(tank.GetDescriptor<VehicleOpeningsDto>());
         Assert.Equal(4, EntriesOf(tank, nameof(VehicleLightsDto), "Lights")!.Count);
         Assert.Equal(3, EntriesOf(tank, nameof(VehicleOpeningsDto), "Openings")!.Count);
+
+        // DD-053 P-4: some type with doors states a boarding style other than the default, so the name above is not vacuous
+        Assert.Contains(tkb.GetAll(), t => VehicleOpeningsCatalog.Of(t).Any(o => o.Kind == OpeningKind.Door && o.Style != BoardingStyle.Sit));
 
         int classOnly = 0, merged = 0, none = 0;
         foreach (var t in tkb.GetAll())

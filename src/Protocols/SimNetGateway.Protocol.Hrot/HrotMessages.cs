@@ -450,6 +450,18 @@ public enum HrotTraversalKind : byte
     Lift,
     /// <summary>DD-045 section 10: over a boat's side into the water (crouched).</summary>
     OverSide,
+    /// <summary>DD-053: in through a vehicle's door, from the door point on the ground to the seat.</summary>
+    EnterVehicle,
+    /// <summary>DD-053: out through the door, from the seat to the door point.</summary>
+    ExitVehicle,
+}
+
+/// <summary>DD-053: the vehicle's own side of the door a man crosses through (HROT's sign: 1 left, -1 right). Mirrors the contract's <c>VehicleSide</c>.</summary>
+public enum HrotVehicleSide : byte
+{
+    None = 0,
+    Left,
+    Right,
 }
 
 /// <summary>
@@ -477,8 +489,12 @@ public readonly record struct HrotPersonDetail(
     HrotHeldMarking HeldMarking = HrotHeldMarking.None, HrotTraversalKind LinkKind = HrotTraversalKind.Walk, HrotVec3 LinkFrom = default, HrotVec3 LinkTo = default,
     double LinkStart = 0.0, float LinkDuration = 0f, bool Swimming = false, int AboardVehicle = 0, HrotVec3 AboardLocal = default, float AboardYaw = 0f,
     HrotDescentKind DescentKind = HrotDescentKind.None, HrotDescentPhase DescentPhase = HrotDescentPhase.Exit, HrotCanopyKind Canopy = HrotCanopyKind.NoCanopy, double DescentPhaseStart = 0.0, int DescentAnchor = 0, byte DescentAnchorIndex = 0,
-    float CanopyOpenSeconds = 0f, double KnockedDownUntil = 0.0, double StunnedUntil = 0.0, double IrritatedUntil = 0.0) : IHrotToGatewayMessage
+    float CanopyOpenSeconds = 0f, double KnockedDownUntil = 0.0, double StunnedUntil = 0.0, double IrritatedUntil = 0.0,
+    byte LinkOpeningId = HrotPersonDetail.NoOpening, HrotVehicleSide LinkSide = HrotVehicleSide.None) : IHrotToGatewayMessage
 {
+    /// <summary><see cref="LinkOpeningId"/> of a person who is not crossing through a door (DD-053).</summary>
+    public const byte NoOpening = 255;
+
     /// <summary><see cref="SeatIndex"/> of a person who is not in a vehicle seat.</summary>
     public const byte NoSeat = 255;
 }
@@ -528,7 +544,7 @@ public readonly record struct HrotVehicleLook(
     bool Airborne = false, HrotBridgeLayer BridgeLayer = HrotBridgeLayer.NoSpan, string Layout = "", bool RopesOut = false, float RopeLength = 0f, IReadOnlyList<HrotVec3>? RopeAnchors = null,
     bool DisplaySmokeOn = false, uint DisplaySmokeRgba = 0u, double DisplaySmokeSince = 0.0,
     HrotDescentKind DescentKind = HrotDescentKind.None, HrotDescentPhase DescentPhase = HrotDescentPhase.Exit, double DescentPhaseStart = 0.0, float CanopyOpenSeconds = 0f,
-    bool CargoRigged = false, byte CargoFailedCanopies = 0, float CargoDeRig01 = 0f, bool CargoTouchedDown = false, bool EmergencyBeacon = false, bool Siren = false) : IHrotToGatewayMessage;
+    bool CargoRigged = false, byte CargoFailedCanopies = 0, float CargoDeRig01 = 0f, bool CargoTouchedDown = false, bool EmergencyBeacon = false, bool Siren = false, float SearchAz = 0f, float SearchEl = 0f) : IHrotToGatewayMessage;
 
 /// <summary>One opening's timed motion (DD-020 3.2): it moves at a constant rate to <paramref name="Target"/> (1 open, 0 closed) from the other end, starting at sim time <paramref name="ChangedAt"/> and taking <paramref name="Seconds"/> for the whole way (0 = instant).</summary>
 public readonly record struct HrotOpeningMotion(byte Opening, float Target, double ChangedAt, float Seconds);

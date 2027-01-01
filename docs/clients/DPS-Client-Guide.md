@@ -424,7 +424,7 @@ HROT lets a man cross a trench's lip or climb a ladder over TIME (a `LinkTravers
 
 | Field | Meaning |
 | --- | --- |
-| `LinkKind` | `TraversalKindWalk` = no crossing (zeros below). `TraversalKindClimb` = over a trench's lip (up out of it or down into it). `TraversalKindLadder` = up or down a ladder. `TraversalKindOverSide` = over a boat's side into the water (crouched, about 1.5 s down; `LinkFrom` at the rail, `LinkTo` in the water): a low vault over the gunwale, then the swim below. The enum also names Jump, Door, Fly, Vault, Lift (HROT's list); the gateway sends only Climb and Ladder for a man today - **treat any other kind as "do not animate a crossing"**, never guess a clip |
+| `LinkKind` | `TraversalKindWalk` = no crossing (zeros below). `TraversalKindClimb` = over a trench's lip (up out of it or down into it). `TraversalKindLadder` = up or down a ladder. `TraversalKindOverSide` = over a boat's side into the water (crouched, about 1.5 s down; `LinkFrom` at the rail, `LinkTo` in the water): a low vault over the gunwale, then the swim below. `TraversalKindEnterVehicle` / `TraversalKindExitVehicle` = in or out through a vehicle's door (below). The enum also names Jump, Door, Fly, Vault, Lift (HROT's list); for a man today the gateway sends Climb, Ladder, OverSide, EnterVehicle and ExitVehicle - **treat any other kind as "do not animate a crossing"**, never guess a clip. |
 | `LinkFrom`, `LinkTo` | where his feet start and end, in the simulation frame (X east, Y north, Z up). **A climb:** the near and the far side of the lip. **A ladder:** its two STAND POINTS - the lower one 0.6 m out from the wall on the lower floor, the higher one 0.6 m in over the roof edge or on the floor reached; going DOWN the ladder `LinkFrom` is the higher one |
 | `LinkStart` | simulation time the crossing began (HROT's now minus its elapsed seconds). Between two samples it may differ by float rounding - **take the first one you receive for a crossing** and do not treat a change of it as a new crossing |
 | `LinkDuration` | its length in seconds, from HROT's profile: **a climb out 2.5 s, a climb in 1.0 s; a ladder 1 s to mount + the rise at 0.5 m/s + 1 s to dismount** |
@@ -480,6 +480,28 @@ wave = sum * shoal
 **Prove your port.** [wave-vectors-v1.json](wave-vectors-v1.json) holds, for model `hrot-waves/1`, six sea states (calm, slight, moderate, rough with a stated period, a 350-degree sea, a lake ripple), eight depths (0, 0.5, 1, 2, 3, 5, 20, 200 m), four points and six times: the sea state as the weather states it (`WaveHeightM`, `WavePeriodS`, `WaveFromDeg`), the period HROT resolved, and the number HROT's own function gives (`WaveM`, metres about the still level). **Your port must reproduce every `WaveM` within `ToleranceM` (0.0005 m)**; the gateway's own reference port, written from the formula above and the file's data alone, does. The file is regenerated with the model version; when a vector differs after an update of the gateway, the model changed.
 
 Scenarios to watch it with (HROT `scenarios/demos/traversal/`): `lt-trench-climb-out`, `lt-trench-jump-in` (trench edge), `lt-ladder-roof` (the `ladder-house` template's ladder), `lt-placed-ladder` and `lt-ladder-removed` (a placed ladder, then its wall or ladder gone), `lt-tower-lookout`, `lt-tunnel-shaft-exit`.
+
+### Getting in and out of a vehicle: crossings 9 and 10, the door, the side (DD-053, T-123)
+
+Boarding through a door is a crossing like the others: the same `LinkStart`, `LinkDuration`, start-on-change rule and end (`LinkKind` back to `Walk`).
+
+| `LinkKind` | `LinkFrom` | `LinkTo` |
+|---|---|---|
+| `TraversalKindEnterVehicle` (9) | the door point on the ground | the seat (its height: the seated hips) |
+| `TraversalKindExitVehicle` (10) | the seat | the door point on the ground |
+
+| Field | Meaning |
+|---|---|
+| `LinkOpeningId` | the `Id` of the opening in the type's openings list (`TkbType.Json`, `VehicleOpeningsDto`) he goes through; **255 = none** (also whenever he is not crossing) |
+| `LinkSide` | the vehicle's side of that door: `VehicleSideNone`, `VehicleSideLeft`, `VehicleSideRight`. Play the clip at that door and mirror it for the other side |
+
+- The door's leaf is `VehicleLook.Openings[]` (same id). The **boarding style** of the door (`Sit`, `StepUp`, `Climb`) is the opening's `Style`, by name, in `TkbType.Json`.
+- A crossing with no door or side: assume nothing and keep the clips off.
+
+### Searchlight and brake lights
+
+- `VehicleLook.SearchAz` / `SearchEl`: the searchlight's aim in the vehicle's frame, **radians** (as the simulation stores them), azimuth + to the **left**, elevation + **up**; 0 with no lights. Meaningful while the type's `Searchlight` light group's bit is set in `LightMask` (the bit is the group's place in the list, see [Living city](#living-city-gestures-and-emergency-lights-dd-051-t-117)).
+- Brake lights need nothing from you: the `Brake` group's bit is already in `LightMask` while the vehicle brakes (the gateway runs the simulation's own brake-light rule).
 
 ## Moving buildings: vehicles with insides (DD-046, T-110)
 
