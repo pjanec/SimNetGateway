@@ -119,3 +119,19 @@ Built in T-123. The four diagrams hold, with these deviations:
 | (HROT merge) | HROT also appended `UseVerbKind.PullOut` and `MunitionShape.Bag`: appended to the contract (R-133) |
 
 Rails: `TraversalKind` is pinned HROT to DPS by name and number (`PivotEnumTests`, the only guard since R-191); a seeded crossing test (every kind, doors, sides, removal); the searchlight's seeded change rail; `Style` by name in the effective-openings rail; the brake bit is the existing `LookGatherTests.Brake_lights_follow_deceleration` (`0b111` on a T-72: Head, Tail, Brake).
+
+## 9. Addendum `2027-01-01` — which vehicle the crossing is through (`LinkVehicleId`; Unreal `NOTE-2027-01-01-Unreal-Boarding-Which-Vehicle.md`)
+
+| measured | |
+|---|---|
+| HROT `LinkTraversal.Vehicle` (`Fdp.Core.Entity`, `LinkTraversal.cs:40`, CE-13409) | ⭐ **already exists** — the vehicle whose door it is, set where the crossing begins, for both 9 and 10 |
+| ⛔ `SeatVehicleId` | gone for the whole EXIT crossing: `Embarkation.Leave` runs at its start (HROT `EmbarkedStateSystem.cs:95-99`) |
+| ⚠ on HROT's network | `Vehicle` is "not on the wire" ⇒ a **replica** has it default; HROT CE-13433 (drone, BUILDING) carries it in `EntityLinkTraversal` and fills the replica's `LinkTraversal.Vehicle` |
+
+| # | decision | rejected (one line) |
+|---|---|---|
+| D-5 | **`PersonState` appends `int LinkVehicleId`** (the vehicle's network id, `NetworkIdOf(world, link.Vehicle)` — the rule `SeatVehicleId` / the carry partner already use; **0 = none**), set while `LinkKind` is a crossing with a vehicle, reset with the crossing, in both change checks. ⭐ **Read from HROT's `LinkTraversal.Vehicle` now** ⇒ correct at once where the gateway's node owns the man (the editor, a single node); on a replica it is 0 until CE-13433 lands, then correct with **no second gateway change** (one source both ways) | waiting for CE-13433 to build it — the field already exists locally; a gateway-side guess (the nearest vehicle, the last seat) — the client assuming under another name |
+
+| # | proposal |
+|---|---|
+| **P-5** | append `PersonState.LinkVehicleId` from `LinkTraversal.Vehicle` (D-5); the guide's crossing table gets the row; a note in `docs/clients/` names the commit |
