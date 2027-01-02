@@ -157,3 +157,23 @@ mutations: drop either from the change check; send a passed time.
 
 **As built (T-119).** §10's path twice: `PersonDetailGather` reads the three times of `EffectState` together and passes each through one `> now` rule; `HrotPersonDetail`, `DpsOutbound` (mapping and change check) and `PersonState` append `StunnedUntil` then `IrritatedUntil`. Each expiry sends one 0 sample, as §10. A rail drives HROT's own `AreaEffectSystem` and `HealthApplicationSystem` with a lethal burst: the sent `StunnedUntil` is `KnockedDownUntil` + 2.6 s (`UnsteadySeconds`), and after the rise the man is still unsteady. The rifle hit-shock path (`DamageCalculationSystem`, the same 2.6 s for a shock of 5 s or more) is not driven by a gateway rail.
 
+
+## 12. Addendum — the talk: gestures 15..19 and the partner (T-126, 2027-01-02; Unreal `NOTE-2027-01-02-Unreal-Talking-Gestures-And-Partner.md`)
+
+| measured | |
+|---|---|
+| HROT `GestureKind` 15 `Talking` · 16 `Pointing` · 17 `Yelling` · 18 `Sitting` · 19 `SittingTalking` (CE-13405 / 13406; `Gestures.cs:45-53`) | pivot / DPS end at `Cuffed` 14 ⇒ ⛔ a talking man's `PersonState` is dropped by the IG now |
+| ⛔ **why no test caught it — twice (bag 5, cuffed 14, now these)** | the gesture and the held item are the two HROT enums the gateway **casts by number** (`PersonDetailGather.cs:178, :210`, `DpsOutbound.cs:322-326`) and they are **absent from the mirror list** (`PivotEnumTests.Pairs`) — every enum in that list fails the gateway's build when HROT appends; these two never could |
+| HROT `Partner.Other` (component 286, `Speech.cs:167`; `Entity.Null` = nobody) | not sent |
+
+| # | decision | rejected (one line) |
+|---|---|---|
+| D-12 | **append the five gestures** (pivot and DPS, HROT's numbers) | — |
+| D-13 | **put `GestureKind` and `HeldItem` in the mirror list** and map them **by name** like the other HROT enums (`PivotEnum`) — ⭐ not new machinery (R-191): it is the gateway's existing rule, which these two skipped. ⇒ an appended HROT value fails the gateway's build; a deployed gateway built from older sources sends 0 for it, as it already does for every other enum | a send-time guard with logging (the IG's ask 2) — R-191; a cast kept "because it is faster" — the by-name map is a table lookup built once |
+| D-14 | **`PersonState` appends `int PartnerId`** (the partner's network id, `NetworkIdOf(world, Partner.Other)`, 0 = nobody); changes only when the talk starts / ends, in both change checks. `Seeking` not sent (HROT's search state, nothing to draw) | the partner on a new topic — it is the man's state |
+
+| # | proposal |
+|---|---|
+| **P-6** | append gestures 15..19 (D-12) — urgent |
+| **P-7** | gesture and held item mapped by name and added to the mirror test (D-13) |
+| **P-8** | `PersonState.PartnerId` from `Partner.Other` (D-14) |
