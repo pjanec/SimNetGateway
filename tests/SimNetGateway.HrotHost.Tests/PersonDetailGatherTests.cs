@@ -1,3 +1,4 @@
+using Fdp.Toolkit.Civilians;
 using Fdp.Toolkit.Physics.Components;
 using Fdp.Toolkit.Terrain;
 using Fdp.Toolkit.Combat.Systems;
@@ -199,6 +200,97 @@ public class PersonDetailGatherTests
 
         var sent = Single(Gather(h, 1.0), 2001).Gesture;
         Assert.Equal((expected, number, number), (sent, (int)sent, (int)gesture));
+    }
+
+    /// <summary>DD-051 section 12: over seeded steps the gesture and held item are HROT's by name and number (an undeclared value is none), the partner is HROT's partner's network id or 0, a change of any alone is
+    /// sent and an unchanged man sends nothing.</summary>
+    [Fact]
+    public void Gesture_held_item_and_partner_follow_HROT_and_a_change_of_any_alone_is_sent()
+    {
+        using var h = Live();
+        h.World.RegisterComponent<Partner>();
+        var man = Soldier(h, 2001);
+        var first = h.AddHrotEntity(3001, new Vector3(2, 0, 0));
+        var second = h.AddHrotEntity(3002, new Vector3(3, 0, 0));
+        var dead = h.World.CreateEntity();
+        h.World.DestroyEntity(dead);
+        var unnamed = h.World.CreateEntity();
+        (Entity Other, int Id)[] partners = [(first, 3001), (second, 3002), (Entity.Null, 0), (default, 0), (dead, 0), (unnamed, 0)];
+        GestureKind[] gestures = [.. Enum.GetValues<GestureKind>(), (GestureKind)200];
+        HeldItemKind[] items = [.. Enum.GetValues<HeldItemKind>(), (HeldItemKind)200];
+        h.World.AddComponent(man, new Demeanour());
+        Gather(h, 1.0);
+
+        var rng = new Random(126);
+        GestureKind gesture = GestureKind.None;
+        HeldItemKind held = HeldItemKind.None;
+        int partnerId = 0;
+        bool hasPartner = false;
+        var client = (Gesture: 0, Held: 0, Partner: 0);
+        int sends = 0, quiet = 0, gestureAlone = 0, heldAlone = 0, partnerAlone = 0, withPartner = 0;
+        var seenGestures = new HashSet<HrotGesture>();
+        var seenItems = new HashSet<HrotHeldItem>();
+        for (int step = 0; step < 3000; step++)
+        {
+            switch (rng.Next(5))
+            {
+                case 0:
+                    gesture = gestures[rng.Next(gestures.Length)];
+                    h.World.SetComponent(man, new Demeanour { Kind = gesture });
+                    break;
+                case 1:
+                    held = items[rng.Next(items.Length)];
+                    h.World.SetComponent(man, new WeaponPosture { Kind = WeaponPostureKind.Ready, HeldItem = held });
+                    break;
+                case 2:
+                    var chosen = partners[rng.Next(partners.Length)];
+                    partnerId = chosen.Id;
+                    if (hasPartner) h.World.SetComponent(man, new Partner { Other = chosen.Other }); else h.World.AddComponent(man, new Partner { Other = chosen.Other });
+                    hasPartner = true;
+                    break;
+                case 3:
+                    if (rng.Next(4) == 0 && hasPartner) { h.World.RemoveComponent<Partner>(man); hasPartner = false; partnerId = 0; }
+                    break;
+            }
+
+            var expected = (Gesture: Enum.IsDefined(gesture) ? (int)gesture : 0, Held: Enum.IsDefined(held) ? (int)held : 0, Partner: partnerId);
+            var mine = Gather(h, 2.0 + step * 0.01).Where(d => d.Id == 2001).ToList();
+            if (mine.Count == 0)
+            {
+                Assert.Equal(expected, client);
+                quiet++;
+                continue;
+            }
+
+            var sent = Assert.Single(mine);
+            Assert.Equal(expected, ((int)sent.Gesture, (int)sent.HeldItem, sent.TalkPartnerId));
+            Assert.Equal(Enum.IsDefined(gesture) ? gesture.ToString() : "None", sent.Gesture.ToString());
+            Assert.Equal(Enum.IsDefined(held) ? held.ToString() : "None", sent.HeldItem.ToString());
+            seenGestures.Add(sent.Gesture);
+            seenItems.Add(sent.HeldItem);
+            gestureAlone += expected.Gesture != client.Gesture ? 1 : 0;
+            heldAlone += expected.Held != client.Held ? 1 : 0;
+            partnerAlone += expected.Partner != client.Partner ? 1 : 0;
+            withPartner += sent.TalkPartnerId != 0 ? 1 : 0;
+            client = expected;
+            sends++;
+        }
+
+        Assert.Equal((Enum.GetValues<HrotGesture>().Length, Enum.GetValues<HrotHeldItem>().Length), (seenGestures.Count, seenItems.Count));
+        Assert.True(sends > 300 && quiet > 500 && gestureAlone > 100 && heldAlone > 100 && partnerAlone > 100 && withPartner > 100,
+            $"sends {sends}, quiet {quiet}, gesture {gestureAlone}, held {heldAlone}, partner {partnerAlone}, with a partner {withPartner}");
+
+        // a talking man with a partner, unchanged: the gather allocates nothing
+        h.World.SetComponent(man, new Demeanour { Kind = GestureKind.Talking });
+        if (hasPartner) h.World.SetComponent(man, new Partner { Other = first }); else h.World.AddComponent(man, new Partner { Other = first });
+        var gather = new PersonDetailGather();
+        Assert.True(gather.TryGather(h.World, h.TestTkb, man, 2001, 100.0, out var talking));
+        Assert.Equal((HrotGesture.Talking, 3001), (talking.Gesture, talking.TalkPartnerId));
+        for (int i = 0; i < 20; i++) gather.TryGather(h.World, h.TestTkb, man, 2001, 101.0 + i, out _);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 200; i++) gather.TryGather(h.World, h.TestTkb, man, 2001, 140.0 + i, out _);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(allocated == 0L, $"a steady talking gather allocated {allocated} B");
     }
 
     private static unsafe void Channel(PackHarness h, Entity who, ushort action, NodeStatus status, uint instance, Entity target)

@@ -24,8 +24,33 @@ public class PivotEnumTests
         Assert.Equal(Enum.GetValues<SimNetGateway.Protocol.DdsPlayer.VehicleSide>().Select(v => ((int)v, v.ToString())), Enum.GetValues<HrotVehicleSide>().Select(v => ((int)v, "VehicleSide" + v)));
     }
 
+    /// <summary>DD-051 section 12: the gesture and the held item the same way - every HROT member is declared on DPS (and in the pivot) by name and number.</summary>
+    [Fact]
+    public void Every_HROT_gesture_and_held_item_is_declared_on_the_wire_by_name_and_number()
+    {
+        Declared<Fdp.Toolkit.Combat.GestureKind, HrotGesture, SimNetGateway.Protocol.DdsPlayer.Gesture>("Gesture");
+        Declared<Fdp.Toolkit.Combat.Components.HeldItemKind, HrotHeldItem, SimNetGateway.Protocol.DdsPlayer.HeldItem>("HeldItem");
+
+        static void Declared<THrot, TPivot, TWire>(string prefix)
+            where THrot : struct, Enum
+            where TPivot : struct, Enum
+            where TWire : struct, Enum
+        {
+            var wire = Enum.GetValues<TWire>().ToDictionary(v => v.ToString(), v => Convert.ToInt32(v));
+            var pivot = Enum.GetValues<TPivot>().ToDictionary(v => v.ToString(), v => Convert.ToInt32(v));
+            foreach (var value in Enum.GetValues<THrot>())
+            {
+                int number = Convert.ToInt32(value);
+                Assert.True(wire.TryGetValue(prefix + value, out int onWire) && onWire == number, $"DPS {typeof(TWire).Name} lacks HROT's {value} ({number})");
+                Assert.True(pivot.TryGetValue(value.ToString(), out int inPivot) && inPivot == number, $"the pivot {typeof(TPivot).Name} lacks HROT's {value} ({number})");
+            }
+        }
+    }
+
     private static readonly (Type Hrot, Type Pivot)[] Pairs =
     [
+        (typeof(Fdp.Toolkit.Combat.GestureKind), typeof(HrotGesture)),
+        (typeof(Fdp.Toolkit.Combat.Components.HeldItemKind), typeof(HrotHeldItem)),
         (typeof(Fdp.Toolkit.Tkb.Domain.WeaponCategory), typeof(HrotWeaponCategory)),
         (typeof(Fdp.Toolkit.Civilians.CivilianMode), typeof(HrotCivilianMode)),
         (typeof(Fdp.Toolkit.Tkb.Domain.SeatPose), typeof(HrotSeatPose)),

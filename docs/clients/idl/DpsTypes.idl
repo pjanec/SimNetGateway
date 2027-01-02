@@ -114,7 +114,12 @@ module SimNetGateway {
                 GesturePanicRun,
                 GestureTreating,
                 GesturePhoneCall,
-                GestureCuffed
+                GestureCuffed,
+                GestureTalking,
+                GesturePointing,
+                GestureYelling,
+                GestureSitting,
+                GestureSittingTalking
             };
 
             @bit_bound(8)

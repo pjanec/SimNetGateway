@@ -47,6 +47,27 @@ public class DpsBoardingTests
     }
 
     [Fact]
+    public void A_talking_man_and_whom_he_talks_with_reach_the_station()
+    {
+        uint domain = Watch.NewDomain();
+        using var people = new Watch.Watch<D.PersonState>(domain, "station-1", e => e.EntityId.ToString());
+        using var rig = new Rig(domain, heartbeatSeconds: 1000);
+        rig.Send(State(1201, ManDis));
+        var detail = new HrotPersonDetail(1201, HrotStance.Standing, 1f, HrotHeldItem.None, 0, HrotVec3.Zero, false, 0f, HrotGesture.Talking, HrotAction.None, 0, HrotActionState.None, 0, 0, HrotSeatRole.None, HrotCarryMode.None, TalkPartnerId: 1202);
+        rig.Send(detail);
+        Assert.True(people.Until(w => w.Alive.ContainsKey("1201") && w.Alive["1201"].Gesture == D.Gesture.GestureTalking));
+        Assert.Equal(1202, people.Alive["1201"].TalkPartnerId);
+
+        int samples = people.Events.Count;
+        rig.Send(detail);
+        rig.Send(detail with { TalkPartnerId = 1203 });   // the partner alone
+        Assert.True(people.Until(w => w.Alive["1201"].TalkPartnerId == 1203));
+        Assert.Equal(samples + 1, people.Events.Count);   // the unchanged one sent nothing
+        rig.Send(detail with { Gesture = HrotGesture.SittingTalking, TalkPartnerId = 0 });
+        Assert.True(people.Until(w => w.Alive["1201"].Gesture == D.Gesture.GestureSittingTalking && w.Alive["1201"].TalkPartnerId == 0));
+    }
+
+    [Fact]
     public void The_look_carries_the_searchlight_aim()
     {
         uint domain = Watch.NewDomain();

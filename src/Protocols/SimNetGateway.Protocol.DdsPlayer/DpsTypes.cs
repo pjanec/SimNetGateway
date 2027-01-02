@@ -49,6 +49,16 @@ public enum Gesture : byte
     GesturePhoneCall,
     /// <summary>DD-052: in custody, hands cuffed behind the back.</summary>
     GestureCuffed,
+    /// <summary>DD-051 section 12: his turn in a calm talk.</summary>
+    GestureTalking,
+    /// <summary>DD-051 section 12: arguing, pointing angrily at the other.</summary>
+    GesturePointing,
+    /// <summary>DD-051 section 12: arguing, yelling at the other.</summary>
+    GestureYelling,
+    /// <summary>DD-051 section 12: sitting on a bench.</summary>
+    GestureSitting,
+    /// <summary>DD-051 section 12: sitting, his turn in a talk.</summary>
+    GestureSittingTalking,
 }
 
 public enum Injury : byte { InjuryOk = 0, InjuryWounded, InjuryIncapacitated, InjuryDead }

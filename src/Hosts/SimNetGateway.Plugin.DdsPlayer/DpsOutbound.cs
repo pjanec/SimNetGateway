@@ -359,6 +359,7 @@ public sealed class DpsOutbound : IGatewayModule
             LinkOpeningId = d.LinkOpeningId,   // DD-053
             LinkSide = (D.VehicleSide)(byte)d.LinkSide,
             LinkVehicleId = d.LinkVehicleId,
+            TalkPartnerId = d.TalkPartnerId,
             Swimming = d.Swimming,
             AboardVehicleId = d.AboardVehicle,   // DD-046
             AboardLocal = V3d(d.AboardLocal),
@@ -400,6 +401,7 @@ public sealed class DpsOutbound : IGatewayModule
             || p.LinkTo.X != o.LinkTo.X || p.LinkTo.Y != o.LinkTo.Y || p.LinkTo.Z != o.LinkTo.Z || p.LinkDuration != o.LinkDuration || p.Swimming != o.Swimming
             || p.LinkOpeningId != o.LinkOpeningId || p.LinkSide != o.LinkSide   // DD-053
             || p.LinkVehicleId != o.LinkVehicleId
+            || p.TalkPartnerId != o.TalkPartnerId
             || p.AboardVehicleId != o.AboardVehicleId || p.AboardLocal.X != o.AboardLocal.X || p.AboardLocal.Y != o.AboardLocal.Y || p.AboardLocal.Z != o.AboardLocal.Z || p.AboardYaw != o.AboardYaw   // DD-046
             || p.DescentKind != o.DescentKind || p.DescentPhase != o.DescentPhase || p.Canopy != o.Canopy || p.DescentPhaseStart != o.DescentPhaseStart || p.DescentAnchorId != o.DescentAnchorId
             || p.DescentAnchorIndex != o.DescentAnchorIndex || p.CanopyOpenSeconds != o.CanopyOpenSeconds   // DD-047

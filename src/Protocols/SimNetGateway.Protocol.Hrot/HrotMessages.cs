@@ -357,6 +357,11 @@ public enum HrotGesture : byte
     Treating = 12,
     PhoneCall = 13,
     Cuffed = 14,
+    Talking = 15,
+    Pointing = 16,
+    Yelling = 17,
+    Sitting = 18,
+    SittingTalking = 19,
 }
 
 /// <summary>The interaction a person is performing (HROT's interaction channel); <see cref="None"/> = no action.</summary>
@@ -490,7 +495,7 @@ public readonly record struct HrotPersonDetail(
     double LinkStart = 0.0, float LinkDuration = 0f, bool Swimming = false, int AboardVehicle = 0, HrotVec3 AboardLocal = default, float AboardYaw = 0f,
     HrotDescentKind DescentKind = HrotDescentKind.None, HrotDescentPhase DescentPhase = HrotDescentPhase.Exit, HrotCanopyKind Canopy = HrotCanopyKind.NoCanopy, double DescentPhaseStart = 0.0, int DescentAnchor = 0, byte DescentAnchorIndex = 0,
     float CanopyOpenSeconds = 0f, double KnockedDownUntil = 0.0, double StunnedUntil = 0.0, double IrritatedUntil = 0.0,
-    byte LinkOpeningId = HrotPersonDetail.NoOpening, HrotVehicleSide LinkSide = HrotVehicleSide.None, int LinkVehicleId = 0) : IHrotToGatewayMessage
+    byte LinkOpeningId = HrotPersonDetail.NoOpening, HrotVehicleSide LinkSide = HrotVehicleSide.None, int LinkVehicleId = 0, int TalkPartnerId = 0) : IHrotToGatewayMessage
 {
     /// <summary><see cref="LinkOpeningId"/> of a person who is not crossing through a door (DD-053).</summary>
     public const byte NoOpening = 255;

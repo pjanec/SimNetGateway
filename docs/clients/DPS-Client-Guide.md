@@ -625,6 +625,18 @@ A new sample comes only when the stream changes (aim, nozzle, on, off). The inst
 | 12 | `GestureTreating` | a medic kneeling over a casualty |
 | 13 | `GesturePhoneCall` | a witness standing still, phoning it in |
 
+**Talk, argument, bench (DD-051 section 12).** Five more, the simulation's numbers:
+
+| value | name | what it means |
+|---|---|---|
+| 15 | `GestureTalking` | his turn in a calm talk |
+| 16 | `GesturePointing` | arguing: pointing angrily at the other |
+| 17 | `GestureYelling` | arguing: yelling at the other |
+| 18 | `GestureSitting` | sitting on a bench |
+| 19 | `GestureSittingTalking` | sitting, his turn in a talk |
+
+`PersonState.TalkPartnerId` is whom he talks or argues with (an entity id; **0 = nobody**), so a client can turn the two towards each other. It changes only when a talk starts or ends. It is not `PartnerId`, which stays the other bearer of a stretcher or two-man weapon.
+
 **Beacon and siren**, on `VehicleLook` (sent on change): `EmergencyBeacon` (the beacon is lit; the type's `EmergencyBeacon` light group is also set in `LightMask`) and `Siren` (it sounds). A parked vehicle can show the beacon without the siren.
 
 **Light groups and openings** are in `TkbType.Json`, `descriptors[]` entries of type `VehicleLightsDto` (`data.Lights[]`: `Id`, `Kind`, `Socket`, `Remove`) and `VehicleOpeningsDto` (`data.Openings[]`: `Id`, `Kind`, `Socket`, `Roles`, ...). They are the **complete** lists the simulation uses: the vehicle class's groups merged with what the type declares (a removed class group is simply absent, `Remove` is always false), in `Id` order, also for a type that declares none of its own. A type with none has no entry. `Kind` and `Roles` are written **by name** (`"EmergencyBeacon"`, `"Door"`). Bit `i` of `LightMask` = the **`i`-th entry of `Lights[]`** (its place in the list, which is in `Id` order — HROT's `LightRuleSystem.MaskOf`), ⛔ not the group whose `Id` is `i` (the police car: Ids 1, 2, 3, 4, 9 — its beacon, Id 9, is bit 4); an opening's `Id` is `VehicleLook.Openings[].OpeningId`.

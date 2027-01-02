@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | approved (R-186, 2026-12-30: "yes, approved, build it"); built (T-117); P-4 approved (R-187), built; section 10 (R-188) built (T-118), section 11 (R-189) built (T-119) |
+| **Status** | approved (R-186, 2026-12-30: "yes, approved, build it"); built (T-117); P-4 approved (R-187), built; section 10 (R-188) built (T-118), section 11 (R-189) built (T-119), section 12 (R-194) built (T-126) |
 | **Tasks** | T-117 |
 | **Rulings honoured** | R-133 (append-only contract), R-146 (HROT gives the meaning, the client the look), R-157 (HROT's facts passed through) |
 | **Related** | HROT `docs/designs/urban-incident/DESIGN_Urban_Incident_Response.md` (IR-9 the medic, IR-10 the beacon) · HROT `docs/designs/vehicle-appearance/DESIGN_Vehicle_Appearance_State.md` §4 (light groups), §6g (beacon and siren, CE-13297) · HROT note `NOTE_Backend_To_Gateway_Emergency_Beacon.md` · Unreal notes `docs/clients/NOTE-2026-12-29-Unreal-Light-Groups-And-Openings.md`, `NOTE-2026-12-29-Unreal-Treating-Gesture.md`, `NOTE-2026-12-30-Unreal-Living-City-Gestures.md` · DD-020 (`VehicleLook`) |
@@ -170,10 +170,13 @@ mutations: drop either from the change check; send a passed time.
 |---|---|---|
 | D-12 | **append the five gestures** (pivot and DPS, HROT's numbers) | — |
 | D-13 | **put `GestureKind` and `HeldItem` in the mirror list** and map them **by name** like the other HROT enums (`PivotEnum`) — ⭐ not new machinery (R-191): it is the gateway's existing rule, which these two skipped. ⇒ an appended HROT value fails the gateway's build; a deployed gateway built from older sources sends 0 for it, as it already does for every other enum | a send-time guard with logging (the IG's ask 2) — R-191; a cast kept "because it is faster" — the by-name map is a table lookup built once |
-| D-14 | **`PersonState` appends `int PartnerId`** (the partner's network id, `NetworkIdOf(world, Partner.Other)`, 0 = nobody); changes only when the talk starts / ends, in both change checks. `Seeking` not sent (HROT's search state, nothing to draw) | the partner on a new topic — it is the man's state |
+| D-14 | **`PersonState` appends `int TalkPartnerId`** (~~`PartnerId`~~ — SUPERSEDED: that name is DD-018's other bearer; see as-built) (the partner's network id, `NetworkIdOf(world, Partner.Other)`, 0 = nobody); changes only when the talk starts / ends, in both change checks. `Seeking` not sent (HROT's search state, nothing to draw) | the partner on a new topic — it is the man's state |
 
 | # | proposal |
 |---|---|
 | **P-6** | append gestures 15..19 (D-12) — urgent |
 | **P-7** | gesture and held item mapped by name and added to the mirror test (D-13) |
-| **P-8** | `PersonState.PartnerId` from `Partner.Other` (D-14) |
+| **P-8** | `PersonState.TalkPartnerId` (~~`PartnerId`~~, taken by DD-018) from `Partner.Other` (D-14) |
+
+**As built (T-126).** As D-12..D-14. The five gestures are appended to `HrotGesture` and DPS `Gesture`. `PersonDetailGather` maps gesture and held item with `PivotEnum` (by name); both pairs are in `PivotEnumTests.Pairs`, and a rail requires every HROT member in the pivot and on DPS by name and number. `DpsOutbound` still casts pivot to DPS: that is the existing convention for every pivot enum, and the mirror rails pin it. **Deviation from D-14 / P-8: the field is `TalkPartnerId`, not `PartnerId`.** `PersonState.PartnerId` already exists (DD-018: the other bearer of a stretcher or two-man weapon), so the name cannot be appended and reusing it would mix two meanings. `TalkPartnerId` = `NetworkIdOf(world, Partner.Other)`, appended after `LinkVehicleId`, in both change checks; `Seeking` is not read. Rails: seeded gather test (every gesture and held item, an unknown value, real / null / destroyed / unnamed / no partner), 0 B with a talking man, and over real DDS.
+

@@ -59,6 +59,7 @@ internal sealed class PersonDetailGather
         Ensure<LinkTraversal>(world);   // DD-045: a man on a crossing (a climb, a ladder)
         Ensure<Aboard>(world);   // DD-046: a man standing in a moving building
         Ensure<Descent>(world);   // DD-047: a man coming down
+        Ensure<Partner>(world);   // DD-051 section 12: whom he talks with
     }
 
     private static void Ensure<T>(EntityRepository world)
@@ -175,7 +176,7 @@ internal sealed class PersonDetailGather
         if (world.HasComponent<WeaponPosture>(e))
         {
             var posture = world.GetComponentRO<WeaponPosture>(e);
-            held = (HrotHeldItem)(byte)posture.HeldItem;
+            held = PivotEnum<HrotHeldItem>.Of(posture.HeldItem);
             mount = posture.ActiveMount;
         }
 
@@ -207,7 +208,7 @@ internal sealed class PersonDetailGather
             }
         }
 
-        var gesture = (HrotGesture)(byte)Gestures.Of(world, e);
+        var gesture = PivotEnum<HrotGesture>.Of(Gestures.Of(world, e));
 
         // fear, anger (quarters) and the civilian mode by name: HROT's demeanour; burning: HROT's own person look
         byte fear = 0, anger = 0;
@@ -365,10 +366,12 @@ internal sealed class PersonDetailGather
             }
         }
 
+        int talkPartner = world.HasComponent<Partner>(e) ? NetworkIdOf(world, world.GetComponentRO<Partner>(e).Other) : 0;   // DD-051 section 12
+
         return new HrotPersonDetail(id, target, progress, held, mount, lookTarget, hasLook, headYaw, gesture, action, actionTarget, actionState, started, seatVehicle,
             seatRole, carry, burning, fear, anger, mode, carriage.SeatIndex, carriage.SeatExposed, carriage.SeatPose, carriage.Role, carriage.Other, carriage.Partner,
             stanceStart, stanceSeconds, lookTargetId, stanceFrom, heldLook, slungLook, marking, linkKind, linkFrom, linkTo, linkStart, linkDuration, swimming, aboardVehicle, aboardLocal, aboardYaw,
-            descentKind, descentPhase, canopy, phaseStart, anchor, anchorIndex, openSeconds, knockedDownUntil, stunnedUntil, irritatedUntil, linkOpening, linkSide, linkVehicle);
+            descentKind, descentPhase, canopy, phaseStart, anchor, anchorIndex, openSeconds, knockedDownUntil, stunnedUntil, irritatedUntil, linkOpening, linkSide, linkVehicle, talkPartner);
     }
 
     private static double Ahead(double until, double now) => until > now ? until : 0.0;
